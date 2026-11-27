@@ -1,0 +1,78 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "context7": {
+        "type": "remote",
+        "url": "https://mcp.context7.com/mcp",
+        "oauth": false,
+        "headers": {
+          "CONTEXT7_API_KEY": "{env:CONTEXT7_API_KEY}",
+          "Authorization": "Bearer {env:CONTEXT7_API_KEY}"
+        }
+      },
+      "chrome-devtools": {
+        "type": "local",
+        "command": [
+          "npx",
+          "-y",
+          "chrome-devtools-mcp@latest",
+          "--headless=true",
+          "--userDataDir=C:\\Users\\fa479\\AppData\\Local\\Temp\\opencode\\cc-devtools-profile",
+          "--allowedUrlPattern=http://127.0.0.1:5173/*",
+          "--allowedUrlPattern=ws://127.0.0.1:5173/*",
+          "--allowedUrlPattern=http://127.0.0.1:4000/*",
+          "--allowedUrlPattern=http://localhost:4000/*",
+          "--no-usage-statistics",
+          "--no-performance-crux",
+          "--redactNetworkHeaders"
+        ]
+      }
+    }
+  },
+  "permissions": [
+    {
+      "action": "read",
+      "resource": "server/.env",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "server/.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "read",
+      "resource": "server/.env.example",
+      "effect": "allow"
+    },
+    {
+      "action": "edit",
+      "resource": "server/.env",
+      "effect": "deny"
+    },
+    {
+      "action": "edit",
+      "resource": "server/.env.*",
+      "effect": "deny"
+    },
+    {
+      "action": "shell",
+      "resource": "git push *",
+      "effect": "deny"
+    },
+    // Environment files: shell writes, appends, deletes, renames, moves,
+    // copies and output redirection are denied. Explicit server/.env forms
+    // are listed first, then other project environment files.
+    { "action": "shell", "resource": "*server/.env*", "effect": "deny" },
+    { "action": "shell", "resource": "*/.env*", "effect": "deny" },
+    { "action": "shell", "resource": "*.env*", "effect": "deny" }
+  ],
+  "policies": [
+    // Hard denies take precedence over broader shell allow/ask rules and
+    // saved "Allow always" approvals.
+    { "action": "tool.use", "resource": "shell:*server/.env*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*/.env*", "effect": "deny" },
+    { "action": "tool.use", "resource": "shell:*.env*", "effect": "deny" }
+  ]
+}

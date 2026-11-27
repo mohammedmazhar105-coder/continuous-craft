@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "architecture",
+  "quality": "showcase",
+  "specification": {
+    "path": "C:\\Users\\fa479\\continuous-craft\\.archify\\architecture-continuous-craft-20261125-121158\\candidate.json",
+    "sha256": "d43b6a7d9566c59aaaf12e012dc6c8289ac597cb512102d60a1ae76d4f5df914",
+    "bytes": 5825
+  },
+  "artifact": {
+    "path": "C:\\Users\\fa479\\continuous-craft\\.archify\\architecture-continuous-craft-20261125-121158\\system-architecture.html",
+    "sha256": "7a1ffbe6a34d168a3e5e9db925469b8ff5867684e3aeb7fbffb3db326ebce734",
+    "bytes": 956940
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "C:\\Users\\fa479\\continuous-craft\\.archify\\architecture-continuous-craft-20261125-121158\\review-3\\system-architecture.finalize.json",
+    "summaryReceipt": "C:\\Users\\fa479\\continuous-craft\\.archify\\architecture-continuous-craft-20261125-121158\\review-3\\system-architecture.finalize-summary.json",
+    "browserCheckReceipt": "C:\\Users\\fa479\\continuous-craft\\.archify\\architecture-continuous-craft-20261125-121158\\review-3\\system-architecture.browser-check.json"
+  },
+  "update": {
+    "status": "current",
+    "installedVersion": "3.3.1",
+    "availableVersion": "3.3.1",
+    "releaseNotes": null,
+    "checkedAt": "2026-11-25T06:42:39.045Z",
+    "source": "cache",
+    "noticeRequired": false,
+    "noticeText": null
+  },
+  "visualReview": "not-requested",
+  "durationMs": 5908,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  },
+  "visualReviewRecommendation": {
+    "action": "inspect-route-readability",
+    "signals": {
+      "resolvedCrossovers": 2
+    },
+    "reason": "Automated gates passed, but crossings or detours still need perceptual review before claiming visual quality.",
+    "affectedRoutes": {
+      "crossings": [
+        {
+          "left": {
+            "id": "auth-to-phase4",
+            "from": "auth",
+            "to": "phase4",
+            "label": "role + party gate",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "right": {
+            "id": "phase5-to-db",
+            "from": "phase5",
+            "to": "db",
+            "label": "Prisma transaction",
+            "collectionIndex": 13,
+            "artifactIndex": 14
+          },
+          "point": [
+            442.45,
+            646
+          ]
+        },
+        {
+          "left": {
+            "id": "auth-to-phase4",
+            "from": "auth",
+            "to": "phase4",
+            "label": "role + party gate",
+            "collectionIndex": 10,
+            "artifactIndex": 11
+          },
+          "right": {
+            "id": "phase5-to-files",
+            "from": "phase5",
+            "to": "files",
+            "label": "private proof write/read",
+            "collectionIndex": 14,
+            "artifactIndex": 15
+          },
+          "point": [
+            524,
+            646
+          ]
+        }
+      ],
+      "detours": [],
+      "truncated": false
+    },
+    "hints": [
+      "auth → phase4 crosses phase5 → db: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor.",
+      "auth → phase4 crosses phase5 → files: move the node of whichever is a branch, return, or second entrance to the other side of the main path, so that relationship runs through an empty corridor."
+    ],
+    "repair": "Trace these relationships at the desktop viewport. For Architecture, use references/architecture-layout-repair.md: reflow a blocked main path or tangled connected scene, and repair an isolated defect locally only when the surrounding composition is accepted. Preserve all semantic content and user-fixed geometry. Rerun finalize once after the edit."
+  }
+}

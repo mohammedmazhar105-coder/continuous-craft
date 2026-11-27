@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "2d4d0052-fa3e-422e-98b2-ed54d7323721",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "C:\\Users\\fa479\\continuous-craft\\.archify\\architecture-continuous-craft-20261125-121158\\candidate.json",
+  "output": "C:\\Users\\fa479\\continuous-craft\\.archify\\architecture-continuous-craft-20261125-121158\\system-architecture.html",
+  "specification": {
+    "sha256": "7f362a8b149189235392c6537a27b36533eeac2d24a255e575b0f86dd9902661",
+    "bytes": 5775
+  },
+  "artifact": {
+    "sha256": "d9855b58bbae04d7816bf7bdc0cd13c6baf5940ec79d6f7068671c44a661a001",
+    "bytes": 957195
+  }
+}

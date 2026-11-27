@@ -1,0 +1,46 @@
+# Example non-sensitive alert thresholds.
+# Not deployed. No personal data, request IDs with user IDs, tokens, payment
+# references or private file paths may be sent to an external monitoring system.
+
+alerts:
+  - name: high-5xx-rate
+    signal: http_5xx_ratio_by_route_family
+    warning: "> 1% for 5m"
+    critical: "> 5% for 2m"
+  - name: high-p95-latency
+    signal: http_p95_ms_by_route_family
+    warning: "> 500ms for 10m"
+    critical: "> 1000ms for 5m"
+  - name: database-connections
+    signal: postgres_connections_used_ratio
+    warning: "> 70% for 10m"
+    critical: "> 90% for 5m"
+  - name: disk-usage
+    signal: database_and_upload_volume_used_ratio
+    warning: "> 75%"
+    critical: "> 90%"
+  - name: backup-age
+    signal: hours_since_successful_encrypted_backup
+    warning: "> 26h"
+    critical: "> 48h"
+  - name: upload-failure-rate
+    signal: upload_failure_ratio
+    warning: "> 2%"
+    critical: "> 10%"
+  - name: login-throttle-sustained
+    signal: http_429_count_on_login_route_family
+    warning: "unusual sustained rise"
+    critical: "sustained account-targeting pattern"
+
+data_minimisation:
+  forbidden_in_external_alerts:
+    - names
+    - emails
+    - phone numbers
+    - UPI IDs or references
+    - Udyam numbers
+    - identity-proof paths or URLs
+    - message bodies
+    - review text
+    - brief, quote or project content
+    - JWTs or cookies

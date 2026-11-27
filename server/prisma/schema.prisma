@@ -1,0 +1,871 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
+
+enum UserRole {
+  admin
+  contractor
+  homeowner
+}
+
+enum UserStatus {
+  active
+  suspended
+}
+
+enum ApprovalStatus {
+  draft
+  pending
+  approved
+  rejected
+  paused
+}
+
+enum ContractorStatus {
+  inactive
+  active
+}
+
+enum PackageLevel {
+  basic
+  standard
+  premium
+}
+
+enum PhotoKind {
+  portfolio
+  material
+  proof
+  id
+}
+
+enum BriefStatus {
+  draft
+  open
+  closed
+}
+
+enum ScopeStatus {
+  incomplete
+  under_review
+  ready
+}
+
+enum InvitationStatus {
+  invited
+  quoted
+  expired
+}
+
+enum QuoteHomeownerDecision {
+  undecided
+  selected
+  rejected
+}
+
+enum ClarificationStatus {
+  open
+  answered
+}
+
+enum AgreementStatus {
+  draft
+  awaiting_homeowner
+  awaiting_contractor
+  accepted
+  cancelled
+}
+
+enum ProjectStatus {
+  planning
+  active
+  paused
+  completed
+  cancelled
+}
+
+enum MilestoneStatus {
+  pending
+  in_progress
+  submitted
+  approved
+  paid
+}
+
+// Payment status is deliberately separate from MilestoneStatus.
+enum PaymentStatus {
+  pending
+  initiated
+  received
+  failed
+  refunded
+}
+
+enum FeeStatus {
+  recorded
+  corrected
+}
+
+enum IssueStatus {
+  open
+  in_progress
+  resolved
+  closed
+}
+
+enum ReviewStatus {
+  pending
+  published
+  rejected
+}
+
+// ---------------------------------------------------------------------------
+// Identity
+// ---------------------------------------------------------------------------
+
+model User {
+  id           String     @id @default(uuid())
+  name         String?
+  email        String     @unique
+  passwordHash String
+  role         UserRole
+  status           UserStatus @default(active)
+  notificationPrefs Json      @default("{}")
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  contractorProfile   ContractorProfile?
+  auditLogs           AuditLog[]
+  statusHistory       StatusHistory[]
+  uploadedPhotos      PortfolioItem[]      @relation("PhotoUploader")
+  briefs              Brief[]
+  briefPhotos         BriefPhoto[]
+  scopesCreated       BriefScope[]         @relation("ScopeCreatedBy")
+  invitationsCreated  BriefInvitation[]    @relation("InvitationCreatedBy")
+  clarificationsAsked QuoteClarification[] @relation("ClarificationRequester")
+  agreementsAsOwner   Agreement[]          @relation("AgreementHomeowner")
+  agreementsAsFirm    Agreement[]          @relation("AgreementContractor")
+  agreementsCreated   Agreement[]          @relation("AgreementCreatedBy")
+  projects            Project[]            @relation("ProjectHomeowner")
+  issuesRaised        Issue[]              @relation("IssueRaisedBy")
+  assignedIssues      Issue[]              @relation("IssueAssignedAdmin")
+  resolvedIssues      Issue[]              @relation("IssueResolvedBy")
+  milestoneProofs     MilestoneProof[]     @relation("MilestoneProofUploader")
+  reviews             Review[]             @relation("HomeownerReviews")
+  savedContractors    SavedContractor[]
+  threadsAsHomeowner  MessageThread[]      @relation("ThreadHomeowner")
+  threadsAsContractor MessageThread[]      @relation("ThreadContractor")
+  messages            Message[]
+  notifications       Notification[]
+  verificationReviews VerificationReview[]
+  moderatedReviews    Review[]             @relation("ReviewModeratedBy")
+  paymentConfirmations PaymentConfirmation[]
+  platformSettings    PlatformSetting[]
+
+  @@index([role, status])
+  @@map("users")
+}
+
+// ---------------------------------------------------------------------------
+// Contractor data and approval
+// ---------------------------------------------------------------------------
+
+model ContractorProfile {
+  id                String           @id @default(uuid())
+  userId            String?          @unique
+  businessName      String
+  areasServed       String[]
+  specialities      String[]
+  yearsWorking      Int              @default(0)
+  teamSize          Int              @default(0)
+  verificationLevel Int              @default(0)
+  status            ContractorStatus @default(inactive)
+
+  // Private. Never serialized to public responses.
+  phone       String?
+  upiId       String?
+  udyamNumber String?
+  idProofUrl  String?
+  references  String[]
+  adminNotes  String?
+
+  approvalStatus   ApprovalStatus @default(pending)
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  reviewedById     String?
+  rejectionReason  String         @default("")
+  approvedSnapshot Json?
+
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  packages    Package[]
+  photos      PortfolioItem[]
+  invitations BriefInvitation[]
+  quotes      Quote[]
+  projects            Project[]
+  reviews             Review[]             @relation("ContractorReviews")
+  savedBy             SavedContractor[]
+  verificationReviews VerificationReview[]
+
+  @@index([status, verificationLevel, approvalStatus])
+  @@map("contractor_profiles")
+}
+
+model Package {
+  id           String       @id @default(uuid())
+  contractorId String
+  name         String
+  category     String
+  level        PackageLevel
+  materials    String[]
+  exclusions   String[]
+  warranty     String       @default("")
+  priceBasis   String       @default("")
+  amount       Decimal      @default(0) @db.Decimal(14, 2)
+
+  approvalStatus   ApprovalStatus @default(pending)
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  reviewedById     String?
+  rejectionReason  String         @default("")
+  approvedSnapshot Json?
+
+  createdById String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  contractor ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  quotes     Quote[]
+
+  @@index([contractorId, approvalStatus])
+  @@map("packages")
+}
+
+// Photos live in file storage. This table stores only the URL, owner and
+// approval state; the binary is never stored in PostgreSQL.
+model PortfolioItem {
+  id           String    @id @default(uuid())
+  contractorId String
+  kind         PhotoKind @default(portfolio)
+  url          String?
+  storagePath  String
+  mimeType     String
+  size         Int
+  caption      String    @default("")
+  uploadedById String?
+
+  approvalStatus   ApprovalStatus @default(pending)
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  reviewedById     String?
+  rejectionReason  String         @default("")
+  approvedSnapshot Json?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  contractor ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  uploader   User?             @relation("PhotoUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([contractorId, kind, approvalStatus])
+  @@map("portfolio_items")
+}
+
+// ---------------------------------------------------------------------------
+// Marketplace workflow
+// ---------------------------------------------------------------------------
+
+model Brief {
+  id                        String       @id @default(uuid())
+  homeownerId               String
+  homeownerName             String       @default("")
+  phone                     String       @default("")
+  title                     String       @default("")
+  description               String       @default("")
+  location                  String       @default("")
+  areaSqft                  Int          @default(0)
+  propertyType              String       @default("")
+  flatSize                  String       @default("")
+  bedrooms                  Int          @default(0)
+  projectType               String       @default("")
+  requiredWork              String[]     @default([])
+  budgetMin                 Decimal      @default(0) @db.Decimal(14, 2)
+  budgetMax                 Decimal      @default(0) @db.Decimal(14, 2)
+  preferredPackage          PackageLevel @default(basic)
+  expectedStart             DateTime     @default(now())
+  additionalRequirements    String       @default("")
+  requiredVerificationLevel Int          @default(1)
+  timeline                  String       @default("")
+  status                    BriefStatus  @default(draft)
+  submittedAt               DateTime?
+  closedAt                  DateTime?
+  selectedQuoteId           String?      @unique
+  createdAt                 DateTime     @default(now())
+  updatedAt                 DateTime     @updatedAt
+
+  homeowner     User              @relation(fields: [homeownerId], references: [id], onDelete: Cascade)
+  selectedQuote Quote?            @relation("SelectedQuote", fields: [selectedQuoteId], references: [id], onDelete: SetNull)
+  scopes        BriefScope[]
+  invitations   BriefInvitation[]
+  photos        BriefPhoto[]
+  quotes        Quote[]
+  agreements    Agreement[]
+  projects      Project[]
+
+  @@index([homeownerId, status])
+  @@index([status, submittedAt])
+  @@map("briefs")
+}
+
+model BriefScope {
+  id                   String      @id @default(uuid())
+  briefId              String
+  version              Int
+  status               ScopeStatus @default(incomplete)
+  contactMethod        String      @default("")
+  contactAt            DateTime?
+  measurements         Json?
+  roomRequirements     Json?
+  includedWork         String[]    @default([])
+  excludedWork         String[]    @default([])
+  materialExpectations String[]    @default([])
+  notes                String      @default("")
+  readySnapshot        Json?
+  createdById          String?
+  createdAt            DateTime    @default(now())
+
+  brief       Brief             @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  createdBy   User?             @relation("ScopeCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  invitations BriefInvitation[]
+  quotes      Quote[]
+  agreements  Agreement[]
+
+  @@unique([briefId, version])
+  @@index([briefId, status])
+  @@map("brief_scopes")
+}
+
+model BriefInvitation {
+  id             String           @id @default(uuid())
+  briefId        String
+  contractorId   String
+  scopeVersionId String?
+  status         InvitationStatus @default(invited)
+  invitedById    String?
+  createdAt      DateTime         @default(now())
+
+  brief        Brief             @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  contractor   ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  scopeVersion BriefScope?       @relation(fields: [scopeVersionId], references: [id], onDelete: SetNull)
+  invitedBy    User?             @relation("InvitationCreatedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  quotes       Quote[]
+
+  @@unique([briefId, contractorId])
+  @@index([contractorId, status])
+  @@map("brief_invitations")
+}
+
+model BriefPhoto {
+  id           String   @id @default(uuid())
+  briefId      String
+  storagePath  String
+  url          String?
+  mimeType     String
+  size         Int
+  caption      String   @default("")
+  uploadedById String?
+  createdAt    DateTime @default(now())
+
+  brief    Brief @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  uploader User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([briefId, createdAt])
+  @@map("brief_photos")
+}
+
+model Quote {
+  id                    String        @id @default(uuid())
+  briefId               String
+  contractorId          String
+  invitationId          String?       @unique
+  scopeVersionId        String?
+  packageId             String?
+  packageLevel          PackageLevel?
+  amount                Decimal       @db.Decimal(14, 2)
+  labourCost            Decimal       @default(0) @db.Decimal(14, 2)
+  materialCost          Decimal       @default(0) @db.Decimal(14, 2)
+  scope                 String
+  lineItems             Json?
+  materialBrand         String        @default("")
+  materialSpecification String        @default("")
+  plywoodGrade          String        @default("")
+  laminateSpecification String        @default("")
+  hardwareSpecification String        @default("")
+  warranty              String        @default("")
+  estimatedDuration     String        @default("")
+  proposedStages        Json?
+  exclusions            String[]      @default([])
+  notes                 String        @default("")
+  validUntil            DateTime?
+
+  approvalStatus   ApprovalStatus @default(pending)
+  submittedAt      DateTime?
+  reviewedAt       DateTime?
+  reviewedById     String?
+  rejectionReason  String         @default("")
+  approvedSnapshot Json?
+  quoteSnapshot    Json?
+  scopeSnapshot    Json?
+
+  homeownerDecision QuoteHomeownerDecision @default(undecided)
+  decisionReason    String                 @default("")
+  decidedAt         DateTime?
+  decidedById       String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  brief            Brief                @relation(fields: [briefId], references: [id], onDelete: Cascade)
+  contractor       ContractorProfile    @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  invitation       BriefInvitation?     @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+  scopeVersion     BriefScope?          @relation(fields: [scopeVersionId], references: [id], onDelete: SetNull)
+  package          Package?             @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  selectedForBrief Brief[]              @relation("SelectedQuote")
+  clarifications   QuoteClarification[]
+  versions         QuoteVersion[]
+  agreements       Agreement[]
+  project          Project?
+
+  @@index([briefId, approvalStatus])
+  @@index([contractorId, approvalStatus])
+  @@index([briefId, homeownerDecision])
+  @@map("quotes")
+}
+
+model QuoteClarification {
+  id            String              @id @default(uuid())
+  quoteId       String
+  requestedById String
+  message       String
+  response      String              @default("")
+  status        ClarificationStatus @default(open)
+  createdAt     DateTime            @default(now())
+  respondedAt   DateTime?
+
+  quote       Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  requestedBy User  @relation("ClarificationRequester", fields: [requestedById], references: [id], onDelete: Restrict)
+
+  @@index([quoteId, status])
+  @@map("quote_clarifications")
+}
+
+model QuoteVersion {
+  id        String   @id @default(uuid())
+  quoteId   String
+  version   Int
+  snapshot  Json
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  quote Quote @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteId, version])
+  @@index([quoteId, createdAt])
+  @@map("quote_versions")
+}
+
+model Agreement {
+  id                     String          @id @default(uuid())
+  briefId                String
+  quoteId                String
+  projectId              String?         @unique
+  version                Int
+  previousVersionId      String?
+  homeownerId            String
+  contractorId           String
+  createdById            String?
+  scopeVersionId         String?
+  scopeSnapshot          Json?
+  quoteSnapshot          Json?
+  packageSnapshot        Json?
+  homeownerDetails       Json?
+  contractorDetails      Json?
+  agreedAmount           Decimal         @db.Decimal(14, 2)
+  timeline               String          @default("")
+  stageSnapshot          Json?
+  warranty               String          @default("")
+  exclusions             String[]        @default([])
+  cancellationConditions String          @default("")
+  issueResolution        String          @default("")
+  paymentTerms           String          @default("")
+  homeownerFeeRate       Decimal         @default(0.05) @db.Decimal(5, 4)
+  contractorFeeRate      Decimal         @default(0.10) @db.Decimal(5, 4)
+  feeTerms               String          @default("")
+  status                 AgreementStatus @default(draft)
+  homeownerAcceptedAt    DateTime?
+  contractorAcceptedAt   DateTime?
+  acceptedAt             DateTime?
+  cancelledAt            DateTime?
+  cancellationReason     String          @default("")
+  amendmentReason        String          @default("")
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+
+  brief           Brief       @relation(fields: [briefId], references: [id], onDelete: Restrict)
+  quote           Quote       @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  project         Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  scopeVersion    BriefScope? @relation(fields: [scopeVersionId], references: [id], onDelete: SetNull)
+  previousVersion Agreement?  @relation("AgreementVersions", fields: [previousVersionId], references: [id], onDelete: SetNull)
+  versions        Agreement[] @relation("AgreementVersions")
+  homeowner       User        @relation("AgreementHomeowner", fields: [homeownerId], references: [id], onDelete: Restrict)
+  contractor      User        @relation("AgreementContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+  createdBy       User?       @relation("AgreementCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@unique([briefId, version])
+  @@unique([quoteId, version])
+  @@index([homeownerId, status])
+  @@index([contractorId, status])
+  @@map("agreements")
+}
+
+model Project {
+  id           String        @id @default(uuid())
+  briefId      String
+  quoteId      String        @unique
+  contractorId String
+  homeownerId  String
+  status       ProjectStatus @default(planning)
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  brief      Brief             @relation(fields: [briefId], references: [id], onDelete: Restrict)
+  quote      Quote             @relation(fields: [quoteId], references: [id], onDelete: Restrict)
+  contractor ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+  homeowner  User              @relation("ProjectHomeowner", fields: [homeownerId], references: [id], onDelete: Restrict)
+
+  milestones Milestone[]
+  issues     Issue[]
+  reviews    Review[]
+  agreements Agreement[]
+  threads    MessageThread[]
+
+  @@index([briefId])
+  @@index([contractorId, status])
+  @@index([homeownerId, status])
+  @@index([status, createdAt])
+  @@map("projects")
+}
+
+model Milestone {
+  id          String          @id @default(uuid())
+  projectId   String
+  title       String
+  description String          @default("")
+  sequence    Int
+  amount      Decimal         @db.Decimal(14, 2)
+  status      MilestoneStatus @default(pending)
+  dueDate     DateTime?
+  paidAt      DateTime?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  project  Project          @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  payments Payment[]
+  issues   Issue[]
+  proofs   MilestoneProof[]
+
+  @@unique([projectId, sequence])
+  @@map("milestones")
+}
+
+// Private milestone proof. Storage paths are never serialized; downloads are
+// authorized through the project-party routes rather than the public uploads.
+model MilestoneProof {
+  id           String    @id @default(uuid())
+  milestoneId  String
+  uploadedById String?
+  storagePath  String
+  mimeType     String
+  size         Int
+  caption      String    @default("")
+  createdAt    DateTime  @default(now())
+
+  milestone  Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+  uploadedBy User?     @relation("MilestoneProofUploader", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([milestoneId, createdAt])
+  @@map("milestone_proofs")
+}
+
+// Payment and Fee are append-only. No updatedAt column exists, and database
+// triggers in the initial migration reject UPDATE and DELETE statements.
+model Payment {
+  id          String        @id @default(uuid())
+  milestoneId String
+  amount      Decimal       @db.Decimal(14, 2)
+  upiRef      String        @unique
+  status      PaymentStatus @default(pending)
+  paidAt      DateTime?
+  createdAt   DateTime      @default(now())
+
+  milestone     Milestone              @relation(fields: [milestoneId], references: [id], onDelete: Restrict)
+  fees          Fee[]
+  confirmations PaymentConfirmation[]
+
+  @@index([milestoneId, status])
+  @@map("payments")
+}
+
+model Fee {
+  id         String    @id @default(uuid())
+  paymentId  String
+  payerRole  UserRole
+  rate       Decimal   @db.Decimal(5, 4)
+  amount     Decimal   @db.Decimal(14, 2)
+  status     FeeStatus @default(recorded)
+  // Points at the fee this entry corrects; the original is never changed.
+  correctsId String?
+  createdAt  DateTime  @default(now())
+
+  payment     Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  corrects    Fee?    @relation("FeeCorrections", fields: [correctsId], references: [id], onDelete: Restrict)
+  correctedBy Fee[]   @relation("FeeCorrections")
+
+  @@index([paymentId, status])
+  @@map("fees")
+}
+
+// Contractor acknowledgement of a direct UPI reference. It never moves money
+// and never mutates the append-only Payment record.
+model PaymentConfirmation {
+  id           String   @id @default(uuid())
+  paymentId    String
+  contractorId String
+  note         String   @default("")
+  createdAt    DateTime @default(now())
+
+  payment    Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  contractor User    @relation(fields: [contractorId], references: [id], onDelete: Restrict)
+
+  @@unique([paymentId, contractorId])
+  @@index([paymentId, createdAt])
+  @@map("payment_confirmations")
+}
+
+model Issue {
+  id             String      @id @default(uuid())
+  projectId      String
+  milestoneId    String?
+  raisedById     String
+  assignedAdminId String?
+  title          String
+  description    String
+  status         IssueStatus @default(open)
+  resolution     String      @default("")
+  decision       String      @default("")
+  decisionReason String      @default("")
+  resolvedById   String?
+  resolvedAt     DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  project     Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  milestone   Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  raisedBy    User      @relation("IssueRaisedBy", fields: [raisedById], references: [id], onDelete: Restrict)
+  assignedAdmin User?   @relation("IssueAssignedAdmin", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  resolvedBy  User?     @relation("IssueResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([projectId, status])
+  @@index([assignedAdminId, status])
+  @@index([status, updatedAt])
+  @@map("issues")
+}
+
+model Review {
+  id             String       @id @default(uuid())
+  projectId      String
+  contractorId   String
+  homeownerId    String
+  rating         Int
+  comment        String
+  status         ReviewStatus @default(pending)
+  submittedAt    DateTime?
+  moderatedAt    DateTime?
+  moderatedById  String?
+  moderationReason String     @default("")
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  project    Project           @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contractor ContractorProfile @relation("ContractorReviews", fields: [contractorId], references: [id], onDelete: Cascade)
+  homeowner  User              @relation("HomeownerReviews", fields: [homeownerId], references: [id], onDelete: Restrict)
+  moderatedBy User?            @relation("ReviewModeratedBy", fields: [moderatedById], references: [id], onDelete: SetNull)
+
+  @@unique([projectId, homeownerId])
+  @@index([contractorId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("reviews")
+}
+
+// ---------------------------------------------------------------------------
+// Audit and status history
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  targetType String
+  targetId   String
+  before     Json?
+  after      Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId])
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model StatusHistory {
+  id         String   @id @default(uuid())
+  entityType String
+  entityId   String
+  fromStatus String?
+  toStatus   String
+  actorId    String?
+  actorEmail String   @default("")
+  reason     String   @default("")
+  changedAt  DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, changedAt])
+  @@index([entityType, changedAt])
+  @@map("status_history")
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6/7 support models. Internal notifications and messages only; no
+// external email, SMS, WhatsApp or payment provider is configured or implied.
+// ---------------------------------------------------------------------------
+
+model SavedContractor {
+  id           String   @id @default(uuid())
+  homeownerId  String
+  contractorId String
+  createdAt    DateTime @default(now())
+
+  homeowner  User              @relation(fields: [homeownerId], references: [id], onDelete: Cascade)
+  contractor ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+
+  @@unique([homeownerId, contractorId])
+  @@index([homeownerId, createdAt])
+  @@map("saved_contractors")
+}
+
+model MessageThread {
+  id           String   @id @default(uuid())
+  projectId    String?
+  homeownerId  String
+  contractorId String
+  subject      String
+  status       String   @default("open")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  project    Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  homeowner  User      @relation("ThreadHomeowner", fields: [homeownerId], references: [id], onDelete: Restrict)
+  contractor User      @relation("ThreadContractor", fields: [contractorId], references: [id], onDelete: Restrict)
+  messages   Message[]
+
+  @@index([homeownerId, updatedAt])
+  @@index([contractorId, updatedAt])
+  @@index([projectId])
+  @@map("message_threads")
+}
+
+model Message {
+  id        String    @id @default(uuid())
+  threadId  String
+  senderId  String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  thread MessageThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User          @relation(fields: [senderId], references: [id], onDelete: Restrict)
+
+  @@index([threadId, createdAt])
+  @@index([senderId, createdAt])
+  @@map("messages")
+}
+
+model Notification {
+  id          String    @id @default(uuid())
+  recipientId String
+  type        String
+  title       String
+  body        String
+  entityType  String
+  entityId    String
+  link        String    @default("")
+  readAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  recipient User @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt, createdAt])
+  @@index([recipientId, createdAt])
+  @@map("notifications")
+}
+
+model VerificationReview {
+  id           String   @id @default(uuid())
+  contractorId String
+  reviewerId   String
+  level        Int
+  decision     String
+  checklist    Json?
+  notes        String   @default("")
+  createdAt    DateTime @default(now())
+
+  contractor ContractorProfile @relation(fields: [contractorId], references: [id], onDelete: Cascade)
+  reviewer   User              @relation(fields: [reviewerId], references: [id], onDelete: Restrict)
+
+  @@index([contractorId, createdAt])
+  @@index([reviewerId, createdAt])
+  @@map("verification_reviews")
+}
+
+model PlatformSetting {
+  id           String   @id @default(uuid())
+  key          String   @unique
+  value        Json
+  description  String   @default("")
+  updatedById  String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  updatedBy User? @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("platform_settings")
+}

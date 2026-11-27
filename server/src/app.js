@@ -1,0 +1,107 @@
+import express from 'express';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
+import { ZodError, z } from 'zod';
+import { config } from './config.js';
+import { prismaErrors } from './db.js';
+import { authRouter } from './routes/auth.js';
+import { adminRouter } from './routes/admin.js';
+import { contractorRouter } from './routes/contractor.js';
+import { homeownerRouter } from './routes/homeowner.js';
+import { adminWorkRouter } from './routes/adminWork.js';
+import { contractorWorkRouter } from './routes/contractorWork.js';
+import { adminProjectsRouter } from './routes/adminProjects.js';
+import { contractorProjectsRouter } from './routes/contractorProjects.js';
+import { homeownerWorkRouter } from './routes/homeownerWork.js';
+import { publicRouter } from './routes/public.js';
+import { homeownerPhase67Router } from './routes/homeownerPhase67.js';
+import { contractorPhase67Router } from './routes/contractorPhase67.js';
+import { publicPhase67Router } from './routes/publicPhase67.js';
+import { adminPhase67Router } from './routes/adminPhase67.js';
+import { UploadError } from './services/upload.js';
+import {
+  csrfProtection,
+  issueCsrfToken,
+  loginThrottle,
+  securityHeaders,
+} from './middleware/security.js';
+
+export function createApp() {
+  const app = express();
+
+  app.use(
+    cors({
+      origin: config.clientOrigin,
+      credentials: true,
+    })
+  );
+  app.use(express.json({ limit: '1mb' }));
+  app.use(cookieParser());
+  app.use(securityHeaders);
+  app.use(csrfProtection());
+  app.use('/uploads', express.static(config.uploadDir, { fallthrough: true }));
+
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/csrf', (_req, res) => res.json({ token: issueCsrfToken(res) }));
+
+  app.use('/api/auth/login', loginThrottle);
+  app.use('/api/auth', authRouter);
+  app.use('/api/admin', adminRouter);
+  app.use('/api/admin', adminWorkRouter);
+  app.use('/api/admin', adminProjectsRouter);
+  app.use('/api/contractor', contractorRouter);
+  app.use('/api/contractor', contractorWorkRouter);
+  app.use('/api/contractor', contractorProjectsRouter);
+  app.use('/api/homeowner', homeownerRouter);
+  app.use('/api/homeowner', homeownerWorkRouter);
+  app.use('/api/public', publicRouter);
+  app.use('/api/homeowner', homeownerPhase67Router);
+  app.use('/api/contractor', contractorPhase67Router);
+  app.use('/api/public', publicPhase67Router);
+  app.use('/api/admin', adminPhase67Router);
+
+  app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
+
+  app.use((error, _req, res, _next) => {
+    if (error instanceof ZodError) {
+      return res.status(400).json({ error: 'Invalid request', details: z.flattenError(error) });
+    }
+    if (Number.isInteger(error?.status) && error.status >= 400 && error.status < 500) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    if (error instanceof UploadError) {
+      return res.status(error.status).json({ error: error.message });
+    }
+    if (error?.name === 'MulterError') {
+      return res.status(400).json({ error: error.message });
+    }
+    if (error instanceof prismaErrors.PrismaClientKnownRequestError) {
+      if (error.code === 'P2002') {
+        const target = error.meta?.target;
+        const fields = Array.isArray(target)
+          ? target.map(String)
+          : typeof target === 'string'
+            ? [target]
+            : Object.values(target || {}).flat().map(String);
+        const uniqueTargetText = [...fields, String(error?.message || '')].join(' ').toLowerCase();
+        const isUpiDuplicate = uniqueTargetText.includes('upiref');
+        return res.status(409).json({
+          error: isUpiDuplicate ? 'This UPI reference has already been recorded' : 'A record with these details already exists',
+        });
+      }
+      if (error.code === 'P2025') {
+        return res.status(404).json({ error: 'Record not found' });
+      }
+    }
+    if (error?.message === 'A rejection reason is required') {
+      return res.status(400).json({ error: error.message });
+    }
+
+    console.error(error);
+    return res.status(500).json({ error: 'Internal server error' });
+  });
+
+  return app;
+}
+
+export const app = createApp();

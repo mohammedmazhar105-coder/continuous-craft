@@ -1,0 +1,112 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Phase 5 milestone and direct-UPI lifecycle",
+    "output": ".archify/lifecycle-milestone-payment-20261125-122034/milestone-lifecycle.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "feedback_links": false
+  },
+  "mainPath": ["pending", "in_progress", "submitted", "approved", "paid"],
+  "states": [
+    {
+      "id": "pending",
+      "type": "start",
+      "label": "Pending",
+      "sublabel": "created from accepted stages",
+      "tag": "milestone",
+      "step": "01"
+    },
+    {
+      "id": "in_progress",
+      "type": "active",
+      "label": "In progress",
+      "sublabel": "contractor working",
+      "tag": "work",
+      "step": "02"
+    },
+    {
+      "id": "submitted",
+      "type": "waiting",
+      "label": "Submitted",
+      "sublabel": "awaiting homeowner",
+      "tag": "proof required",
+      "step": "03"
+    },
+    {
+      "id": "approved",
+      "type": "decision",
+      "label": "Approved",
+      "sublabel": "payment gate",
+      "tag": "fees disclosed",
+      "step": "04"
+    },
+    {
+      "id": "paid",
+      "type": "success",
+      "label": "Paid",
+      "sublabel": "UPI reference recorded",
+      "tag": "terminal",
+      "step": "05"
+    }
+  ],
+  "transitions": [
+    {
+      "id": "pending-in-progress",
+      "from": "pending",
+      "to": "in_progress",
+      "label": "start"
+    },
+    {
+      "id": "in-progress-submitted",
+      "from": "in_progress",
+      "to": "submitted",
+      "label": "submit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "submitted-approved",
+      "from": "submitted",
+      "to": "approved",
+      "label": "approve",
+      "variant": "security"
+    },
+    {
+      "id": "approved-paid",
+      "from": "approved",
+      "to": "paid",
+      "label": "record UPI",
+      "variant": "emphasis"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Lifecycle gates by transition",
+      "items": [
+        "\"start\": the assigned contractor moves only a pending stage to in progress.",
+        "\"submit\": a private proof must exist before in progress can become submitted.",
+        "\"approve\": the homeowner-only gate moves submitted to approved only with proof.",
+        "\"record UPI\": the amount must match and fees must be acknowledged before approved can become paid."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Payment recording",
+      "items": [
+        "Recording does not move money; it stores a unique UPI reference and sets Payment.status to received.",
+        "Homeowner and contractor fee rates come from the accepted agreement snapshot, then append-only fee rows are created.",
+        "Duplicate references return 409 and roll back the milestone change."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Evidence limitation",
+      "items": [
+        "This project has no .git directory, so no commit hash or remote could be pinned.",
+        "Manual working-tree evidence is recorded in source-evidence.md beside this diagram."
+      ]
+    }
+  ]
+}

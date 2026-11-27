@@ -1,0 +1,121 @@
+name: gated-deploy
+
+# Scaffold only. No provider deploy command is enabled here.
+# workflow_dispatch requires an explicit operator action; environment protection
+# rules must be configured before staging or production jobs can proceed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Action to prepare'
+        required: true
+        type: choice
+        options:
+          - staging-deploy
+          - production-deploy
+          - rollback
+      release_ref:
+        description: 'Exact approved commit/tag or artifact hash'
+        required: true
+      dry_run:
+        description: 'Dry run only; no external change'
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify release artifact locally
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install and verify server
+        working-directory: server
+        env:
+          DATABASE_URL: postgresql://ci:ci@127.0.0.1:5432/ci?schema=public
+        run: |
+          npm ci
+          npx prisma validate
+          npx prisma generate
+          npm test
+          npm audit --audit-level=high
+      - name: Install and verify client
+        working-directory: client
+        run: |
+          npm ci
+          npx vitest run --config vitest.config.js
+          npm run build
+          npm audit --audit-level=high
+
+  staging:
+    name: Staging deploy (approval-gated)
+    needs: verify
+    if: inputs.action == 'staging-deploy'
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.STAGING_BASE_URL }}
+    steps:
+      - name: Dry run
+        if: inputs.dry_run
+        env:
+          RELEASE_REF: ${{ inputs.release_ref }}
+        run: echo "DRY RUN only. Release $RELEASE_REF was not deployed."
+      - name: Provider deploy placeholder
+        if: ${{ !inputs.dry_run }}
+        run: |
+          echo "ERROR: no staging provider deploy command has been approved and configured."
+          echo "Do not enable this step without written infrastructure approval."
+          exit 1
+      - name: Staging smoke checks
+        if: vars.STAGING_BASE_URL != ''
+        env:
+          STAGING_BASE_URL: ${{ vars.STAGING_BASE_URL }}
+        run: ./ops/scripts/smoke-test.sh "$STAGING_BASE_URL"
+
+  production:
+    name: Production deploy (approval-gated)
+    needs: verify
+    if: inputs.action == 'production-deploy'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Dry run
+        if: inputs.dry_run
+        env:
+          RELEASE_REF: ${{ inputs.release_ref }}
+        run: echo "DRY RUN only. Release $RELEASE_REF was not deployed."
+      - name: Provider deploy placeholder
+        if: ${{ !inputs.dry_run }}
+        run: |
+          echo "ERROR: no production provider deploy command has been approved and configured."
+          echo "This job also requires environment approval, backup verification and a rehearsed rollback."
+          exit 1
+
+  rollback:
+    name: Rollback (approval-gated)
+    needs: verify
+    if: inputs.action == 'rollback'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+    steps:
+      - name: Dry run
+        if: inputs.dry_run
+        run: echo "DRY RUN only. No rollback was performed."
+      - name: Provider rollback placeholder
+        if: ${{ !inputs.dry_run }}
+        run: |
+          echo "ERROR: no provider rollback command has been approved and configured."
+          echo "Never restore over live data without a separately approved incident decision."
+          exit 1

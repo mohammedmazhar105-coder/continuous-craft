@@ -1,0 +1,189 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-surface font-body-md text-on-surface antialiased;
+}
+
+@layer base {
+  ::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@layer components {
+  .cc-label {
+    @apply mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-on-surface-variant;
+  }
+
+  .cc-input {
+    @apply w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-sm text-on-surface outline-none focus:border-secondary focus:ring-1 focus:ring-secondary;
+  }
+
+  .cc-btn {
+    @apply inline-flex items-center justify-center rounded px-4 py-2.5 text-sm font-semibold transition-colors;
+  }
+
+  .cc-btn-primary {
+    @apply cc-btn bg-secondary text-on-secondary hover:bg-secondary-fixed-variant;
+  }
+
+  .cc-btn-ghost {
+    @apply cc-btn border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-secondary hover:text-secondary;
+  }
+
+  .cc-card {
+    @apply rounded border border-outline-variant bg-surface-container-lowest shadow-soft;
+  }
+
+  /* Phase 6/7 dashboard primitives. Additive only; existing console styles stay intact. */
+  .cc-facts {
+    @apply grid gap-4;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .cc-grid {
+    @apply grid gap-6;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+
+  .cc-stat {
+    @apply cc-card p-4;
+  }
+
+  .cc-stat-value {
+    @apply mt-2 font-display text-3xl text-secondary;
+  }
+
+  .cc-record {
+    @apply rounded-sm border border-outline-variant bg-surface-container-lowest p-4 text-sm;
+  }
+
+  .cc-badge {
+    @apply inline-flex rounded-sm bg-surface-container-high px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-on-surface-variant;
+  }
+
+  .cc-badge[data-status='approved'],
+  .cc-badge[data-status='paid'],
+  .cc-badge[data-status='resolved'],
+  .cc-badge[data-status='active'],
+  .cc-badge[data-status='accepted'],
+  .cc-badge[data-status='confirmed'] {
+    @apply bg-secondary-container text-on-secondary-container;
+  }
+
+  .cc-badge[data-status='pending'],
+  .cc-badge[data-status='submitted'],
+  .cc-badge[data-status='in_progress'],
+  .cc-badge[data-status='under_review'],
+  .cc-badge[data-status='awaiting_homeowner'],
+  .cc-badge[data-status='awaiting_contractor'] {
+    @apply bg-primary-container/30 text-on-primary-container;
+  }
+
+  .cc-badge[data-status='rejected'],
+  .cc-badge[data-status='cancelled'],
+  .cc-badge[data-status='open'],
+  .cc-badge[data-status='suspended'] {
+    @apply bg-error-container text-on-error-container;
+  }
+
+  .cc-loading {
+    @apply rounded-sm bg-surface-container-low px-4 py-8 text-center text-sm text-on-surface-variant;
+  }
+
+  .cc-error {
+    @apply rounded-sm border border-error/30 bg-error-container px-4 py-3 text-sm text-on-error-container;
+  }
+
+  .cc-success {
+    @apply rounded-sm bg-secondary-container px-4 py-3 text-sm text-on-secondary-container;
+  }
+
+  .cc-empty {
+    @apply rounded-sm border border-dashed border-outline-variant bg-surface-container-low px-4 py-10 text-center text-sm text-on-surface-variant;
+  }
+
+  .cc-fee-notice {
+    @apply rounded-sm border border-primary/40 bg-primary-container/10 p-4 text-sm;
+  }
+
+  .cc-note {
+    @apply rounded-sm bg-surface-container-low px-4 py-3 text-xs text-on-surface-variant;
+  }
+
+  .cc-details {
+    @apply mt-3 rounded-sm border border-outline-variant bg-surface-container-low p-3 text-xs;
+  }
+
+  .cc-details summary {
+    @apply cursor-pointer font-semibold text-secondary;
+  }
+
+  .cc-details pre {
+    @apply mt-2 max-h-72 overflow-auto rounded bg-surface-container-highest p-2 text-[11px] text-on-surface;
+  }
+
+  .cc-table-wrap {
+    @apply overflow-x-auto;
+  }
+
+  .cc-table {
+    @apply w-full min-w-[640px] border-collapse text-left text-sm;
+  }
+
+  .cc-table th {
+    @apply border-b border-outline-variant px-3 py-2 text-xs font-semibold uppercase tracking-wider text-on-surface-variant;
+  }
+
+  .cc-table td {
+    @apply border-b border-outline-variant/60 px-3 py-2 align-top;
+  }
+
+  .cc-timeline {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .cc-stage {
+    @apply rounded-sm border border-outline-variant px-3 py-2 text-xs;
+  }
+
+  .cc-stage[data-reached='true'] {
+    @apply border-secondary bg-secondary-container text-on-secondary-container;
+  }
+
+  .cc-toolbar {
+    @apply mt-4 flex flex-wrap items-end gap-3;
+  }
+
+  .cc-toolbar > * {
+    @apply min-w-[160px] flex-1;
+  }
+
+  .cc-material::before {
+    content: attr(data-icon);
+  }
+
+  .cc-material {
+    font-family: 'Material Symbols Outlined', sans-serif;
+    font-weight: normal;
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-feature-settings: 'liga';
+    -webkit-font-smoothing: antialiased;
+  }
+}

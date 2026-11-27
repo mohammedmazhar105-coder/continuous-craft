@@ -1,0 +1,16 @@
+node_modules/
+dist/
+client/dist/
+server/dist/
+.env
+.env.*
+!.env.example
+server/uploads/*
+!server/uploads/.gitkeep
+server/private-uploads/*
+!server/private-uploads/.gitkeep
+server/.tmp/
+server/test-results/
+.vitest/
+*.log
+.DS_Store

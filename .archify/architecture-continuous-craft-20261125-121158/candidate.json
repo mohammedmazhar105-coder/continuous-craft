@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Continuous Craft system architecture",
+    "output": ".archify/architecture-continuous-craft-20261125-121158/system-architecture.html",
+    "locale": "en",
+    "quality_profile": "showcase",
+    "feedback_links": false
+  },
+  "layout": { "mode": "auto" },
+  "components": [
+    {
+      "id": "homeowner",
+      "type": "external",
+      "label": "Homeowner",
+      "sublabel": "/homeowner workspace"
+    },
+    {
+      "id": "contractor",
+      "type": "external",
+      "label": "Contractor",
+      "sublabel": "/contractor console"
+    },
+    {
+      "id": "admin",
+      "type": "external",
+      "label": "Admin",
+      "sublabel": "/admin console"
+    },
+    {
+      "id": "public",
+      "type": "external",
+      "label": "Public visitor",
+      "sublabel": "/ and /contractors"
+    },
+    {
+      "id": "client",
+      "type": "frontend",
+      "label": "React / Vite client",
+      "sublabel": "path switch, /api proxy"
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Express API",
+      "sublabel": "mounted routers, JSON errors",
+      "emphasis": true
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "JWT cookie auth",
+      "sublabel": "role guards, project party checks"
+    },
+    {
+      "id": "modules",
+      "type": "backend",
+      "label": "Server modules",
+      "sublabel": "routes, services, serializers, validation"
+    },
+    {
+      "id": "phase4",
+      "type": "backend",
+      "label": "Quotes & agreements",
+      "sublabel": "brief, scope, quote, accepted snapshot",
+      "pos": [40, 680]
+    },
+    {
+      "id": "phase5",
+      "type": "backend",
+      "label": "Projects & delivery",
+      "sublabel": "milestones, proof, issues, UPI"
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL via Prisma",
+      "sublabel": "migrations, append-only triggers"
+    },
+    {
+      "id": "files",
+      "type": "database",
+      "label": "Local file storage",
+      "sublabel": "public /uploads, private-uploads",
+      "pos": [900, 680]
+    },
+    {
+      "id": "tests",
+      "type": "backend",
+      "label": "Embedded PostgreSQL tests",
+      "sublabel": "real migrations + Supertest",
+      "pos": [900, 172]
+    },
+    {
+      "id": "tooling",
+      "type": "external",
+      "label": "Dev tooling & MCP integrations",
+      "sublabel": "Context7, Chrome DevTools, Archify, Stitch"
+    }
+  ],
+  "connections": [
+    { "id": "public-to-client", "from": "public", "to": "client", "label": "HTTPS pages" },
+    { "id": "roles-to-client", "from": "homeowner", "to": "client", "label": "workspace UI" },
+    { "id": "contractor-to-client", "from": "contractor", "to": "client", "label": "console UI" },
+    { "id": "admin-to-client", "from": "admin", "to": "client", "label": "console UI" },
+    { "id": "client-to-api", "from": "client", "to": "api", "label": "/api + cookie", "variant": "emphasis" },
+    { "id": "api-to-auth", "from": "api", "to": "auth", "label": "verify + authorize", "variant": "security" },
+    { "id": "api-to-modules", "from": "api", "to": "modules", "label": "router imports" },
+    { "id": "modules-to-auth", "from": "modules", "to": "auth", "label": "guard calls" },
+    { "id": "modules-to-phase4", "from": "modules", "to": "phase4", "label": "workflow calls" },
+    { "id": "modules-to-phase5", "from": "modules", "to": "phase5", "label": "projectWork calls" },
+    { "id": "auth-to-phase4", "from": "auth", "to": "phase4", "label": "role + party gate" },
+    { "id": "auth-to-phase5", "from": "auth", "to": "phase5", "label": "role + party gate", "variant": "security" },
+    { "id": "phase4-to-db", "from": "phase4", "to": "db", "label": "Prisma transaction" },
+    { "id": "phase5-to-db", "from": "phase5", "to": "db", "label": "Prisma transaction", "variant": "emphasis" },
+    { "id": "phase5-to-files", "from": "phase5", "to": "files", "label": "private proof write/read" },
+    { "id": "api-to-files", "from": "api", "to": "files", "label": "public /uploads static" },
+    { "id": "tests-to-api", "from": "tests", "to": "api", "label": "Supertest requests", "variant": "dashed" },
+    { "id": "tests-to-db", "from": "tests", "to": "db", "label": "migrate + reset", "variant": "dashed" },
+    { "id": "tooling-to-client", "from": "tooling", "to": "client", "label": "local browser checks", "variant": "dashed" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Runtime shape",
+      "items": [
+        "The only database is PostgreSQL; Prisma and versioned SQL migrations are the persistence boundary.",
+        "Express mounts Phase 4 and Phase 5 routers additively under /api/admin, /api/contractor and /api/homeowner."
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Trust and module boundary",
+      "items": [
+        "JWT cookies identify the actor; role guards and project party checks happen on the server.",
+        "Routers call workflow/projectWork services through server-side DTO and Zod validation boundaries."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Payment terms",
+      "items": [
+        "Payments are direct UPI references only; there is no escrow, wallet, automatic payout or platform-held balance.",
+        "The proposed homeowner 5% and contractor 10% fees come from the accepted agreement snapshot and require explicit acknowledgement."
+      ]
+    },
+    {
+      "dot": "slate",
+      "title": "Evidence limitation",
+      "items": [
+        "This project has no .git directory, so no commit hash or remote could be pinned for automated source verification.",
+        "Manual working-tree evidence is recorded in source-evidence.md beside this diagram."
+      ]
+    }
+  ]
+}

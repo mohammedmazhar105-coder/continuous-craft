@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "243ed9b2-4c97-44a5-98da-0cf858ae29b1",
+  "status": "current",
+  "command": "deliver",
+  "type": "lifecycle",
+  "input": "C:\\Users\\fa479\\continuous-craft\\.archify\\lifecycle-milestone-payment-20261125-122034\\candidate.json",
+  "output": "C:\\Users\\fa479\\continuous-craft\\.archify\\lifecycle-milestone-payment-20261125-122034\\milestone-lifecycle.html",
+  "specification": {
+    "sha256": "86f6656d864837c4ce02561e78e9ccd12bd3676acca4c1c8a3d4c764c20bd725",
+    "bytes": 3090
+  },
+  "artifact": {
+    "sha256": "8c81ea4a7ba21afa8ba310a69d24506a6aef50846596a3d52ce0549c7ebb0bac",
+    "bytes": 923751
+  }
+}
