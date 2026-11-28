@@ -36,7 +36,6 @@ function fakeResponse() {
 }
 
 beforeEach(async () => {
-  resetLoginThrottle();
   await resetDb();
 });
 
@@ -51,24 +50,24 @@ describe('security controls', () => {
     assert.match(response.headers['content-security-policy'], /default-src 'self'/);
   });
 
-  test('CSRF middleware protects unsafe methods and accepts matching double-submit tokens', () => {
+  test('CSRF middleware protects unsafe methods and accepts matching double-submit tokens', async () => {
     const middleware = csrfProtection({ enabled: true });
 
     let called = false;
-    middleware(fakeRequest('GET'), fakeResponse(), () => { called = true; });
+    await middleware(fakeRequest('GET'), fakeResponse(), () => { called = true; });
     assert.equal(called, true);
 
     const missing = fakeResponse();
-    middleware(fakeRequest('POST'), missing, () => { called = true; });
+    await middleware(fakeRequest('POST'), missing, () => { called = true; });
     assert.equal(missing.statusCode, 403);
     assert.equal(missing.body.error, 'CSRF token mismatch');
 
     const mismatch = fakeResponse();
-    middleware(fakeRequest('POST', 'cookie-token', 'header-token'), mismatch, () => {});
+    await middleware(fakeRequest('POST', 'cookie-token', 'header-token'), mismatch, () => {});
     assert.equal(mismatch.statusCode, 403);
 
     let accepted = false;
-    middleware(fakeRequest('DELETE', 'same-token', 'same-token'), fakeResponse(), () => { accepted = true; });
+    await middleware(fakeRequest('DELETE', 'same-token', 'same-token'), fakeResponse(), () => { accepted = true; });
     assert.equal(accepted, true);
   });
 

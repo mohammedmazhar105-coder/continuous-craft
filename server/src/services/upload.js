@@ -5,9 +5,16 @@ import multer from 'multer';
 import sharp from 'sharp';
 import { config } from '../config.js';
 
-const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const ALLOWED_FORMATS = new Map([
+  ['image/jpeg', 'jpeg'],
+  ['image/png', 'png'],
+  ['image/webp', 'webp'],
+]);
+const ALLOWED_TYPES = new Set(ALLOWED_FORMATS.keys());
 const MAX_INPUT_BYTES = 5 * 1024 * 1024;
 const MAX_WIDTH = 1600;
+const MAX_DIMENSION = 8000;
+const MAX_PIXELS = 20_000_000;
 const WEBP_QUALITY = 82;
 
 export class UploadError extends Error {
@@ -44,6 +51,15 @@ export async function saveUpload(file, { isPrivate = false } = {}) {
     pipeline = sharp(file.buffer, { failOn: 'error' }).rotate();
     const metadata = await pipeline.metadata();
     if (!metadata.width || !metadata.height) throw new UploadError('Image could not be read');
+    if (metadata.format !== ALLOWED_FORMATS.get(file.mimetype)) {
+      throw new UploadError('Image content does not match the declared type');
+    }
+    if (metadata.width > MAX_DIMENSION || metadata.height > MAX_DIMENSION) {
+      throw new UploadError('Image dimensions exceed the allowed limit');
+    }
+    if (metadata.width * metadata.height > MAX_PIXELS) {
+      throw new UploadError('Image pixel count exceeds the allowed limit');
+    }
 
     const resized = await pipeline
       .resize({ width: MAX_WIDTH, withoutEnlargement: true })

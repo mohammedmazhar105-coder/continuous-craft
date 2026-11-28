@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
 import request from 'supertest';
 import { app } from '../src/app.js';
 import { prisma } from '../src/db.js';
 import { resetLoginThrottle } from '../src/middleware/security.js';
 
 export async function resetDb() {
-  resetLoginThrottle();
+  await resetLoginThrottle();
   // Append-only triggers must be lifted only for test teardown. Production
   // code can never disable them.
   const immutable = ['fees', 'payments', 'agreements', 'audit_logs', 'status_history'];
@@ -23,6 +22,8 @@ export async function resetDb() {
     await prisma.savedContractor.deleteMany();
     await prisma.verificationReview.deleteMany();
     await prisma.platformSetting.deleteMany();
+    await prisma.authSession.deleteMany();
+    await prisma.loginThrottle.deleteMany();
     await prisma.paymentConfirmation.deleteMany();
     await prisma.issue.deleteMany();
     await prisma.review.deleteMany();
@@ -79,26 +80,24 @@ export async function createHomeowner({ email = 'homeowner@test.local', password
   return { user, cookies: response.headers['set-cookie'] };
 }
 
-// Hardened auth revalidates JWT identity against the database, so tokens
-// issued here must belong to a real account rather than a random id.
+// Hardened auth requires a persisted session jti. Use the real login route so
+// helper cookies match production-issued tokens and session rows.
 export async function cookiesFor(role, email = `${role}@test.local`) {
-  const user = await prisma.user.upsert({
+  const password = 'TestPassword123!';
+  await prisma.user.upsert({
     where: { email },
     create: {
       email,
-      passwordHash: await bcrypt.hash('TestPassword123!', 12),
+      passwordHash: await bcrypt.hash(password, 12),
       role,
       status: 'active',
       name: `${role} test account`,
     },
-    update: { role, status: 'active' },
+    update: { role, status: 'active', passwordHash: await bcrypt.hash(password, 12) },
   });
-  const token = jwt.sign(
-    { sub: user.id, email, role },
-    process.env.JWT_SECRET,
-    { expiresIn: '1h' }
-  );
-  return [`cc_token=${token}; Path=/; HttpOnly`];
+  const response = await request(app).post('/api/auth/login').send({ email, password });
+  assert.equal(response.status, 200, response.body.error);
+  return response.headers['set-cookie'];
 }
 
 export const contractorInput = (overrides = {}) => ({

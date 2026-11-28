@@ -8,7 +8,7 @@
 - Phase 9 SHA-256: `19688847fda9c9391baa26ee16fe4f93c7b47d4b2f707d825383f7a9c280315c`.
 - Both dumps were verified with `PGDMP` magic header and `pg_restore --list` (259 TOC lines). Stage 7 performed a real isolated restore of the Stage 1 dump; the Phase 9 upgrade stages reran `npm run test:restore` successfully.
 - Restored database had 29 base tables, 1 active admin and 0 records in the other checked business tables.
-- `prisma migrate status` reported all 5 migrations already applied after restore.
+- `prisma migrate status` reported 5 migrations applied at that historical restore point; the current Phase 10A schema has 6 migrations and reports up to date.
 
 ## Create a logical backup
 

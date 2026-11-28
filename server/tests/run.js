@@ -66,7 +66,9 @@ try {
   const env = {
     ...process.env,
     DATABASE_URL: databaseUrl,
-    JWT_SECRET: 'continuous-craft-test-secret',
+    JWT_SECRET: 'cc-test-jwt-2026-f4d9a1c7e3b8d2605fa6c0b9e1d7a4f2c8e6b3a9',
+    RATE_LIMIT_HMAC_SECRET: 'cc-test-ratelimit-2026-b7e2f9a4d1c80635e9f4a2b7d0c6e831a5f9b4d2',
+    TRUST_PROXY: '1',
     CLIENT_ORIGIN: 'http://localhost:5173',
     NODE_ENV: 'test',
     UPLOAD_DIR: uploadDir,

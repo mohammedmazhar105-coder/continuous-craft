@@ -169,9 +169,45 @@ model User {
   moderatedReviews    Review[]             @relation("ReviewModeratedBy")
   paymentConfirmations PaymentConfirmation[]
   platformSettings    PlatformSetting[]
+  authSessions        AuthSession[]
 
   @@index([role, status])
   @@map("users")
+}
+
+// Phase 10A security state. Throttle subjects are HMAC hashes, never raw IPs
+// or email addresses. Sessions carry a jti so logout can revoke a token
+// server-side and CSRF tokens can be bound to the authenticated session.
+model LoginThrottle {
+  scope       String
+  subjectHash String
+  windowStart DateTime
+  count       Int       @default(0)
+  blockedUntil DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@id([scope, subjectHash])
+  @@index([blockedUntil])
+  @@index([updatedAt])
+  @@map("login_throttles")
+}
+
+model AuthSession {
+  jti       String    @id
+  userId    String
+  csrfHash  String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@index([revokedAt])
+  @@map("auth_sessions")
 }
 
 // ---------------------------------------------------------------------------

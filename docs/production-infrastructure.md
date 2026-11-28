@@ -30,7 +30,7 @@ Server environment (secrets supplied by a secret manager, never committed):
 | `CLIENT_ORIGIN` | Exact browser origin for CORS |
 | `UPLOAD_DIR`, `PRIVATE_UPLOAD_DIR` | Absolute storage paths outside the web root; private path must not be served publicly |
 | `CSRF_ENABLED` | Defaults to enabled; set to `false` only for controlled test harnesses |
-| `NODE_ENV=production` | Enables secure cookies, strict CSP and HSTS header |
+| `NODE_ENV=production` | Enables secure cookies, a restrictive CSP with no external font/image origins, and HSTS header |
 
 `server/.env` is for local development only. Production secrets must come from the platform secret store.
 

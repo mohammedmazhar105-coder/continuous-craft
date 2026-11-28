@@ -33,7 +33,7 @@ pg_restore --clean --if-exists --no-owner --no-privileges \
   --dbname="$RESTORE_DATABASE_URL" "$WORK_DIR/backup.custom.dump"
 
 (
-  cd "$(dirname "$0")/../server"
+  cd "$(dirname "$0")/../../server"
   DATABASE_URL="$RESTORE_DATABASE_URL" npx prisma migrate status
 )
 

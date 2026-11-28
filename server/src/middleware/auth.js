@@ -1,11 +1,31 @@
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { config } from '../config.js';
 import { prisma } from '../db.js';
 
 export const AUTH_COOKIE = 'cc_token';
+export const SESSION_LIFETIME_MS = 8 * 60 * 60 * 1000;
 
 // Kept as an alias so existing browser cookies remain valid during this phase.
 export const ADMIN_COOKIE = AUTH_COOKIE;
+
+function invalidSession(res) {
+  res.status(401).json({ error: 'Invalid or expired session' });
+  return null;
+}
+
+// Used by CSRF and logout before the full authenticated route runs. Signature
+// verification is pinned to HS256 so a token header cannot choose its algorithm.
+export function readSessionJti(req) {
+  const token = req.cookies?.[AUTH_COOKIE];
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
+    return typeof payload?.jti === 'string' && payload.jti ? payload.jti : null;
+  } catch {
+    return null;
+  }
+}
 
 async function readUser(req, res) {
   const token = req.cookies?.[AUTH_COOKIE];
@@ -16,32 +36,40 @@ async function readUser(req, res) {
 
   let payload;
   try {
-    payload = jwt.verify(token, config.jwtSecret);
+    payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
   } catch {
-    res.status(401).json({ error: 'Invalid or expired session' });
-    return null;
+    return invalidSession(res);
   }
-  if (!payload?.sub) {
-    res.status(401).json({ error: 'Invalid or expired session' });
-    return null;
+  if (!payload?.sub || !payload?.jti) {
+    return invalidSession(res);
   }
 
-  // JWT claims are never trusted for account status. Revalidate the identity
-  // and status on every authenticated request.
+  // JWT claims are never trusted for identity, role, status or session state.
   const user = await prisma.user.findUnique({
     where: { id: String(payload.sub) },
     select: { id: true, email: true, role: true, status: true },
   });
-  if (!user) {
-    res.status(401).json({ error: 'Invalid or expired session' });
-    return null;
+  if (!user) return invalidSession(res);
+
+  const session = await prisma.authSession.findUnique({
+    where: { jti: String(payload.jti) },
+    select: { userId: true, expiresAt: true, revokedAt: true },
+  });
+  if (
+    !session
+    || session.userId !== user.id
+    || session.revokedAt
+    || session.expiresAt <= new Date()
+  ) {
+    return invalidSession(res);
   }
+
   if (user.status === 'suspended') {
     const error = new Error('Account suspended');
     error.status = 403;
     throw error;
   }
-  return { id: user.id, email: user.email, role: user.role };
+  return { id: user.id, email: user.email, role: user.role, jti: String(payload.jti) };
 }
 
 export function requireAuth(req, res, next) {
@@ -72,18 +100,35 @@ export const requireAdmin = requireRole('admin', 'Admin access required');
 export const requireContractor = requireRole('contractor', 'Contractor access required');
 export const requireHomeowner = requireRole('homeowner', 'Homeowner access required');
 
-export function issueToken(res, user) {
+export async function issueToken(res, user) {
+  const jti = crypto.randomUUID();
+  const expiresAt = new Date(Date.now() + SESSION_LIFETIME_MS);
+  await prisma.authSession.create({
+    data: { jti, userId: String(user.id), expiresAt },
+  });
+
   const token = jwt.sign(
-    { sub: String(user.id), email: user.email, role: user.role },
+    { sub: String(user.id), email: user.email, role: user.role, jti },
     config.jwtSecret,
-    { expiresIn: '8h' }
+    { algorithm: 'HS256', expiresIn: '8h' }
   );
 
   res.cookie(AUTH_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     secure: config.isProduction,
-    maxAge: 8 * 60 * 60 * 1000,
+    maxAge: SESSION_LIFETIME_MS,
     path: '/',
   });
+  return jti;
+}
+
+export async function revokeSession(req) {
+  const jti = readSessionJti(req);
+  if (!jti) return false;
+  await prisma.authSession.updateMany({
+    where: { jti, revokedAt: null },
+    data: { revokedAt: new Date() },
+  });
+  return true;
 }

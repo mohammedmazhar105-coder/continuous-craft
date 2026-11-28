@@ -196,7 +196,7 @@ The Phase 6/7 migration is `20261125140000_phase67`. It only adds tables, column
 - There is no payment gateway and no platform-held balance. Fees are proposed terms only; nothing is collected automatically.
 - Notifications are internal to the application only. No email, SMS, WhatsApp, push provider or OTP login is configured. Real-world commercial and legal validation of the proposed 5%/10% fee terms is still required before they can be treated as approved charges.
 - Uploaded files use the local filesystem; configure a persistent volume for any real deployment.
-- No commits, pushes or deployment have been performed as part of this work.
+- Local commits exist in this repository; no push, publish, remote setup or deployment has been performed as part of this work.
 
 ## Payments wording
 

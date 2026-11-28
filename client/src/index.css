@@ -167,23 +167,98 @@ body {
     @apply min-w-[160px] flex-1;
   }
 
-  .cc-material::before {
-    content: attr(data-icon);
-  }
-
   .cc-material {
-    font-family: 'Material Symbols Outlined', sans-serif;
-    font-weight: normal;
+    font-family: inherit;
+    font-weight: 600;
     font-style: normal;
-    font-size: 24px;
     line-height: 1;
-    letter-spacing: normal;
-    text-transform: none;
     display: inline-block;
     white-space: nowrap;
-    word-wrap: normal;
     direction: ltr;
-    -webkit-font-feature-settings: 'liga';
-    -webkit-font-smoothing: antialiased;
+  }
+
+  .cc-material::before {
+    content: '•';
+  }
+
+  .cc-material[data-icon='verified_user']::before,
+  .cc-material[data-icon='verified']::before,
+  .cc-material[data-icon='check']::before {
+    content: '✓';
+  }
+
+  .cc-material[data-icon='account_circle']::before,
+  .cc-material[data-icon='visibility']::before {
+    content: '◉';
+  }
+
+  .cc-material[data-icon='shield_with_house']::before,
+  .cc-material[data-icon='shield']::before,
+  .cc-material[data-icon='security']::before {
+    content: '⌂';
+  }
+
+  .cc-material[data-icon='photo_camera']::before {
+    content: '▣';
+  }
+
+  .cc-material[data-icon='account_balance_wallet']::before,
+  .cc-material[data-icon='assignment']::before {
+    content: '▤';
+  }
+
+  .cc-material[data-icon='person_search']::before,
+  .cc-material[data-icon='search']::before,
+  .cc-material[data-icon='person']::before {
+    content: '⌕';
+  }
+
+  .cc-material[data-icon='fact_check']::before {
+    content: '☑';
+  }
+
+  .cc-material[data-icon='payments']::before {
+    content: '₹';
+  }
+
+  .cc-material[data-icon='arrow_forward']::before {
+    content: '→';
+  }
+
+  .cc-material[data-icon='arrow_back']::before {
+    content: '←';
+  }
+
+  .cc-material[data-icon='chevron_right']::before {
+    content: '›';
+  }
+
+  .cc-material[data-icon='pin_drop']::before {
+    content: '◈';
+  }
+
+  .cc-material[data-icon='apartment']::before {
+    content: '▥';
+  }
+
+  .cc-material[data-icon='inventory_2']::before {
+    content: '▦';
+  }
+
+  .cc-material[data-icon='support_agent']::before,
+  .cc-material[data-icon='groups']::before {
+    content: '◎';
+  }
+
+  .cc-material[data-icon='thumb_up']::before {
+    content: '♥';
+  }
+
+  .cc-material[data-icon='work_history']::before {
+    content: '◷';
+  }
+
+  .cc-material[data-icon='remove']::before {
+    content: '—';
   }
 }

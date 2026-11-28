@@ -23,11 +23,15 @@ import {
   csrfProtection,
   issueCsrfToken,
   loginThrottle,
+  privateCacheControl,
   securityHeaders,
 } from './middleware/security.js';
+import { readSessionJti } from './middleware/auth.js';
 
 export function createApp() {
   const app = express();
+
+  app.set('trust proxy', config.trustProxy);
 
   app.use(
     cors({
@@ -38,11 +42,19 @@ export function createApp() {
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(securityHeaders);
+  app.use('/api', privateCacheControl);
   app.use(csrfProtection());
   app.use('/uploads', express.static(config.uploadDir, { fallthrough: true }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
-  app.get('/api/csrf', (_req, res) => res.json({ token: issueCsrfToken(res) }));
+  app.get('/api/csrf', async (req, res, next) => {
+    try {
+      const token = await issueCsrfToken(res, { sessionJti: readSessionJti(req) });
+      return res.json({ token });
+    } catch (error) {
+      return next(error);
+    }
+  });
 
   app.use('/api/auth/login', loginThrottle);
   app.use('/api/auth', authRouter);
@@ -66,8 +78,11 @@ export function createApp() {
     if (error instanceof ZodError) {
       return res.status(400).json({ error: 'Invalid request', details: z.flattenError(error) });
     }
-    if (Number.isInteger(error?.status) && error.status >= 400 && error.status < 500) {
-      return res.status(error.status).json({ error: error.message });
+    if (Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599) {
+      const message = error.status === 503
+        ? (error.message || 'Service temporarily unavailable.')
+        : error.message;
+      return res.status(error.status).json({ error: message });
     }
     if (error instanceof UploadError) {
       return res.status(error.status).json({ error: error.message });
@@ -86,7 +101,7 @@ export function createApp() {
         const uniqueTargetText = [...fields, String(error?.message || '')].join(' ').toLowerCase();
         const isUpiDuplicate = uniqueTargetText.includes('upiref');
         return res.status(409).json({
-          error: isUpiDuplicate ? 'This UPI reference has already been recorded' : 'A record with these details already exists',
+          error: isUpiDuplicate ? 'This UPI reference has already been recorded' : 'Unable to complete request',
         });
       }
       if (error.code === 'P2025') {

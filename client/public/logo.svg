@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 48" role="img" aria-label="Continuous Craft">
+  <rect x="0" y="4" width="40" height="40" rx="10" fill="#1e6b4f" />
+  <path d="M11 35V13h11c7 0 12 4 12 11s-5 11-12 11H11Zm8-6h3c3 0 5-2 5-5s-2-5-5-5h-3v10Z" fill="#ffffff" />
+  <text x="50" y="31" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif" font-size="19" font-weight="700" fill="#123d2e">Continuous Craft</text>
+</svg>

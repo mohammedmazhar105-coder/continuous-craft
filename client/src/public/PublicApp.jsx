@@ -3,8 +3,7 @@ import { api } from '../api.js';
 import { SaveContractorButton, useSavedContractors } from '../homeowner/SavedContractors.jsx';
 import PublicReviews from './PublicReviews.jsx';
 
-const LOGO_URL =
-  'https://lh3.googleusercontent.com/aida/ALJJyrCPCxKETUozl_6H6Eyfj7lJkUhgeWo7PKZSEzRL3rU2ZJZvub9-CcnVDeRrvYwh6U8-fmWONFSFEgkjbtb-uirsRo5bUS3JMpxTp4jqnOdoZnxK9pUIjGaPL77NFjp3LZlAbIOCEMNvAZ-8ueDRPQLH7WqoXEc6Uhi1rpSyNsEnqvoxFw0nyOZAsTn8Cv6Zxf_w2KL2Ryrd07mBH8S42vAkMPBaaTqpshtVsZjxsK3cYA';
+const LOGO_URL = '/logo.svg';
 
 const NAV_ITEMS = [
   { label: 'Home', to: '/' },
