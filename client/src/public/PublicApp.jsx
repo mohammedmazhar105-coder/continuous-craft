@@ -11,7 +11,7 @@ const NAV_ITEMS = [
   { label: 'Site Photo Proof', to: '/#proof' },
   { label: 'Verified Contractors', to: '/contractors' },
   { label: 'Homeowner Workspace', to: '/homeowner' },
-  { label: 'Contractor Payout Portal', to: '/contractor' },
+  { label: 'Contractor workspace', to: '/contractor' },
 ];
 
 function Icon({ name, className = 'text-[20px]' }) {
@@ -360,11 +360,12 @@ function HomePage() {
                 <span className="font-label-md font-semibold uppercase tracking-wide">Approved profiles, direct UPI</span>
               </div>
               <h1 className="max-w-2xl font-display-lg text-display-lg tracking-tight text-on-surface">
-                Pay for interiors in stages. Stay protected.
+                Pay for interiors in stages. Direct UPI, references recorded.
               </h1>
               <p className="mt-space-md max-w-xl font-body-lg leading-relaxed text-on-surface-variant">
                 Continuous Craft publishes approved contractor profiles, packages and photos. Agree each stage directly
-                with your contractor and pay by UPI as the work is accepted.
+                with your contractor, pay by UPI as the work is accepted, and record the payment reference in your
+                workspace. UPI references are recorded; Continuous Craft does not handle your money.
               </p>
               <div className="mt-space-xl flex w-full flex-col items-stretch gap-space-md sm:w-auto sm:flex-row sm:items-center">
                 <Link
@@ -468,8 +469,8 @@ function HomePage() {
                 stage: 'Stage 01',
                 title: '1. Review approved work',
                 text: 'Browse contractor profiles, packages and photos that have been approved for publication.',
-                label: 'Safeguard',
-                value: 'Public records only',
+                label: 'Recorded',
+                value: 'Approved public records',
               },
               {
                 icon: 'assignment',

@@ -5,10 +5,17 @@ import { recordAudit } from '../audit.js';
 import { assertActiveActor } from './access.js';
 import { adminRecipientIds, notifyUsers } from './notifications.js';
 import {
+  toAdminReview,
   toHomeownerReview,
   toPublicContractorSummary,
   toPublicReview,
 } from '../../serializers.phase67.js';
+
+async function assertAdmin(client, actor) {
+  const user = await assertActiveActor(client, actor);
+  if (user.role !== 'admin') fail('Admin access required', 403);
+  return user;
+}
 
 export async function eligibleReviewProjects(actor) {
   await assertActiveActor(prisma, actor);
@@ -144,4 +151,62 @@ export async function publicReviews(contractorId) {
     averageRating,
     totalReviews,
   };
+}
+
+export async function adminReviewQueue(actor, filters = {}) {
+  await assertAdmin(prisma, actor);
+  const reviews = await prisma.review.findMany({
+    where: filters.status ? { status: filters.status } : {},
+    include: {
+      contractor: { select: { businessName: true } },
+      homeowner: { select: { name: true } },
+    },
+    orderBy: [{ submittedAt: 'desc' }, { createdAt: 'desc' }],
+  });
+  return reviews.map(toAdminReview);
+}
+
+export async function moderateReview(actor, reviewId, input) {
+  return prisma.$transaction(async (tx) => {
+    await assertAdmin(tx, actor);
+    const before = await tx.review.findUnique({
+      where: { id: reviewId },
+      include: {
+        contractor: { select: { businessName: true } },
+        homeowner: { select: { id: true, name: true } },
+      },
+    });
+    if (!before) fail('Review not found', 404);
+    if (before.status !== 'pending') fail('Only a pending review can be moderated', 409);
+
+    const updated = await tx.review.update({
+      where: { id: reviewId },
+      data: {
+        status: input.decision,
+        moderatedAt: new Date(),
+        moderatedById: actor.id,
+        moderationReason: input.decision === 'rejected' ? input.reason : '',
+      },
+    });
+    await recordAudit(tx, {
+      actor,
+      action: 'review.moderated',
+      targetType: 'review',
+      targetId: reviewId,
+      before: { status: before.status, moderationReason: before.moderationReason },
+      after: { status: updated.status, moderationReason: updated.moderationReason },
+    });
+    const published = input.decision === 'published';
+    await notifyUsers(tx, [before.homeowner.id], {
+      type: published ? 'review_published' : 'review_rejected',
+      title: published ? 'Your review was published' : 'Your review needs changes',
+      body: published
+        ? `Your review of ${before.contractor.businessName} is now public.`
+        : input.reason,
+      entityType: 'review',
+      entityId: reviewId,
+      link: '/homeowner/reviews',
+    });
+    return toAdminReview({ ...updated, contractor: before.contractor, homeowner: before.homeowner });
+  });
 }

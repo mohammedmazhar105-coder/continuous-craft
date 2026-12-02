@@ -617,14 +617,13 @@ describe('Phase 6 notifications and reviews', () => {
     assert.equal(updated.rating, 5);
     assert.equal(updated.status, 'pending');
 
-    await prisma.review.update({
-      where: { id: created.id },
-      data: {
-        status: 'published',
-        moderatedAt: new Date(),
-        moderatedById: fixture.admin.user.id,
-      },
-    });
+    expect(
+      await request(app)
+        .post(`/api/admin/reviews/${created.id}/decision`)
+        .set('Cookie', fixture.admin.cookies)
+        .send({ decision: 'published', reason: '' }),
+      200
+    );
     expect(
       await request(app)
         .put(`/api/homeowner/reviews/${created.id}`)

@@ -115,6 +115,16 @@ export function toHomeownerReview(record) {
   };
 }
 
+export function toAdminReview(record) {
+  return {
+    ...toHomeownerReview(record),
+    contractorId: record.contractorId,
+    contractorName: record.contractor?.businessName || '',
+    homeownerName: record.homeowner?.name || '',
+    moderatedById: record.moderatedById || null,
+  };
+}
+
 // Public reviews never expose homeowner identity, moderation internals or
 // contractor private fields. Callers only pass published rows.
 export function toPublicReview(record) {

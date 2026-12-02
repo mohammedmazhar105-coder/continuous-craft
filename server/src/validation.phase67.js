@@ -36,6 +36,9 @@ export const notificationPreferencesSchema = z
 export const reviewCreateSchema = z
   .object({
     projectId: uuid,
+    // The UI sends the public profile id while selecting an eligible project.
+    // The server always derives the contractor from the project itself.
+    contractorId: uuid.optional(),
     rating: z.number().int().min(1).max(5),
     comment: text(4000),
   })
@@ -47,6 +50,28 @@ export const reviewUpdateSchema = z
     comment: text(4000),
   })
   .strict();
+
+export const reviewQuerySchema = z
+  .object({
+    status: z.enum(['pending', 'published', 'rejected']).optional(),
+  })
+  .strict();
+
+export const reviewModerationSchema = z
+  .object({
+    decision: z.enum(['published', 'rejected']),
+    reason: z.string().trim().max(2000).default(''),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.decision === 'rejected' && !value.reason) {
+      context.addIssue({
+        code: 'custom',
+        path: ['reason'],
+        message: 'A reason is required when rejecting a review',
+      });
+    }
+  });
 
 export const paymentConfirmationSchema = z
   .object({ note: optionalText(1000) })

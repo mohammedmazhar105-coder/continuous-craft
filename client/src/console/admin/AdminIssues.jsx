@@ -15,6 +15,7 @@ import {
   text,
   useResource,
 } from '../../shared/DashboardUI.jsx';
+import { DEFAULT_ISSUE_DECISION, ISSUE_DECISIONS } from './decisionValues.js';
 
 function query(status) {
   return status === 'all' ? '' : `?status=${encodeURIComponent(status)}`;
@@ -24,7 +25,7 @@ export default function AdminIssues() {
   const [status, setStatus] = useState('all');
   const [selectedId, setSelectedId] = useState('');
   const [assign, setAssign] = useState({ adminId: '' });
-  const [decision, setDecision] = useState({ decision: 'fix_and_recheck', reason: '', amount: '' });
+  const [decision, setDecision] = useState({ decision: DEFAULT_ISSUE_DECISION, reason: '', amount: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -87,7 +88,7 @@ export default function AdminIssues() {
       () => apiJson(`/admin/issues/${selected.id}/decision`, 'POST', payload),
       `Decision recorded: ${decision.decision.replaceAll('_', ' ')}.`
     );
-    if (ok) setDecision({ decision: 'fix_and_recheck', reason: '', amount: '' });
+    if (ok) setDecision({ decision: DEFAULT_ISSUE_DECISION, reason: '', amount: '' });
   }
 
   return (
@@ -177,9 +178,9 @@ export default function AdminIssues() {
               <form className="space-y-4" onSubmit={recordDecision}>
                 <Field label="Decision">
                   <select aria-label="Issue decision" className="cc-input" value={decision.decision} onChange={(event) => setDecision({ ...decision, decision: event.target.value })}>
-                    <option value="fix_and_recheck">Fix and recheck</option>
-                    <option value="part_payment">Part payment</option>
-                    <option value="cancel_stage">Cancel stage</option>
+                    {ISSUE_DECISIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
                   </select>
                 </Field>
                 {decision.decision === 'part_payment' ? (

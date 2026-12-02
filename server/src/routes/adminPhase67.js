@@ -8,6 +8,8 @@ import {
   issueDecisionSchema,
   paymentQuerySchema,
   reportQuerySchema,
+  reviewModerationSchema,
+  reviewQuerySchema,
   settingsUpdateSchema,
   userQuerySchema,
   userStatusSchema,
@@ -32,6 +34,7 @@ import {
 } from '../services/phase67/admin.js';
 import { adminPayments } from '../services/phase67/payments.js';
 import { adminProjectDetail } from '../services/phase67/dashboard.js';
+import { adminReviewQueue, moderateReview } from '../services/phase67/reviews.js';
 
 export const adminPhase67Router = Router();
 
@@ -136,6 +139,23 @@ adminPhase67Router.post(
     if (!isUuid(req.params.id)) return badId(res);
     const input = issueDecisionSchema.parse(req.body);
     return res.json({ issue: await decideIssue(req.user, req.params.id, input) });
+  })
+);
+
+adminPhase67Router.get(
+  '/reviews',
+  route(async (req, res) => {
+    const filters = reviewQuerySchema.parse(req.query);
+    return res.json({ reviews: await adminReviewQueue(req.user, filters) });
+  })
+);
+
+adminPhase67Router.post(
+  '/reviews/:id/decision',
+  route(async (req, res) => {
+    if (!isUuid(req.params.id)) return badId(res);
+    const input = reviewModerationSchema.parse(req.body);
+    return res.json({ review: await moderateReview(req.user, req.params.id, input) });
   })
 );
 

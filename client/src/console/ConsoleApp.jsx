@@ -11,7 +11,9 @@ import AdminProjectsOps from './admin/AdminProjectsOps.jsx';
 import AdminFinance from './admin/AdminFinance.jsx';
 import AdminIssues from './admin/AdminIssues.jsx';
 import AdminSettings from './admin/AdminSettings.jsx';
+import AdminReviews from './admin/AdminReviews.jsx';
 import { AuditLogsPanel, ReportsPanel } from './admin/AdminAuditReports.jsx';
+import { adminTabFromPath, reviewIdFromPath } from './consoleNavigation.js';
 
 const emptyContractor = {
   businessName: '',
@@ -250,8 +252,10 @@ function PackageList({ packages, onEdit }) {
 }
 
 export function AdminApp({ session, logout }) {
-  const [tab, setTab] = useState('overview');
-  const operationTabs = ['overview', 'verification', 'users', 'projectsOps', 'finance', 'issues', 'settings', 'audit', 'reports'];
+  const initialPath = window.location.pathname || '/';
+  const [tab, setTab] = useState(() => adminTabFromPath(initialPath));
+  const [linkedReviewId] = useState(() => reviewIdFromPath(initialPath));
+  const operationTabs = ['overview', 'verification', 'users', 'projectsOps', 'finance', 'issues', 'reviews', 'settings', 'audit', 'reports'];
 
   const [contractors, setContractors] = useState([]);
   const [packages, setPackages] = useState([]);
@@ -485,6 +489,7 @@ export function AdminApp({ session, logout }) {
           { key: 'projectsOps', label: 'Projects' },
           { key: 'finance', label: 'Payments & fees' },
           { key: 'issues', label: 'Issues & disputes' },
+          { key: 'reviews', label: 'Review moderation' },
           { key: 'settings', label: 'Settings' },
           { key: 'audit', label: 'Audit logs' },
           { key: 'reports', label: 'Reports' },
@@ -504,6 +509,7 @@ export function AdminApp({ session, logout }) {
       {tab === 'projectsOps' ? <AdminProjectsOps /> : null}
       {tab === 'finance' ? <AdminFinance /> : null}
       {tab === 'issues' ? <AdminIssues /> : null}
+      {tab === 'reviews' ? <AdminReviews selectedId={linkedReviewId} /> : null}
       {tab === 'settings' ? <AdminSettings /> : null}
       {tab === 'audit' ? <AuditLogsPanel /> : null}
       {tab === 'reports' ? <ReportsPanel /> : null}

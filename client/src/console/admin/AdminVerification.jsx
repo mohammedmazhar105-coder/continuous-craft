@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, apiJson } from '../../api.js';
 import {
   Badge,
-  DataState,
   DetailsToggle,
   Field,
   Notice,
@@ -15,6 +14,7 @@ import {
   text,
   useResource,
 } from '../../shared/DashboardUI.jsx';
+import { DEFAULT_VERIFICATION_DECISION, VERIFICATION_DECISIONS } from './decisionValues.js';
 
 const CHECKLIST = [
   ['phoneVerified', 'Phone verified'],
@@ -42,7 +42,7 @@ export default function AdminVerification() {
   const [status, setStatus] = useState('all');
   const [level, setLevel] = useState('all');
   const [selectedId, setSelectedId] = useState('');
-  const [decision, setDecision] = useState('approve');
+  const [decision, setDecision] = useState(DEFAULT_VERIFICATION_DECISION);
   const [levelValue, setLevelValue] = useState('1');
   const [notes, setNotes] = useState('');
   const [checklist, setChecklist] = useState(checklistFrom(null));
@@ -85,7 +85,8 @@ export default function AdminVerification() {
   async function submitDecision(event) {
     event.preventDefault();
     if (!selected) return;
-    if (['reject', 'request_info'].includes(decision) && !notes.trim()) {
+    const option = VERIFICATION_DECISIONS.find((item) => item.value === decision);
+    if (option?.requiresNotes && !notes.trim()) {
       setError('Add notes before rejecting or requesting information.');
       return;
     }
@@ -200,9 +201,9 @@ export default function AdminVerification() {
                 </Field>
                 <Field label="Decision">
                   <select className="cc-input" aria-label="Verification decision" value={decision} onChange={(event) => setDecision(event.target.value)}>
-                    <option value="approve">Approve</option>
-                    <option value="reject">Reject</option>
-                    <option value="request_info">Request information</option>
+                    {VERIFICATION_DECISIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
                   </select>
                 </Field>
                 <Field label="Notes">
