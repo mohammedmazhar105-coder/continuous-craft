@@ -148,6 +148,19 @@ export async function startMilestone(actor, milestoneId, input) {
     if (!milestone) fail('Milestone not found', 404);
     assertParty(actor, milestone.project);
     if (milestone.status !== 'pending') fail('Only a pending milestone can be started', 409);
+    if (milestone.project.status !== 'active') {
+      fail('Milestones can only be started while the project is active', 409);
+    }
+    const unfinishedEarlier = await tx.milestone.count({
+      where: {
+        projectId: milestone.projectId,
+        sequence: { lt: milestone.sequence },
+        status: { notIn: ['approved', 'paid'] },
+      },
+    });
+    if (unfinishedEarlier > 0) {
+      fail('All earlier milestones must be approved or paid before starting this milestone', 409);
+    }
 
     await tx.milestone.update({ where: { id: milestoneId }, data: { status: 'in_progress' } });
     await writeHistory(tx, {

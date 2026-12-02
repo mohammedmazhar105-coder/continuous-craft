@@ -238,6 +238,7 @@ export async function saveQuote(invitationId, profile, input, actor, quoteId = n
         where: { id: input.packageId, contractorId: profile.id },
       });
       if (!selectedPackage) fail('Selected package not found', 404);
+      assertPackageUsable(selectedPackage, 'Quotes');
     }
 
     const existing = await tx.quote.findUnique({ where: { invitationId } });
@@ -355,6 +356,12 @@ export function isQuoteVisibleToHomeowner(quote) {
   return Boolean(quote && quote.approvalStatus === 'approved' && quote.approvedSnapshot);
 }
 
+function assertPackageUsable(pkg, subject = 'Agreements') {
+  if (pkg.approvalStatus !== 'approved' || !pkg.approvedSnapshot) {
+    fail(`${subject} can only use an approved package with an approved snapshot`, 409);
+  }
+}
+
 function agreementBaseData(brief, quote, scope, version, previous, reason, overrides = {}) {
   const quoteSnapshot = quoteData(quote);
   const stages = Array.isArray(quoteSnapshot?.proposedStages) ? quoteSnapshot.proposedStages : [];
@@ -374,9 +381,7 @@ function agreementBaseData(brief, quote, scope, version, previous, reason, overr
     quoteSnapshot,
     packageSnapshot: quote.package?.approvedSnapshot
       ? plain(quote.package.approvedSnapshot)
-      : quote.package
-        ? plain(quote.package)
-        : null,
+      : null,
     homeownerDetails: plain({
       name: brief.homeownerName,
       phone: brief.phone,
@@ -415,9 +420,18 @@ function agreementBaseData(brief, quote, scope, version, previous, reason, overr
 
 async function createAgreementVersionInTx(tx, { brief, quote, scope, previous, actor, reason = '', overrides = {} }) {
   if (!quote.contractor?.userId) fail('Quotation has no contractor login', 409);
+  if (quote.packageId) {
+    if (!quote.package) fail('Selected package not found', 409);
+    assertPackageUsable(quote.package);
+  }
+
+  const project = previous?.projectId
+    ? { id: previous.projectId }
+    : await tx.project.findUnique({ where: { quoteId: quote.id }, select: { id: true } });
   const version = (previous?.version || 0) + 1;
   const data = agreementBaseData(brief, quote, scope, version, previous, reason, overrides);
   data.createdById = actor?.id || null;
+  if (project?.id) data.projectId = project.id;
 
   const agreement = await tx.agreement.create({ data });
   await history(tx, 'agreement', agreement.id, previous?.status || null, agreement.status, actor, reason || `Agreement version ${version}`);
@@ -598,9 +612,10 @@ export async function acceptAgreement(agreementId, actor, role, profile = null) 
             },
           });
         }
-        // Only the first accepted version links the project. Amendments reuse it.
-        update.projectId = project.id;
       }
+      // Every accepted version stays linked to the project so payments can
+      // resolve the latest accepted terms, including after an amendment.
+      update.projectId = project.id;
       await tx.brief.update({
         where: { id: agreement.briefId },
         data: { status: 'closed', closedAt: new Date() },

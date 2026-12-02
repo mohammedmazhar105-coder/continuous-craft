@@ -56,6 +56,7 @@ async function projectFixture({
   homeownerEmail = 'phase5-homeowner@test.local',
   contractorEmail = 'phase5-contractor@test.local',
   milestoneStatuses = ['pending', 'approved'],
+  projectStatus = 'planning',
   homeownerFeeRate = 0.05,
   contractorFeeRate = 0.10,
 } = {}) {
@@ -106,7 +107,7 @@ async function projectFixture({
       quoteId: quote.id,
       contractorId: contractor.profile.id,
       homeownerId: homeowner.user.id,
-      status: 'planning',
+      status: projectStatus,
     },
   });
   const milestones = [];
@@ -217,7 +218,7 @@ describe('Phase 5 project visibility', () => {
 
 describe('Phase 5 milestone lifecycle', () => {
   test('contractor submits proof and homeowner approves only after proof exists', async () => {
-    const fixture = await projectFixture();
+    const fixture = await projectFixture({ projectStatus: 'active' });
     const [milestone] = fixture.milestones;
 
     expect(
@@ -290,9 +291,78 @@ describe('Phase 5 milestone lifecycle', () => {
   });
 });
 
+describe('Phase 5 milestone start ordering', () => {
+  test('a later milestone cannot start until earlier milestones are approved or paid', async () => {
+    const fixture = await projectFixture({
+      milestoneStatuses: ['pending', 'pending'],
+      projectStatus: 'active',
+    });
+    const later = fixture.milestones[1];
+
+    const blocked = expect(
+      await request(app)
+        .post(`/api/contractor/milestones/${later.id}/start`)
+        .set('Cookie', fixture.contractor.cookies)
+        .send({ reason: 'Starting out of order' }),
+      409
+    );
+    assert.match(blocked.error, /earlier milestones/i);
+
+    const milestones = await prisma.milestone.findMany({
+      where: { projectId: fixture.project.id },
+      orderBy: { sequence: 'asc' },
+    });
+    assert.deepEqual(milestones.map((item) => item.status), ['pending', 'pending']);
+  });
+
+  test('the next milestone can start once earlier milestones are approved or paid', async () => {
+    const fixture = await projectFixture({
+      milestoneStatuses: ['paid', 'pending'],
+      projectStatus: 'active',
+    });
+    const later = fixture.milestones[1];
+
+    const started = expect(
+      await request(app)
+        .post(`/api/contractor/milestones/${later.id}/start`)
+        .set('Cookie', fixture.contractor.cookies)
+        .send({ reason: 'Earlier stage settled' }),
+      200
+    ).milestone;
+    assert.equal(started.status, 'in_progress');
+  });
+
+  test('work cannot start while the project is not active', async () => {
+    const fixture = await projectFixture({ projectStatus: 'planning' });
+    const first = fixture.milestones[0];
+
+    const blocked = expect(
+      await request(app)
+        .post(`/api/contractor/milestones/${first.id}/start`)
+        .set('Cookie', fixture.contractor.cookies)
+        .send({ reason: 'Trying before activation' }),
+      409
+    );
+    assert.match(blocked.error, /project.*active/i);
+
+    await prisma.project.update({
+      where: { id: fixture.project.id },
+      data: { status: 'active' },
+    });
+    const started = expect(
+      await request(app)
+        .post(`/api/contractor/milestones/${first.id}/start`)
+        .set('Cookie', fixture.contractor.cookies)
+        .send({ reason: 'Project activated' }),
+      200
+    ).milestone;
+    assert.equal(started.status, 'in_progress');
+  });
+});
+
 describe('Phase 5 milestone proof privacy', () => {
   test('proof is private and download requires project-party authorization', async () => {
-    const fixture = await projectFixture();
+    const fixture = await projectFixture({ projectStatus: 'active' });
     const [milestone] = fixture.milestones;
     await request(app)
       .post(`/api/contractor/milestones/${milestone.id}/start`)
@@ -480,6 +550,27 @@ describe('Phase 5 direct UPI recording', () => {
     assert.equal(after.status, 'paid');
     const stillApproved = await prisma.milestone.findUnique({ where: { id: secondApproved.id } });
     assert.equal(stillApproved.status, 'approved');
+  });
+
+  test('concurrent recordings for one milestone create exactly one payment', async () => {
+    const fixture = await projectFixture({ milestoneStatuses: ['approved'] });
+    const milestone = fixture.milestones[0];
+    const record = (upiRef) =>
+      request(app)
+        .post(`/api/homeowner/milestones/${milestone.id}/payment`)
+        .set('Cookie', fixture.homeowner.cookies)
+        .send({ amount: 150000, upiRef, feeAcknowledged: true });
+
+    const responses = await Promise.all([record('UPI-RACE-A'), record('UPI-RACE-B')]);
+    assert.deepEqual(
+      responses.map((response) => response.status).sort((left, right) => left - right),
+      [201, 409]
+    );
+
+    const payments = await prisma.payment.findMany({ where: { milestoneId: milestone.id } });
+    assert.equal(payments.length, 1);
+    const updated = await prisma.milestone.findUnique({ where: { id: milestone.id } });
+    assert.equal(updated.status, 'paid');
   });
 });
 

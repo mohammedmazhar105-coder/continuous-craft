@@ -420,6 +420,56 @@ describe('contractor quotations', () => {
     }
   });
 
+  test('quotations only use approved packages with an approved snapshot', async () => {
+    const { scope, invitations, contractors } = await setupWorkflow({ quoteCount: 1 });
+    const contractor = contractors[0];
+    const packageFields = {
+      contractorId: contractor.profile.id,
+      name: 'Kitchen package',
+      category: 'Modular kitchen',
+      level: 'standard',
+      materials: ['BWR plywood'],
+      exclusions: ['Appliances'],
+      amount: 300000,
+    };
+
+    const pendingPackage = await prisma.package.create({
+      data: { ...packageFields, approvalStatus: 'pending' },
+    });
+    expect(
+      await request(app)
+        .post(`/api/contractor/invitations/${invitations[0].id}/quote`)
+        .set('Cookie', contractor.cookies)
+        .send(quoteInput(scope.id, { packageId: pendingPackage.id })),
+      409
+    );
+
+    const approvedWithoutSnapshot = await prisma.package.create({
+      data: { ...packageFields, approvalStatus: 'approved', approvedSnapshot: null },
+    });
+    expect(
+      await request(app)
+        .post(`/api/contractor/invitations/${invitations[0].id}/quote`)
+        .set('Cookie', contractor.cookies)
+        .send(quoteInput(scope.id, { packageId: approvedWithoutSnapshot.id })),
+      409
+    );
+
+    const approvedPackage = await prisma.package.create({
+      data: {
+        ...packageFields,
+        approvalStatus: 'approved',
+        approvedSnapshot: { ...packageFields, name: 'Approved kitchen package' },
+      },
+    });
+    const quote = await submitQuote(
+      contractor,
+      invitations[0].id,
+      quoteInput(scope.id, { packageId: approvedPackage.id })
+    );
+    assert.equal(quote.packageId, approvedPackage.id);
+  });
+
   test('homeowners can request clarification and decline a quotation', async () => {
     const { invitations, contractors, scope, homeowner } = await setupWorkflow();
     const quote = await submitQuote(contractors[1], invitations[1].id, quoteInput(scope.id));
@@ -581,6 +631,84 @@ describe('quote selection and agreements', () => {
     ]) {
       assert.ok(actions.includes(action), `Missing audit action ${action}`);
     }
+  });
+
+  test('amended versions stay linked to the project and the latest accepted terms drive payments', async () => {
+    const { admin, homeowner, scope, invitations, contractors } = await setupWorkflow({ quoteCount: 1 });
+    const contractor = contractors[0];
+    const quote = await submitQuote(contractor, invitations[0].id, quoteInput(scope.id));
+    await approve('quote', quote.id, admin);
+
+    const selected = expect(
+      await request(app)
+        .post(`/api/homeowner/quotes/${quote.id}/select`)
+        .set('Cookie', homeowner.cookies)
+        .send({ reason: 'Best documented scope fit' }),
+      200
+    );
+    await prisma.agreement.update({
+      where: { id: selected.agreement.id },
+      data: { homeownerFeeRate: 0.08, contractorFeeRate: 0.15 },
+    });
+    expect(
+      await request(app)
+        .post(`/api/homeowner/agreements/${selected.agreement.id}/accept`)
+        .set('Cookie', homeowner.cookies)
+        .send({}),
+      200
+    );
+    const accepted = expect(
+      await request(app)
+        .post(`/api/contractor/agreements/${selected.agreement.id}/accept`)
+        .set('Cookie', contractor.cookies)
+        .send({}),
+      200
+    ).agreement;
+    const project = await prisma.project.findUnique({ where: { quoteId: quote.id } });
+    assert.equal(accepted.projectId, project.id);
+
+    const amendment = expect(
+      await request(app)
+        .post(`/api/homeowner/agreements/${accepted.id}/amend`)
+        .set('Cookie', homeowner.cookies)
+        .send({ reason: 'Timeline clarification', timeline: '10 weeks' }),
+      201
+    ).agreement;
+    assert.equal(amendment.version, 2);
+    assert.equal(amendment.projectId, project.id);
+
+    expect(
+      await request(app)
+        .post(`/api/homeowner/agreements/${amendment.id}/accept`)
+        .set('Cookie', homeowner.cookies)
+        .send({}),
+      200
+    );
+    const latest = expect(
+      await request(app)
+        .post(`/api/contractor/agreements/${amendment.id}/accept`)
+        .set('Cookie', contractor.cookies)
+        .send({}),
+      200
+    ).agreement;
+    assert.equal(latest.projectId, project.id);
+
+    const [milestone] = await prisma.milestone.findMany({
+      where: { projectId: project.id },
+      orderBy: { sequence: 'asc' },
+    });
+    await prisma.milestone.update({ where: { id: milestone.id }, data: { status: 'approved' } });
+    const recorded = expect(
+      await request(app)
+        .post(`/api/homeowner/milestones/${milestone.id}/payment`)
+        .set('Cookie', homeowner.cookies)
+        .send({ amount: 150000, upiRef: 'UPI-AMENDED-TERMS', feeAcknowledged: true }),
+      201
+    );
+    assert.deepEqual(
+      recorded.fees.map((fee) => Number(fee.rate)).sort((left, right) => left - right),
+      [0.05, 0.1]
+    );
   });
 
   test('other homeowners cannot view quotes or agreements', async () => {

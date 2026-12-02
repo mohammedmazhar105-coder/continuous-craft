@@ -527,7 +527,7 @@ model Agreement {
   id                     String          @id @default(uuid())
   briefId                String
   quoteId                String
-  projectId              String?         @unique
+  projectId              String?
   version                Int
   previousVersionId      String?
   homeownerId            String
@@ -572,6 +572,7 @@ model Agreement {
 
   @@unique([briefId, version])
   @@unique([quoteId, version])
+  @@index([projectId])
   @@index([homeownerId, status])
   @@index([contractorId, status])
   @@map("agreements")
@@ -663,6 +664,7 @@ model Payment {
   fees          Fee[]
   confirmations PaymentConfirmation[]
 
+  @@unique([milestoneId])
   @@index([milestoneId, status])
   @@map("payments")
 }

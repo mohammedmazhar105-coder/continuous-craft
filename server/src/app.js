@@ -100,8 +100,13 @@ export function createApp() {
             : Object.values(target || {}).flat().map(String);
         const uniqueTargetText = [...fields, String(error?.message || '')].join(' ').toLowerCase();
         const isUpiDuplicate = uniqueTargetText.includes('upiref');
+        const isMilestonePayment = uniqueTargetText.includes('milestoneid');
         return res.status(409).json({
-          error: isUpiDuplicate ? 'This UPI reference has already been recorded' : 'Unable to complete request',
+          error: isMilestonePayment
+            ? 'A payment has already been recorded for this milestone'
+            : isUpiDuplicate
+              ? 'This UPI reference has already been recorded'
+              : 'Unable to complete request',
         });
       }
       if (error.code === 'P2025') {
