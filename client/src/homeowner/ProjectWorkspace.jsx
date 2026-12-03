@@ -188,6 +188,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
   const [issueForm, setIssueForm] = useState({ title: '', description: '', milestoneId: '' });
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
+  const [copyNotice, setCopyNotice] = useState('');
 
   useEffect(() => {
     if (projectId) setSelected(projectId);
@@ -237,6 +238,17 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
   function choose(id) {
     setSelected(id);
     if (onSelectProject) onSelectProject(id);
+  }
+
+  async function copyContractorUpi() {
+    const upi = project?.contractor?.upiId;
+    if (!upi) return;
+    try {
+      await navigator.clipboard.writeText(upi);
+      setCopyNotice('UPI ID copied.');
+    } catch {
+      setCopyNotice('Copy failed. Select the UPI ID and copy it manually.');
+    }
   }
 
   return (
@@ -297,6 +309,24 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
           error={detailResource.error}
         >
           <Tracker detail={detail} />
+
+          {project?.contractor?.upiId ? (
+            <section className="mt-6 rounded-sm border border-outline-variant bg-surface-container-lowest p-4" aria-label="Contractor UPI ID">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-lg">Contractor UPI ID</h3>
+                  <p className="mt-1 break-all font-mono text-sm">{project.contractor.upiId}</p>
+                </div>
+                <button className="cc-btn-ghost text-xs" onClick={copyContractorUpi} type="button">
+                  Copy UPI ID
+                </button>
+              </div>
+              {copyNotice ? <p className="mt-2 text-xs text-forest">{copyNotice}</p> : null}
+              <p className="cc-note mt-3">
+                You pay the contractor directly. Continuous Craft does not handle your money.
+              </p>
+            </section>
+          ) : null}
 
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <section>
@@ -443,8 +473,16 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                   <ol className="mt-3 space-y-2">
                     {history.map((entry, index) => (
                       <li className="cc-record" key={entry?.id || index}>
-                        <p className="text-sm">{text(pick(entry, ['description', 'action', 'title'], 'Status change'))}</p>
-                        <p className="mt-1 text-xs text-ink/50">{dateOf(pick(entry, ['createdAt', 'at'], null), true)} {entry?.note ? `· ${text(entry.note)}` : ''}</p>
+                        <p className="text-sm">
+                          {entry?.toStatus
+                            ? `${entry.fromStatus ? `${text(entry.fromStatus)} → ` : ''}${text(entry.toStatus)}`
+                            : text(pick(entry, ['description', 'action', 'title'], 'Status change'))}
+                        </p>
+                        <p className="mt-1 text-xs text-ink/50">
+                          {entry?.actorName ? `${text(entry.actorName)}${entry?.actorRole ? ` · ${text(entry.actorRole)}` : ''} · ` : ''}
+                          {dateOf(pick(entry, ['changedAt', 'createdAt', 'at'], null), true)}
+                          {entry?.reason ? ` · ${text(entry.reason)}` : entry?.note ? ` · ${text(entry.note)}` : ''}
+                        </p>
                       </li>
                     ))}
                   </ol>

@@ -11,7 +11,7 @@ const summary = {
   awaitingAction: [{ id: 'a1', type: 'milestone', title: 'Review proof', projectId: 'p1' }],
   quotesAwaitingDecision: [{ id: 'q1', contractorName: 'Build Co', amount: 250000, validUntil: '2026-12-01' }],
   upcomingMilestones: [{ id: 'm1', title: 'Carcass proof', projectId: 'p1', dueDate: '2026-12-02' }],
-  recentActivity: [{ id: 'e1', description: 'Proof uploaded', createdAt: '2026-11-20' }],
+  recentActivity: [{ id: 'e1', description: 'Proof uploaded', actorName: 'Build Co', actorRole: 'contractor', changedAt: '2026-11-20' }],
   unreadNotifications: [{ id: 'n1', title: 'Proof ready for review', createdAt: '2026-11-21' }],
   support: { message: 'Record project issues for team review.' },
 };
@@ -25,6 +25,7 @@ describe('HomeownerDashboard', () => {
     expect(screen.getByText('Welcome, Asha Rao')).toBeInTheDocument();
     expect(screen.getByText(/CC-1001/)).toBeInTheDocument();
     expect(screen.getByText(/Proof ready for review/)).toBeInTheDocument();
+    expect(screen.getByText(/Build Co · contractor/)).toBeInTheDocument();
     expect(screen.getByText(/Notifications are in-app only/)).toBeInTheDocument();
     expect(screen.getByText(/Record project issues for team review/)).toBeInTheDocument();
 

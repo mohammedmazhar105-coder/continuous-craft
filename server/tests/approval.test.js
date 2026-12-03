@@ -296,6 +296,15 @@ describe('contractor self-service', () => {
     const me = await request(app).get('/api/contractor/me').set('Cookie', cookies);
     assert.equal(me.status, 200);
     assert.equal(me.body.contractor.id, contractorId);
+    // Contractor self-service must never receive admin-only or internal fields.
+    assert.equal(Object.hasOwn(me.body.contractor, 'adminNotes'), false);
+    assert.equal(Object.hasOwn(me.body.contractor, 'userId'), false);
+
+    const adminView = await request(app)
+      .get(`/api/admin/contractors/${contractorId}`)
+      .set('Cookie', admin.cookies);
+    assert.equal(adminView.status, 200);
+    assert.equal(adminView.body.contractor.adminNotes, 'Internal note');
 
     const edited = await request(app)
       .put('/api/contractor/profile')

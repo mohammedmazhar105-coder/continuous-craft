@@ -6,7 +6,10 @@ import ProjectWorkspace from './ProjectWorkspace.jsx';
 vi.mock('../api.js', () => ({ api: vi.fn(), apiJson: vi.fn() }));
 
 const detail = {
-  project: { id: 'p1', reference: 'CC-1001', status: 'active', handoverStatus: 'pending' },
+  project: {
+    id: 'p1', reference: 'CC-1001', status: 'active', handoverStatus: 'pending',
+    contractor: { id: 'c1', businessName: 'Build Co', upiId: 'buildco@upi' },
+  },
   agreement: { id: 'ag1', status: 'accepted', version: 2, agreedAmount: 250000, scopeSnapshot: { includedWork: ['kitchen'] } },
   milestones: [{
     id: 'm1', sequence: 1, title: 'Carcass', status: 'submitted', amount: 100000,
@@ -41,6 +44,14 @@ describe('ProjectWorkspace', () => {
     expect(screen.getByText(/Issue raised · recorded/)).toBeInTheDocument();
     expect(screen.getByText(/Not confirmed by contractor/)).toBeInTheDocument();
     expect(screen.getByText(/Accepted agreements are immutable/)).toBeInTheDocument();
+    expect(screen.getByText('buildco@upi')).toBeInTheDocument();
+    expect(screen.getByText('You pay the contractor directly. Continuous Craft does not handle your money.')).toBeInTheDocument();
+
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+    fireEvent.click(screen.getByRole('button', { name: 'Copy UPI ID' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('buildco@upi'));
+    expect(await screen.findByText('UPI ID copied.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Approve milestone' }));
     await waitFor(() => {

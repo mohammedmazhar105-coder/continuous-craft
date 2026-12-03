@@ -21,8 +21,15 @@ const threadInclude = {
 
 async function findOwnThread(client, actor, threadId) {
   await assertActiveActor(client, actor);
+  const scope =
+    actor.role === 'contractor'
+      ? { contractorId: actor.id }
+      : actor.role === 'homeowner'
+        ? { homeownerId: actor.id }
+        : null;
+  if (!scope) fail('Message access required', 403);
   const thread = await client.messageThread.findFirst({
-    where: { id: threadId, homeownerId: actor.id },
+    where: { id: threadId, ...scope },
     include: threadInclude,
   });
   if (!thread) fail('Message thread not found', 404);
@@ -72,8 +79,15 @@ export async function removeSavedContractor(actor, contractorId) {
 
 export async function listThreads(actor) {
   await assertActiveActor(prisma, actor);
+  const where =
+    actor.role === 'contractor'
+      ? { contractorId: actor.id }
+      : actor.role === 'homeowner'
+        ? { homeownerId: actor.id }
+        : null;
+  if (!where) fail('Message access required', 403);
   const threads = await prisma.messageThread.findMany({
-    where: { homeownerId: actor.id },
+    where,
     include: threadInclude,
     orderBy: { updatedAt: 'desc' },
   });
@@ -116,7 +130,7 @@ export async function createThread(actor, input) {
       body: input.body.slice(0, 300),
       entityType: 'message_thread',
       entityId: thread.id,
-      link: `/messages/${thread.id}`,
+      link: `/contractor/messages/${thread.id}`,
       actorId: actor.id,
     });
     return toThreadDetail(
@@ -132,13 +146,16 @@ export async function replyToThread(actor, threadId, input) {
     await tx.message.create({
       data: { threadId: thread.id, senderId: actor.id, body: input.body },
     });
-    await notifyUsers(tx, [thread.contractorId], {
+    const fromContractor = actor.role === 'contractor';
+    await notifyUsers(tx, [fromContractor ? thread.homeownerId : thread.contractorId], {
       type: 'message_received',
-      title: 'New homeowner reply',
+      title: fromContractor ? 'New contractor reply' : 'New homeowner reply',
       body: input.body.slice(0, 300),
       entityType: 'message_thread',
       entityId: thread.id,
-      link: `/messages/${thread.id}`,
+      link: fromContractor
+        ? `/homeowner/messages/${thread.id}`
+        : `/contractor/messages/${thread.id}`,
       actorId: actor.id,
     });
     return toThreadDetail(

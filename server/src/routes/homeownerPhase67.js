@@ -141,7 +141,7 @@ homeownerPhase67Router.get(
       listNotifications(prisma, req.user.id),
       unreadNotificationCount(prisma, req.user.id),
     ]);
-    return res.json({ items: items.map(toNotification), unreadCount });
+    return res.json({ items: items.map((item) => toNotification(item, 'homeowner')), unreadCount });
   })
 );
 
@@ -151,7 +151,7 @@ homeownerPhase67Router.post(
     if (!isUuid(req.params.id)) return badId(res);
     const record = await markNotificationRead(prisma, req.user.id, req.params.id);
     if (!record) return res.status(404).json({ error: 'Notification not found' });
-    return res.json({ notification: toNotification(record) });
+    return res.json({ notification: toNotification(record, 'homeowner') });
   })
 );
 

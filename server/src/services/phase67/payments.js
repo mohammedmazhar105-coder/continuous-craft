@@ -27,7 +27,7 @@ export async function homeownerPayments(actor) {
   await assertActiveActor(prisma, actor);
   return (await paymentRows(prisma, {
     milestone: { project: { homeownerId: actor.id } },
-  })).map(toPaymentExtended);
+  })).map((row) => toPaymentExtended(row, { includeContractorUpi: true }));
 }
 
 export async function contractorPayments(actor) {

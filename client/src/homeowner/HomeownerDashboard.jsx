@@ -205,7 +205,10 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
               {activity.map((entry, index) => (
                 <li className="cc-record" key={entry?.id || index}>
                   <p className="text-sm">{text(pick(entry, ['description', 'title', 'action'], 'Activity recorded'))}</p>
-                  <p className="mt-1 text-xs text-ink/50">{dateOf(pick(entry, ['createdAt', 'at', 'timestamp'], null), true)}</p>
+                  <p className="mt-1 text-xs text-ink/50">
+                    {entry?.actorName ? `${text(entry.actorName)}${entry?.actorRole ? ` · ${text(entry.actorRole)}` : ''} · ` : ''}
+                    {dateOf(pick(entry, ['createdAt', 'at', 'timestamp'], null), true)}
+                  </p>
                 </li>
               ))}
             </ol>

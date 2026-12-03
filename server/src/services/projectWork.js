@@ -13,7 +13,7 @@ import { writeHistory } from './approval.js';
 import { fail, findContractorProfile } from './workflow.js';
 import { assertNoActiveIssue } from './phase67/access.js';
 import { adminRecipientIds, notifyUsers } from './phase67/notifications.js';
-import { saveUpload } from './upload.js';
+import { saveUploadAndCommit } from './upload.js';
 
 const projectInclude = {
   contractor: true,
@@ -232,27 +232,28 @@ export async function submitMilestoneProof(actor, milestoneId, file, input) {
     fail('Proof can only be added while work is in progress or submitted', 409);
   }
 
-  const saved = await saveUpload(file, { isPrivate: true });
-  return prisma.$transaction(async (tx) => {
-    const proof = await tx.milestoneProof.create({
-      data: {
-        milestoneId,
-        uploadedById: actor.id,
-        storagePath: saved.storagePath,
-        mimeType: saved.mimeType,
-        size: saved.size,
-        caption,
-      },
-    });
-    await recordAudit(tx, {
-      actor,
-      action: 'milestone.proof_uploaded',
-      targetType: 'milestone_proof',
-      targetId: proof.id,
-      after: { milestoneId, mimeType: saved.mimeType, size: saved.size },
-    });
-    return proof;
-  });
+  return saveUploadAndCommit(file, { isPrivate: true }, (saved) =>
+    prisma.$transaction(async (tx) => {
+      const proof = await tx.milestoneProof.create({
+        data: {
+          milestoneId,
+          uploadedById: actor.id,
+          storagePath: saved.storagePath,
+          mimeType: saved.mimeType,
+          size: saved.size,
+          caption,
+        },
+      });
+      await recordAudit(tx, {
+        actor,
+        action: 'milestone.proof_uploaded',
+        targetType: 'milestone_proof',
+        targetId: proof.id,
+        after: { milestoneId, mimeType: saved.mimeType, size: saved.size },
+      });
+      return proof;
+    })
+  );
 }
 
 export async function approveMilestone(actor, milestoneId, input) {

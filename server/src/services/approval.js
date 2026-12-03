@@ -4,6 +4,7 @@ import {
   APPROVAL_STATUSES,
   SNAPSHOT_FIELDS,
 } from '../constants.js';
+import { toActivity } from '../serializers.phase67.js';
 
 const DECISION_STATUS = {
   approve: 'approved',
@@ -183,6 +184,26 @@ export async function statusHistory(entityType, entityId) {
     where: { entityType, entityId },
     orderBy: { changedAt: 'asc' },
   });
+}
+
+// Contractor/homeowner activity feeds expose only a display name and role for
+// the actor. Admin-only history endpoints use `statusHistory` above because
+// they legitimately show the acting account email.
+export async function activityHistory(entityType, entityId) {
+  const rows = await prisma.statusHistory.findMany({
+    where: { entityType, entityId },
+    include: {
+      actor: {
+        select: {
+          name: true,
+          role: true,
+          contractorProfile: { select: { businessName: true } },
+        },
+      },
+    },
+    orderBy: { changedAt: 'asc' },
+  });
+  return rows.map(toActivity);
 }
 
 export function approvalQueueItem(type, record) {

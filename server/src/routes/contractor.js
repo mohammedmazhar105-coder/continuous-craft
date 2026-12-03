@@ -9,16 +9,16 @@ import {
   photoUploadSchema,
 } from '../validation.js';
 import {
-  toAdminContractor,
+  toContractorSelf,
   toAdminPackage,
   toAdminPhoto,
 } from '../serializers.js';
 import {
-  statusHistory,
+  activityHistory,
   submitForApproval,
   writeHistory,
 } from '../services/approval.js';
-import { saveUpload, uploadMiddleware } from '../services/upload.js';
+import { saveUploadAndCommit, uploadMiddleware } from '../services/upload.js';
 
 export const contractorRouter = Router();
 
@@ -39,7 +39,7 @@ contractorRouter.get('/me', async (req, res, next) => {
   try {
     const profile = await ownProfile(req, res);
     if (!profile) return;
-    return res.json({ contractor: toAdminContractor(profile) });
+    return res.json({ contractor: toContractorSelf(profile) });
   } catch (error) {
     return next(error);
   }
@@ -55,7 +55,7 @@ contractorRouter.put('/profile', async (req, res, next) => {
       asDraft: saveAsDraft,
       extra: { ...fields, updatedById: req.user.id },
     });
-    return res.json({ contractor: toAdminContractor(updated) });
+    return res.json({ contractor: toContractorSelf(updated) });
   } catch (error) {
     return next(error);
   }
@@ -140,7 +140,7 @@ contractorRouter.get('/packages/:id/history', async (req, res, next) => {
     if (!pkg || pkg.contractorId !== profile.id) {
       return res.status(404).json({ error: 'Package not found' });
     }
-    return res.json({ history: await statusHistory('package', pkg.id) });
+    return res.json({ history: await activityHistory('package', pkg.id) });
   } catch (error) {
     return next(error);
   }
@@ -166,39 +166,39 @@ contractorRouter.post('/photos', uploadMiddleware, async (req, res, next) => {
     if (!profile) return;
     const data = photoUploadSchema.parse(req.body || {});
     const isPrivate = data.kind === 'id';
-    const saved = await saveUpload(req.file, { isPrivate });
-
-    const photo = await prisma.$transaction(async (tx) => {
-      const created = await tx.portfolioItem.create({
-        data: {
-          contractorId: profile.id,
-          kind: data.kind,
-          url: saved.url,
-          storagePath: saved.storagePath,
-          mimeType: saved.mimeType,
-          size: saved.size,
-          caption: data.caption,
-          uploadedById: req.user.id,
-          approvalStatus: 'pending',
-          submittedAt: new Date(),
-        },
-      });
-      if (isPrivate) {
-        await tx.contractorProfile.update({
-          where: { id: profile.id },
-          data: { idProofUrl: path.basename(saved.storagePath), updatedById: req.user.id },
+    const photo = await saveUploadAndCommit(req.file, { isPrivate }, (saved) =>
+      prisma.$transaction(async (tx) => {
+        const created = await tx.portfolioItem.create({
+          data: {
+            contractorId: profile.id,
+            kind: data.kind,
+            url: saved.url,
+            storagePath: saved.storagePath,
+            mimeType: saved.mimeType,
+            size: saved.size,
+            caption: data.caption,
+            uploadedById: req.user.id,
+            approvalStatus: 'pending',
+            submittedAt: new Date(),
+          },
         });
-      }
-      await writeHistory(tx, {
-        entityType: 'photo',
-        entityId: created.id,
-        from: null,
-        to: 'pending',
-        actor: req.user,
-        reason: 'Photo submitted for approval',
-      });
-      return created;
-    });
+        if (isPrivate) {
+          await tx.contractorProfile.update({
+            where: { id: profile.id },
+            data: { idProofUrl: path.basename(saved.storagePath), updatedById: req.user.id },
+          });
+        }
+        await writeHistory(tx, {
+          entityType: 'photo',
+          entityId: created.id,
+          from: null,
+          to: 'pending',
+          actor: req.user,
+          reason: 'Photo submitted for approval',
+        });
+        return created;
+      })
+    );
 
     return res.status(201).json({ photo: toAdminPhoto(photo) });
   } catch (error) {

@@ -1,7 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { api, apiJson } from '../api.js';
 import { Badge, DataState, Field, Notice, Panel, RecordList, dateOf, pick, shortId, text, useResource } from '../shared/DashboardUI.jsx';
 import { useSavedContractors } from './SavedContractors.jsx';
+
+function basePathFor(role) {
+  return role === 'contractor' ? '/contractor' : '/homeowner';
+}
 
 function threadSubject(thread) {
   return text(pick(thread, ['subject', 'title'], pick(thread?.contractor, ['businessName'], `Thread ${shortId(thread?.id)}`)));
@@ -13,26 +17,88 @@ function messagesOf(payload) {
   return payload.messages || payload.items || payload.thread?.messages || [];
 }
 
-export function MessagesPanel() {
-  const [selected, setSelected] = useState('');
+function StartThreadPanel({ onCreated }) {
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [newThread, setNewThread] = useState({ contractorId: '', subject: '', body: '' });
+  const saved = useSavedContractors();
+
+  async function startThread(event) {
+    event.preventDefault();
+    if (!newThread.contractorId.trim() || !newThread.body.trim()) {
+      setError('Enter the public contractor profile id and a message.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await apiJson('/homeowner/messages', 'POST', {
+        contractorId: newThread.contractorId.trim(),
+        subject: newThread.subject.trim(),
+        body: newThread.body.trim(),
+      });
+      setNewThread({ contractorId: '', subject: '', body: '' });
+      setNotice('Thread created.');
+      await onCreated?.();
+    } catch (err) {
+      setError(err.message || 'Request failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Panel title="Start a thread" description="Use the public contractor profile id (the same id shown in the contractor directory).">
+      <Notice error={error} notice={notice} />
+      <form className="space-y-4" onSubmit={startThread}>
+        <Field label="Public contractor profile id" hint="We resolve this profile id to the linked user account on the server.">
+          <input className="cc-input" value={newThread.contractorId} onChange={(event) => setNewThread({ ...newThread, contractorId: event.target.value })} placeholder="Contractor profile id" />
+        </Field>
+        {saved.ids.length ? (
+          <Field label="Or choose a saved contractor">
+            <select className="cc-input" value="" onChange={(event) => setNewThread({ ...newThread, contractorId: event.target.value })}>
+              <option value="">Select a saved contractor</option>
+              {saved.ids.map((id) => <option key={id} value={id}>{shortId(id)}</option>)}
+            </select>
+          </Field>
+        ) : null}
+        <Field label="Subject"><input className="cc-input" value={newThread.subject} onChange={(event) => setNewThread({ ...newThread, subject: event.target.value })} /></Field>
+        <Field label="Message"><textarea className="cc-input" rows="3" value={newThread.body} onChange={(event) => setNewThread({ ...newThread, body: event.target.value })} /></Field>
+        <button className="cc-btn-primary" disabled={busy} type="submit">Start thread</button>
+      </form>
+    </Panel>
+  );
+}
+
+export function MessagesPanel({ role = 'homeowner', initialThreadId = '', onSelectThread }) {
+  const base = basePathFor(role);
+  const [selected, setSelected] = useState(initialThreadId || '');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState('');
-  const [newThread, setNewThread] = useState({ contractorId: '', subject: '', body: '' });
-  const saved = useSavedContractors();
 
-  const threads = useResource(useCallback(() => api('/homeowner/messages'), []));
+  useEffect(() => {
+    if (initialThreadId) setSelected(initialThreadId);
+  }, [initialThreadId]);
+
+  const threads = useResource(useCallback(() => api(`${base}/messages`), [base]));
   const detail = useResource(
-    useCallback(() => (selected ? api(`/homeowner/messages/${selected}`) : Promise.resolve(null)), [selected])
+    useCallback(() => (selected ? api(`${base}/messages/${selected}`) : Promise.resolve(null)), [base, selected])
   );
 
   const threadRows = Array.isArray(threads.data) ? threads.data : (threads.data?.threads || threads.data?.items || []);
   const detailData = detail.data || {};
   const thread = detailData.thread || detailData;
   const messages = messagesOf(detailData);
-  // Some detail responses return only the message list; the selected thread id still identifies the conversation.
   const activeThreadId = pick(thread, ['id'], selected);
+
+  function selectThread(id) {
+    setSelected(id);
+    onSelectThread?.(id);
+  }
 
   async function run(action, success) {
     setBusy(true);
@@ -54,26 +120,8 @@ export function MessagesPanel() {
   async function sendReply(event) {
     event.preventDefault();
     if (!reply.trim() || !selected) return;
-    const ok = await run(() => apiJson(`/homeowner/messages/${selected}`, 'POST', { body: reply.trim() }), 'Reply sent.');
+    const ok = await run(() => apiJson(`${base}/messages/${selected}`, 'POST', { body: reply.trim() }), 'Reply sent.');
     if (ok) setReply('');
-  }
-
-  async function startThread(event) {
-    event.preventDefault();
-    if (!newThread.contractorId.trim() || !newThread.body.trim()) {
-      setError('Enter the public contractor profile id and a message.');
-      return;
-    }
-    const ok = await run(
-      // contractorId is the public contractor profile id; the server resolves it to the linked user.
-      () => apiJson('/homeowner/messages', 'POST', {
-        contractorId: newThread.contractorId.trim(),
-        subject: newThread.subject.trim(),
-        body: newThread.body.trim(),
-      }),
-      'Thread created.'
-    );
-    if (ok) setNewThread({ contractorId: '', subject: '', body: '' });
   }
 
   return (
@@ -85,7 +133,7 @@ export function MessagesPanel() {
             <li key={item?.id || index}>
               <button
                 className={`w-full rounded-sm border p-3 text-left ${selected === item?.id ? 'border-secondary bg-secondary-container/30' : 'border-outline-variant bg-surface-container-lowest'}`}
-                onClick={() => setSelected(item.id)}
+                onClick={() => selectThread(item.id)}
                 type="button"
               >
                 <span className="block text-sm font-semibold">{threadSubject(item)}</span>
@@ -97,11 +145,18 @@ export function MessagesPanel() {
       </Panel>
 
       <div className="space-y-6">
-        <Panel title="Conversation" description="Private messages with the contractor linked to your project." loading={detail.loading} error={detail.error} empty={!selected} emptyMessage="Select a thread to read its history.">
+        <Panel
+          title="Conversation"
+          description={role === 'contractor' ? 'Private messages with the homeowner linked to your project.' : 'Private messages with the contractor linked to your project.'}
+          loading={detail.loading}
+          error={detail.error}
+          empty={!selected}
+          emptyMessage="Select a thread to read its history."
+        >
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm font-semibold">{threadSubject({ ...thread, id: activeThreadId })}</p>
             {activeThreadId ? (
-              <button className="cc-btn-ghost text-xs" disabled={busy} onClick={() => run(() => apiJson(`/homeowner/messages/${activeThreadId}/read`, 'POST', {}), 'Thread marked as read.')} type="button">
+              <button className="cc-btn-ghost text-xs" disabled={busy} onClick={() => run(() => apiJson(`${base}/messages/${activeThreadId}/read`, 'POST', {}), 'Thread marked as read.')} type="button">
                 Mark as read
               </button>
             ) : null}
@@ -120,24 +175,7 @@ export function MessagesPanel() {
           </form>
         </Panel>
 
-        <Panel title="Start a thread" description="Use the public contractor profile id (the same id shown in the contractor directory).">
-          <form className="space-y-4" onSubmit={startThread}>
-            <Field label="Public contractor profile id" hint="We resolve this profile id to the linked user account on the server.">
-              <input className="cc-input" value={newThread.contractorId} onChange={(event) => setNewThread({ ...newThread, contractorId: event.target.value })} placeholder="Contractor profile id" />
-            </Field>
-            {saved.ids.length ? (
-              <Field label="Or choose a saved contractor">
-                <select className="cc-input" value="" onChange={(event) => setNewThread({ ...newThread, contractorId: event.target.value })}>
-                  <option value="">Select a saved contractor</option>
-                  {saved.ids.map((id) => <option key={id} value={id}>{shortId(id)}</option>)}
-                </select>
-              </Field>
-            ) : null}
-            <Field label="Subject"><input className="cc-input" value={newThread.subject} onChange={(event) => setNewThread({ ...newThread, subject: event.target.value })} /></Field>
-            <Field label="Message"><textarea className="cc-input" rows="3" value={newThread.body} onChange={(event) => setNewThread({ ...newThread, body: event.target.value })} /></Field>
-            <button className="cc-btn-primary" disabled={busy} type="submit">Start thread</button>
-          </form>
-        </Panel>
+        {role === 'homeowner' ? <StartThreadPanel onCreated={threads.reload} /> : null}
       </div>
     </div>
   );
@@ -149,19 +187,20 @@ function preferencesFrom(payload) {
   return payload.preferences || payload.settings || payload;
 }
 
-export function NotificationsPanel({ onNavigate }) {
+export function NotificationsPanel({ role = 'homeowner', onNavigate }) {
+  const base = basePathFor(role);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState(null);
 
-  const resource = useResource(useCallback(() => api('/homeowner/notifications'), []));
+  const resource = useResource(useCallback(() => api(`${base}/notifications`), [base]));
   const preferences = useResource(useCallback(async () => {
-    const data = await api('/homeowner/notifications/preferences');
+    const data = await api(`${base}/notifications/preferences`);
     const value = preferencesFrom(data);
     setPrefs(value);
     return value;
-  }, []));
+  }, [base]));
 
   const items = Array.isArray(resource.data) ? resource.data : (resource.data?.items || []);
   const unread = resource.data?.unreadCount ?? items.filter((item) => !item?.read && !item?.readAt).length;
@@ -186,14 +225,14 @@ export function NotificationsPanel({ onNavigate }) {
   async function savePreferences(event) {
     event.preventDefault();
     await run(
-      () => apiJson('/homeowner/notifications/preferences', 'PUT', { preferences: prefs || {} }),
+      () => apiJson(`${base}/notifications/preferences`, 'PUT', { preferences: prefs || {} }),
       'Notification preferences saved.'
     );
   }
 
   function linkFor(item) {
     const target = pick(item, ['link', 'actionUrl', 'url'], '');
-    if (typeof target === 'string' && target.startsWith('/homeowner/')) return target;
+    if (typeof target === 'string' && target.startsWith(`${base}/`)) return target;
     return null;
   }
 
@@ -202,7 +241,7 @@ export function NotificationsPanel({ onNavigate }) {
       <Notice error={error} notice={notice} />
       <Panel title="Notifications" description={`Unread: ${Number.isFinite(Number(unread)) ? Number(unread) : 0}. Notifications are in-app only.`} loading={resource.loading} error={resource.error} empty={items.length === 0} emptyMessage="No notifications yet.">
         <div className="mb-4 flex flex-wrap gap-2">
-          <button className="cc-btn-ghost text-xs" disabled={busy || !items.length} onClick={() => run(() => apiJson('/homeowner/notifications/read-all', 'POST', {}), 'All notifications marked as read.')} type="button">
+          <button className="cc-btn-ghost text-xs" disabled={busy || !items.length} onClick={() => run(() => apiJson(`${base}/notifications/read-all`, 'POST', {}), 'All notifications marked as read.')} type="button">
             Mark all as read
           </button>
         </div>
@@ -221,7 +260,7 @@ export function NotificationsPanel({ onNavigate }) {
                 </div>
                 <div className="mt-3 flex flex-wrap gap-2">
                   {!isRead ? (
-                    <button className="cc-btn-ghost text-xs" disabled={busy} onClick={() => run(() => apiJson(`/homeowner/notifications/${item.id}/read`, 'POST', {}), 'Notification marked as read.')} type="button">
+                    <button className="cc-btn-ghost text-xs" disabled={busy} onClick={() => run(() => apiJson(`${base}/notifications/${item.id}/read`, 'POST', {}), 'Notification marked as read.')} type="button">
                       Mark as read
                     </button>
                   ) : null}

@@ -1,7 +1,7 @@
 import test, { beforeEach, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../src/db.js';
-import { correctFee, recordStagePayment } from '../src/services/payments.js';
+import { correctFee, recordUpiPayment } from '../src/services/projectWork.js';
 import { createAdmin, resetDb } from './helpers.js';
 
 beforeEach(async () => {
@@ -10,8 +10,21 @@ beforeEach(async () => {
 
 async function seedMilestone() {
   const admin = await createAdmin({ email: 'admin-db@test.local' });
+  const contractorUser = await prisma.user.create({
+    data: {
+      email: 'contractor-db@test.local',
+      passwordHash: 'not-used',
+      role: 'contractor',
+      name: 'Database Test Contractor',
+    },
+  });
   const contractor = await prisma.contractorProfile.create({
-    data: { businessName: 'Database Test Contractor' },
+    data: {
+      businessName: 'Database Test Contractor',
+      userId: contractorUser.id,
+      status: 'active',
+      approvalStatus: 'approved',
+    },
   });
   const homeowner = await prisma.user.create({
     data: { email: 'homeowner-db@test.local', passwordHash: 'not-used', role: 'homeowner' },
@@ -38,21 +51,45 @@ async function seedMilestone() {
       homeownerId: homeowner.id,
     },
   });
-  const milestone = await prisma.milestone.create({
-    data: { projectId: project.id, title: 'Stage 1', sequence: 1, amount: 50000 },
+  await prisma.agreement.create({
+    data: {
+      briefId: brief.id,
+      quoteId: quote.id,
+      projectId: project.id,
+      version: 1,
+      homeownerId: homeowner.id,
+      contractorId: contractorUser.id,
+      agreedAmount: 50000,
+      status: 'accepted',
+      acceptedAt: new Date(),
+    },
   });
-  return { admin, contractor, homeowner, brief, quote, project, milestone };
+  const milestone = await prisma.milestone.create({
+    data: {
+      projectId: project.id,
+      title: 'Stage 1',
+      sequence: 1,
+      amount: 50000,
+      status: 'approved',
+    },
+  });
+  return { admin, contractor, contractorUser, homeowner, brief, quote, project, milestone };
+}
+
+async function recordPayment(fixture, input) {
+  const result = await recordUpiPayment(fixture.homeowner, {
+    milestoneId: fixture.milestone.id,
+    amount: 50000,
+    upiRef: input.upiRef,
+    feeAcknowledged: true,
+  });
+  return { ...result.payment, fees: result.fees };
 }
 
 describe('payment workflow', () => {
   test('marking a stage paid creates the payment and both fee entries atomically', async () => {
-    const { milestone } = await seedMilestone();
-
-    const payment = await recordStagePayment({
-      milestoneId: milestone.id,
-      amount: 50000,
-      upiRef: 'UPI-UNIQUE-001',
-    });
+    const fixture = await seedMilestone();
+    const payment = await recordPayment(fixture, { upiRef: 'UPI-UNIQUE-001' });
 
     assert.equal(payment.status, 'received');
     assert.equal(payment.fees.length, 2);
@@ -63,37 +100,44 @@ describe('payment workflow', () => {
     assert.equal(Number(payment.fees.find((fee) => fee.payerRole === 'homeowner').amount), 2500);
     assert.equal(Number(payment.fees.find((fee) => fee.payerRole === 'contractor').amount), 5000);
 
-    const updated = await prisma.milestone.findUnique({ where: { id: milestone.id } });
+    const updated = await prisma.milestone.findUnique({ where: { id: fixture.milestone.id } });
     assert.equal(updated.status, 'paid');
     assert.notEqual(payment.status, updated.status, 'payment status must remain separate from milestone status');
   });
 
   test('a duplicate UPI reference is rejected and rolls back the milestone change', async () => {
-    const { milestone } = await seedMilestone();
-    await recordStagePayment({ milestoneId: milestone.id, amount: 50000, upiRef: 'UPI-DUP' });
+    const fixture = await seedMilestone();
+    await recordPayment(fixture, { upiRef: 'UPI-DUP' });
 
     const otherMilestone = await prisma.milestone.create({
-      data: { projectId: milestone.projectId, title: 'Stage 2', sequence: 2, amount: 50000 },
+      data: {
+        projectId: fixture.milestone.projectId,
+        title: 'Stage 2',
+        sequence: 2,
+        amount: 50000,
+        status: 'approved',
+      },
     });
 
     await assert.rejects(
-      recordStagePayment({ milestoneId: otherMilestone.id, amount: 50000, upiRef: 'UPI-DUP' }),
+      recordUpiPayment(fixture.homeowner, {
+        milestoneId: otherMilestone.id,
+        amount: 50000,
+        upiRef: 'UPI-DUP',
+        feeAcknowledged: true,
+      }),
       (error) => error.code === 'P2002'
     );
 
     const unchanged = await prisma.milestone.findUnique({ where: { id: otherMilestone.id } });
-    assert.equal(unchanged.status, 'pending');
+    assert.equal(unchanged.status, 'approved');
     assert.equal(await prisma.payment.count(), 1);
     assert.equal(await prisma.fee.count(), 2);
   });
 
   test('payment and fee records cannot be updated or deleted', async () => {
-    const { milestone } = await seedMilestone();
-    const payment = await recordStagePayment({
-      milestoneId: milestone.id,
-      amount: 50000,
-      upiRef: 'UPI-IMMUTABLE',
-    });
+    const fixture = await seedMilestone();
+    const payment = await recordPayment(fixture, { upiRef: 'UPI-IMMUTABLE' });
     const fee = payment.fees[0];
 
     await assert.rejects(
@@ -115,18 +159,13 @@ describe('payment workflow', () => {
   });
 
   test('a fee correction is a new row and leaves the original untouched', async () => {
-    const { admin, milestone } = await seedMilestone();
-    const payment = await recordStagePayment({
-      milestoneId: milestone.id,
-      amount: 50000,
-      upiRef: 'UPI-CORRECTION',
-    });
+    const fixture = await seedMilestone();
+    const payment = await recordPayment(fixture, { upiRef: 'UPI-CORRECTION' });
     const original = payment.fees.find((fee) => fee.payerRole === 'homeowner');
 
-    const correction = await correctFee(original.id, {
+    const correction = await correctFee(fixture.admin.user, original.id, {
       amount: 2000,
       reason: 'Revised fee rate',
-      actor: admin.user,
     });
 
     assert.equal(correction.status, 'corrected');

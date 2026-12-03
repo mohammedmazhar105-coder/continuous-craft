@@ -71,6 +71,29 @@ export function toAdminContractor(record) {
   };
 }
 
+// Contractor self-view: includes own private contact/identity fields needed for
+// profile editing, but never admin-only notes or internal linkage metadata.
+export function toContractorSelf(record) {
+  return {
+    id: record.id,
+    businessName: record.businessName,
+    areasServed: record.areasServed || [],
+    specialities: record.specialities || [],
+    yearsWorking: record.yearsWorking || 0,
+    teamSize: record.teamSize || 0,
+    verificationLevel: record.verificationLevel || 0,
+    status: record.status,
+    phone: record.phone || '',
+    upiId: record.upiId || '',
+    udyamNumber: record.udyamNumber || '',
+    idProofUrl: record.idProofUrl || '',
+    references: record.references || [],
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+    ...approvalMeta(record),
+  };
+}
+
 export function toAdminPackage(record) {
   return {
     id: record.id,

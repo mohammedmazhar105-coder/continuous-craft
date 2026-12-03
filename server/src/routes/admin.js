@@ -27,7 +27,7 @@ import {
   submitForApproval,
   writeHistory,
 } from '../services/approval.js';
-import { saveUpload, uploadMiddleware } from '../services/upload.js';
+import { saveUploadAndCommit, uploadMiddleware } from '../services/upload.js';
 
 export const adminRouter = Router();
 
@@ -186,48 +186,49 @@ adminRouter.post('/contractors/:id/photos', uploadMiddleware, async (req, res, n
     if (!contractor) return res.status(404).json({ error: 'Contractor not found' });
 
     const isPrivate = data.kind === 'id';
-    const saved = await saveUpload(req.file, { isPrivate });
 
-    const photo = await prisma.$transaction(async (tx) => {
-      const created = await tx.portfolioItem.create({
-        data: {
-          contractorId: contractor.id,
-          kind: data.kind,
-          url: saved.url,
-          storagePath: saved.storagePath,
-          mimeType: saved.mimeType,
-          size: saved.size,
-          caption: data.caption,
-          uploadedById: req.user.id,
-          approvalStatus: 'pending',
-          submittedAt: new Date(),
-        },
-      });
-      if (isPrivate) {
-        await tx.contractorProfile.update({
-          where: { id: contractor.id },
-          data: { idProofUrl: path.basename(saved.storagePath), updatedById: req.user.id },
+    const photo = await saveUploadAndCommit(req.file, { isPrivate }, (saved) =>
+      prisma.$transaction(async (tx) => {
+        const created = await tx.portfolioItem.create({
+          data: {
+            contractorId: contractor.id,
+            kind: data.kind,
+            url: saved.url,
+            storagePath: saved.storagePath,
+            mimeType: saved.mimeType,
+            size: saved.size,
+            caption: data.caption,
+            uploadedById: req.user.id,
+            approvalStatus: 'pending',
+            submittedAt: new Date(),
+          },
         });
-      }
-      await writeHistory(tx, {
-        entityType: 'photo',
-        entityId: created.id,
-        from: null,
-        to: 'pending',
-        actor: req.user,
-        reason: 'Photo submitted for approval',
-      });
-      await tx.auditLog.create({
-        data: {
-          actorId: req.user.id,
-          action: 'photo.upload',
-          targetType: 'photo',
-          targetId: created.id,
-          after: { contractorId: contractor.id, kind: data.kind },
-        },
-      });
-      return created;
-    });
+        if (isPrivate) {
+          await tx.contractorProfile.update({
+            where: { id: contractor.id },
+            data: { idProofUrl: path.basename(saved.storagePath), updatedById: req.user.id },
+          });
+        }
+        await writeHistory(tx, {
+          entityType: 'photo',
+          entityId: created.id,
+          from: null,
+          to: 'pending',
+          actor: req.user,
+          reason: 'Photo submitted for approval',
+        });
+        await tx.auditLog.create({
+          data: {
+            actorId: req.user.id,
+            action: 'photo.upload',
+            targetType: 'photo',
+            targetId: created.id,
+            after: { contractorId: contractor.id, kind: data.kind },
+          },
+        });
+        return created;
+      })
+    );
 
     return res.status(201).json({ photo: toAdminPhoto(photo) });
   } catch (error) {

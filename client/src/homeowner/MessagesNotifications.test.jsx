@@ -12,6 +12,10 @@ beforeEach(() => {
     if (path === '/homeowner/messages/t1') return { messages: [{ id: 'm1', senderRole: 'contractor', body: 'Hello', createdAt: '2026-11-20' }] };
     if (path === '/homeowner/notifications') return { items: [{ id: 'n1', title: 'Proof uploaded', read: false }], unreadCount: 1 };
     if (path === '/homeowner/notifications/preferences') return { preferences: { inApp: true, email: false } };
+    if (path === '/contractor/messages') return { threads: [{ id: 'ct1', subject: 'Homeowner thread' }] };
+    if (path === '/contractor/messages/ct1') return { messages: [{ id: 'cm1', senderRole: 'homeowner', body: 'Hello contractor', createdAt: '2026-11-20' }] };
+    if (path === '/contractor/notifications') return { items: [{ id: 'cn1', title: 'New homeowner message', link: '/contractor/messages/ct1', read: false }], unreadCount: 1 };
+    if (path === '/contractor/notifications/preferences') return { preferences: { inApp: true } };
     return {};
   });
   apiJson.mockResolvedValue({});
@@ -41,6 +45,15 @@ describe('MessagesPanel', () => {
       expect(apiJson).toHaveBeenCalledWith('/homeowner/messages/t1/read', 'POST', {});
     });
   });
+
+  it('uses contractor endpoints and does not offer a contractor-initiated thread form', async () => {
+    render(<MessagesPanel role="contractor" initialThreadId="ct1" />);
+    expect(await screen.findByRole('button', { name: /Homeowner thread/ })).toBeInTheDocument();
+    expect(await screen.findByText(/Hello contractor/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Start thread' })).not.toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith('/contractor/messages');
+    expect(api).toHaveBeenCalledWith('/contractor/messages/ct1');
+  });
 });
 
 describe('NotificationsPanel', () => {
@@ -63,5 +76,13 @@ describe('NotificationsPanel', () => {
     });
     render(<NotificationsPanel />);
     expect(await screen.findByText(/No notifications yet/)).toBeInTheDocument();
+  });
+
+  it('opens role-valid contractor message links', async () => {
+    const onNavigate = vi.fn();
+    render(<NotificationsPanel role="contractor" onNavigate={onNavigate} />);
+    expect(await screen.findByText(/New homeowner message/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open linked action' }));
+    expect(onNavigate).toHaveBeenCalledWith('/contractor/messages/ct1');
   });
 });

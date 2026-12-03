@@ -13,7 +13,13 @@ import AdminIssues from './admin/AdminIssues.jsx';
 import AdminSettings from './admin/AdminSettings.jsx';
 import AdminReviews from './admin/AdminReviews.jsx';
 import { AuditLogsPanel, ReportsPanel } from './admin/AdminAuditReports.jsx';
-import { adminTabFromPath, reviewIdFromPath } from './consoleNavigation.js';
+import { MessagesPanel, NotificationsPanel } from '../homeowner/MessagesNotifications.jsx';
+import {
+  adminTabFromPath,
+  contractorTabFromPath,
+  messageIdFromPath,
+  reviewIdFromPath,
+} from './consoleNavigation.js';
 
 const emptyContractor = {
   businessName: '',
@@ -754,7 +760,9 @@ export function AdminApp({ session, logout }) {
 }
 
 function ContractorApp({ session, logout }) {
-  const [tab, setTab] = useState('profile');
+  const initialPath = typeof window === 'undefined' ? '' : window.location.pathname;
+  const [tab, setTab] = useState(() => contractorTabFromPath(initialPath));
+  const [selectedThreadId, setSelectedThreadId] = useState(() => messageIdFromPath(initialPath));
   const [contractor, setContractor] = useState(null);
   const [packages, setPackages] = useState([]);
   const [photos, setPhotos] = useState([]);
@@ -787,6 +795,23 @@ function ContractorApp({ session, logout }) {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  function navigate(destination) {
+    const path = String(destination || '');
+    if (typeof window !== 'undefined' && path.startsWith('/contractor/')) {
+      window.history.pushState({}, '', path);
+    }
+    setTab(contractorTabFromPath(path));
+    const threadId = messageIdFromPath(path);
+    if (threadId) setSelectedThreadId(threadId);
+  }
+
+  function selectThread(threadId) {
+    setSelectedThreadId(threadId);
+    if (typeof window !== 'undefined' && threadId) {
+      window.history.pushState({}, '', `/contractor/messages/${threadId}`);
+    }
+  }
 
   async function saveProfile(event, saveAsDraft = false) {
     event.preventDefault();
@@ -869,6 +894,8 @@ function ContractorApp({ session, logout }) {
           { key: 'workflow', label: 'Quotes & agreements' },
           { key: 'projects', label: 'Projects' },
           { key: 'payments', label: 'Payments' },
+          { key: 'messages', label: 'Messages' },
+          { key: 'notifications', label: 'Notifications' },
         ]}
       />
       <Notice error={error} notice={notice} />
@@ -876,8 +903,16 @@ function ContractorApp({ session, logout }) {
       {tab === 'workflow' ? <ContractorWork /> : null}
       {tab === 'projects' ? <ContractorProjects /> : null}
       {tab === 'payments' ? <ContractorPayments /> : null}
+      {tab === 'messages' ? (
+        <MessagesPanel
+          role="contractor"
+          initialThreadId={selectedThreadId}
+          onSelectThread={selectThread}
+        />
+      ) : null}
+      {tab === 'notifications' ? <NotificationsPanel role="contractor" onNavigate={navigate} /> : null}
 
-      {!['workflow', 'projects', 'payments'].includes(tab) ? (<section className="cc-card mt-8 p-6">
+      {!['workflow', 'projects', 'payments', 'messages', 'notifications'].includes(tab) ? (<section className="cc-card mt-8 p-6">
         {contractor ? (
           <div className="mb-6 flex flex-wrap items-center gap-3 border-b border-line pb-4">
             <span className="font-display text-xl">{contractor.businessName}</span>

@@ -8,6 +8,7 @@ import { app } from '../src/app.js';
 import { config } from '../src/config.js';
 import { prisma } from '../src/db.js';
 import { contractorInput, createAdmin, resetDb, tinyPng } from './helpers.js';
+import { saveUploadAndCommit } from '../src/services/upload.js';
 
 let admin;
 let contractorId;
@@ -109,5 +110,37 @@ describe('upload processing', () => {
 
     const contractor = await prisma.contractorProfile.findUnique({ where: { id: contractorId } });
     assert.ok(contractor.idProofUrl);
+  });
+});
+
+describe('upload cleanup', () => {
+  test('failed DB write after upload removes the saved file', async () => {
+    let saved;
+    await assert.rejects(
+      saveUploadAndCommit(
+        { buffer: tinyPng, mimetype: 'image/png', size: tinyPng.length },
+        { isPrivate: false },
+        async (upload) => {
+          saved = upload;
+          await prisma.$transaction(async (tx) => {
+            await tx.portfolioItem.create({
+              data: {
+                contractorId: '00000000-0000-4000-8000-000000000000',
+                kind: 'portfolio',
+                url: upload.url,
+                storagePath: upload.storagePath,
+                mimeType: upload.mimeType,
+                size: upload.size,
+                caption: 'will fail',
+                uploadedById: '00000000-0000-4000-8000-000000000000',
+                approvalStatus: 'pending',
+              },
+            });
+          });
+        }
+      )
+    );
+    assert.ok(saved?.storagePath);
+    await assert.rejects(fs.access(saved.storagePath));
   });
 });

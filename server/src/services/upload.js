@@ -41,6 +41,29 @@ export const uploadMiddleware = multer({
   },
 }).single('photo');
 
+export async function removeUpload(storagePath) {
+  if (!storagePath) return;
+  const target = path.resolve(storagePath);
+  const roots = [path.resolve(config.uploadDir), path.resolve(config.privateUploadDir)];
+  const allowed = roots.some(
+    (root) => target === root || target.startsWith(`${root}${path.sep}`)
+  );
+  if (!allowed) return;
+  await fs.rm(target, { force: true });
+}
+
+// Saves an upload and removes the file again if the follow-up database write
+// throws. This prevents failed transactions from leaving orphaned files.
+export async function saveUploadAndCommit(file, options, commit) {
+  const saved = await saveUpload(file, options);
+  try {
+    return await commit(saved);
+  } catch (error) {
+    await removeUpload(saved.storagePath).catch(() => {});
+    throw error;
+  }
+}
+
 export async function saveUpload(file, { isPrivate = false } = {}) {
   if (!file?.buffer) throw new UploadError('No photo file received');
   if (!ALLOWED_TYPES.has(file.mimetype)) throw new UploadError('Unsupported image type');

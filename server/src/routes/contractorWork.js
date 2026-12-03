@@ -15,7 +15,7 @@ import {
   toContractorQuote,
   toScope,
 } from '../serializers.js';
-import { statusHistory } from '../services/approval.js';
+import { activityHistory } from '../services/approval.js';
 import {
   acceptAgreement,
   amendAgreement,
@@ -205,7 +205,7 @@ contractorWorkRouter.get('/quotes/:id/history', async (req, res, next) => {
     const quote = await ownQuote(req, res, profile);
     if (!quote) return undefined;
     const [history, versions] = await Promise.all([
-      statusHistory('quote', quote.id),
+      activityHistory('quote', quote.id),
       prisma.quoteVersion.findMany({ where: { quoteId: quote.id }, orderBy: { version: 'desc' } }),
     ]);
     return res.json({ history, versions });

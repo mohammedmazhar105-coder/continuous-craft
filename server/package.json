@@ -16,7 +16,8 @@
     "test:coverage": "node tests/run.js --coverage",
     "test:node": "node --test tests/*.test.js",
     "perf": "node scripts/performance.mjs",
-    "test:restore": "node scripts/restore-test.mjs"
+    "test:restore": "node scripts/restore-test.mjs",
+    "cleanup:orphans": "node scripts/cleanup-orphan-uploads.mjs"
   },
   "dependencies": {
     "@prisma/adapter-pg": "7.10.1",

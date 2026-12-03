@@ -247,6 +247,9 @@ describe('Phase 6 homeowner dashboards and financial visibility', () => {
     assert.ok(Array.isArray(dashboard.recentActivity));
     assert.equal(dashboard.unreadNotifications, 0);
     assert.match(dashboard.support.note, /in-app messages/i);
+    // A-11: activity must never expose actor email; it should expose safe actor identity.
+    const actorEmails = JSON.stringify(dashboard.recentActivity).toLowerCase();
+    assert.equal(actorEmails.includes('@test.local'), false);
 
     const detail = expect(
       await request(app)
@@ -260,6 +263,7 @@ describe('Phase 6 homeowner dashboards and financial visibility', () => {
     assert.equal(detail.project.feeSnapshot.homeownerFeeRate, 0.05);
     assert.equal(detail.milestones.length, 2);
     assert.ok(Array.isArray(detail.history));
+    assert.equal(detail.project.contractor.upiId, fixture.contractor.profile.upiId);
 
     expect(
       await request(app)
@@ -273,6 +277,46 @@ describe('Phase 6 homeowner dashboards and financial visibility', () => {
         .set('Cookie', fixture.contractor.cookies),
       403
     );
+  });
+
+  test('project contractor UPI is shown only to the project homeowner', async () => {
+    const fixture = await projectFixture({ prefix: 'upi' });
+    const otherHomeowner = await createHomeowner({ email: 'upi-other-home@test.local' });
+    const otherFixture = await projectFixture({ prefix: 'upi-other' });
+
+    const detail = expect(
+      await request(app)
+        .get(`/api/homeowner/projects/${fixture.project.id}/detail`)
+        .set('Cookie', fixture.homeowner.cookies),
+      200
+    );
+    assert.equal(detail.project.contractor.upiId, 'contractor@upi');
+
+    const ownOther = expect(
+      await request(app)
+        .get(`/api/homeowner/projects/${otherFixture.project.id}/detail`)
+        .set('Cookie', otherHomeowner.cookies),
+      404
+    );
+    assert.equal(ownOther.project?.contractor?.upiId, undefined);
+
+    const payments = expect(
+      await request(app).get('/api/homeowner/payments').set('Cookie', fixture.homeowner.cookies),
+      200
+    );
+    assert.ok(
+      payments.payments.every((payment) =>
+        payment.projectId !== fixture.project.id || payment.contractorUpiId === 'contractor@upi'
+      )
+    );
+
+    const asContractor = expect(
+      await request(app).get('/api/contractor/me').set('Cookie', fixture.contractor.cookies),
+      200
+    );
+    // Contractor self view may include own UPI, but never adminNotes.
+    assert.equal(asContractor.contractor.upiId, 'contractor@upi');
+    assert.equal(Object.hasOwn(asContractor.contractor, 'adminNotes'), false);
   });
 
   test('payments and fees are owner-isolated and never presented as contractor-confirmed', async () => {
@@ -479,6 +523,75 @@ describe('Phase 6 saved contractors and messaging', () => {
       201
     );
     assert.equal(reply.thread.messages.at(-1).body, 'Thank you, please use BWR grade.');
+  });
+
+  test('contractors can access their own message threads and notifications through contractor routes', async () => {
+    const fixture = await projectFixture({ prefix: 'conmsg' });
+    const other = await createContractorActor('conmsg-other@test.local', 'Other Msg Contractor');
+
+    const created = expect(
+      await request(app)
+        .post('/api/homeowner/messages')
+        .set('Cookie', fixture.homeowner.cookies)
+        .send({
+          contractorId: fixture.contractor.profile.id,
+          projectId: fixture.project.id,
+          subject: 'Contractor inbox',
+          body: 'Hello contractor',
+        }),
+      201
+    ).thread;
+
+    const contractorList = expect(
+      await request(app).get('/api/contractor/messages').set('Cookie', fixture.contractor.cookies),
+      200
+    );
+    assert.ok(contractorList.threads.some((thread) => thread.id === created.id));
+
+    const contractorDetail = expect(
+      await request(app)
+        .get(`/api/contractor/messages/${created.id}`)
+        .set('Cookie', fixture.contractor.cookies),
+      200
+    );
+    assert.equal(contractorDetail.id, created.id);
+    assert.equal(contractorDetail.unreadCount, 1);
+
+    expect(
+      await request(app)
+        .get(`/api/contractor/messages/${created.id}`)
+        .set('Cookie', other.cookies),
+      404
+    );
+
+    const reply = expect(
+      await request(app)
+        .post(`/api/contractor/messages/${created.id}`)
+        .set('Cookie', fixture.contractor.cookies)
+        .send({ body: 'Contractor reply' }),
+      201
+    );
+    assert.equal(reply.thread.messages.at(-1).senderId, fixture.contractor.user.id);
+
+    const marked = expect(
+      await request(app)
+        .post(`/api/contractor/messages/${created.id}/read`)
+        .set('Cookie', fixture.contractor.cookies),
+      200
+    );
+    assert.equal(marked.marked, 1);
+
+    const notifications = expect(
+      await request(app).get('/api/contractor/notifications').set('Cookie', fixture.contractor.cookies),
+      200
+    );
+    assert.ok(Array.isArray(notifications.items));
+    // message notification links must be role-valid
+    for (const item of notifications.items) {
+      if (item.entityType === 'message_thread') {
+        assert.match(item.link, /^\/contractor\/messages\//);
+      }
+    }
   });
 });
 

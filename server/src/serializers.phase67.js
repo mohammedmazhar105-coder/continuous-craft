@@ -21,7 +21,19 @@ export function plain(value) {
   return value;
 }
 
-export function toNotification(record) {
+// Legacy notifications stored a bare `/messages/:id` link. Resolve the link
+// for the signed-in role so a recipient always lands on a page they can open.
+function roleScopedLink(record, viewerRole) {
+  const stored = record.link || '';
+  const match = stored.match(/\/messages\/([^/?#]+)/);
+  const threadId = record.entityType === 'message_thread' ? record.entityId : match?.[1];
+  if (!threadId) return stored;
+  if (viewerRole === 'contractor') return `/contractor/messages/${threadId}`;
+  if (viewerRole === 'homeowner') return `/homeowner/messages/${threadId}`;
+  return stored;
+}
+
+export function toNotification(record, viewerRole = '') {
   return {
     id: record.id,
     type: record.type,
@@ -29,7 +41,7 @@ export function toNotification(record) {
     body: record.body,
     entityType: record.entityType,
     entityId: record.entityId,
-    link: record.link || '',
+    link: roleScopedLink(record, viewerRole),
     readAt: iso(record.readAt),
     isUnread: !record.readAt,
     createdAt: iso(record.createdAt),
@@ -148,7 +160,7 @@ export function toConfirmation(record) {
   };
 }
 
-export function toPaymentExtended(record) {
+export function toPaymentExtended(record, { includeContractorUpi = false } = {}) {
   const payment = record.payment || record;
   const milestone = payment.milestone || {};
   const project = milestone.project || record.project || {};
@@ -160,6 +172,9 @@ export function toPaymentExtended(record) {
     ...toPayment(payment),
     projectId: project.id || milestone.projectId || null,
     milestoneTitle: milestone.title || null,
+    ...(includeContractorUpi
+      ? { contractorUpiId: project.contractor?.upiId || null }
+      : {}),
     confirmation: toConfirmation(confirmation),
     confirmationStatus: confirmation ? 'confirmed' : 'pending',
   };
@@ -250,13 +265,20 @@ export function toAuditLog(record) {
 }
 
 export function toActivity(record) {
+  const actor = record.actor || null;
+  const role = actor?.role || null;
+  const displayName =
+    actor?.name ||
+    actor?.contractorProfile?.businessName ||
+    (role ? `${role[0].toUpperCase()}${role.slice(1)}` : 'System');
   return {
     id: record.id,
     entityType: record.entityType,
     entityId: record.entityId,
     fromStatus: record.fromStatus || null,
     toStatus: record.toStatus,
-    actorEmail: record.actorEmail || '',
+    actorName: displayName,
+    actorRole: role || '',
     reason: record.reason || '',
     changedAt: iso(record.changedAt),
   };

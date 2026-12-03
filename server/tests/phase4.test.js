@@ -362,15 +362,24 @@ describe('contractor quotations', () => {
     ).quote;
     assert.equal(submitted.approvalStatus, 'pending');
 
-    const versions = expect(
+    const quoteHistory = expect(
       await request(app)
         .get(`/api/contractor/quotes/${draft.id}/history`)
         .set('Cookie', first.cookies),
       200
-    ).versions;
+    );
+    const versions = quoteHistory.versions;
     assert.equal(versions.length, 2);
     assert.equal(Number(versions.find((item) => item.version === 1).snapshot.amount), 300000);
     assert.equal(Number(versions.find((item) => item.version === 2).snapshot.amount), 320000);
+    // Contractor activity feeds identify the actor by display name and role only.
+    assert.ok(quoteHistory.history.length > 0);
+    assert.equal(JSON.stringify(quoteHistory.history).includes('@test.local'), false);
+    for (const entry of quoteHistory.history) {
+      assert.equal(Object.hasOwn(entry, 'actorEmail'), false);
+      assert.equal(typeof entry.actorName, 'string');
+      assert.equal(typeof entry.actorRole, 'string');
+    }
 
     expect(
       await request(app)

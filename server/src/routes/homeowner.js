@@ -17,7 +17,7 @@ import {
 } from '../serializers.js';
 import { recordAudit } from '../services/audit.js';
 import { writeHistory } from '../services/approval.js';
-import { saveUpload, uploadMiddleware } from '../services/upload.js';
+import { saveUploadAndCommit, uploadMiddleware } from '../services/upload.js';
 import {
   acceptAgreement,
   amendAgreement,
@@ -300,24 +300,28 @@ homeownerRouter.post('/briefs/:id/photos', uploadMiddleware, async (req, res, ne
   try {
     const brief = await ownBrief(req, res);
     if (!brief) return undefined;
-    const saved = await saveUpload(req.file, { isPrivate: true });
-    const photo = await prisma.briefPhoto.create({
-      data: {
-        briefId: brief.id,
-        storagePath: saved.storagePath,
-        url: saved.url,
-        mimeType: saved.mimeType,
-        size: saved.size,
-        caption: req.body?.caption || '',
-        uploadedById: req.user.id,
-      },
-    });
-    await recordAudit(prisma, {
-      actor: req.user,
-      action: 'brief.photo.upload',
-      targetType: 'brief',
-      targetId: brief.id,
-      after: { photoId: photo.id },
+    const photo = await saveUploadAndCommit(req.file, { isPrivate: true }, async (upload) => {
+      return prisma.$transaction(async (tx) => {
+        const photo = await tx.briefPhoto.create({
+          data: {
+            briefId: brief.id,
+            storagePath: upload.storagePath,
+            url: upload.url,
+            mimeType: upload.mimeType,
+            size: upload.size,
+            caption: req.body?.caption || '',
+            uploadedById: req.user.id,
+          },
+        });
+        await recordAudit(tx, {
+          actor: req.user,
+          action: 'brief.photo.upload',
+          targetType: 'brief',
+          targetId: brief.id,
+          after: { photoId: photo.id },
+        });
+        return photo;
+      });
     });
     return res.status(201).json({ photo: toBriefPhoto(photo) });
   } catch (error) {

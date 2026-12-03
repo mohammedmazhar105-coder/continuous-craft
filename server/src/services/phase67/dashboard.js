@@ -110,6 +110,7 @@ export async function homeownerDashboard(actor) {
   ];
   const recentActivity = await prisma.statusHistory.findMany({
     where: { entityId: { in: historyIds } },
+    include: { actor: { select: { name: true, role: true, contractorProfile: { select: { businessName: true } } } } },
     orderBy: { changedAt: 'desc' },
     take: 12,
   });
@@ -205,6 +206,7 @@ async function loadProjectDetail(client, projectId, viewerId) {
   });
   if (!project) fail('Project not found', 404);
 
+  const showUpi = Boolean(viewerId && project.homeownerId === viewerId);
   const payments = [];
   const fees = [];
   for (const milestone of project.milestones) {
@@ -214,7 +216,7 @@ async function loadProjectDetail(client, projectId, viewerId) {
         milestone: { ...milestone, project: { id: project.id } },
         project: { id: project.id },
       };
-      payments.push(toPaymentExtended(withContext));
+      payments.push(toPaymentExtended(withContext, { includeContractorUpi: showUpi }));
       for (const fee of payment.fees) {
         fees.push(
           toFeeExtended({
@@ -238,6 +240,7 @@ async function loadProjectDetail(client, projectId, viewerId) {
   ];
   const history = await client.statusHistory.findMany({
     where: { entityId: { in: historyIds } },
+    include: { actor: { select: { name: true, role: true, contractorProfile: { select: { businessName: true } } } } },
     orderBy: { changedAt: 'desc' },
     take: 200,
   });
@@ -250,6 +253,7 @@ async function loadProjectDetail(client, projectId, viewerId) {
         id: project.contractor.id,
         businessName: project.contractor.businessName,
         verificationLevel: Number(project.contractor.verificationLevel || 0),
+        ...(showUpi ? { upiId: project.contractor.upiId || '' } : {}),
       },
       homeowner: {
         id: project.homeowner.id,
