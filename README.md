@@ -72,6 +72,17 @@ The [interactive architecture diagram](.archify/architecture-continuous-craft-20
 
 Phase 8 operational documents: [launch readiness scorecard](docs/launch-readiness.md), [security review](docs/security-review.md), [manual UAT programmes](docs/uat/README.md), [database recovery](docs/database-recovery.md), [monitoring and incidents](docs/monitoring-and-incidents.md), [production infrastructure](docs/production-infrastructure.md), [deployment and rollback](docs/deployment-and-rollback.md), [browser and accessibility](docs/browser-and-accessibility.md) and [legal/commercial checklist](docs/legal-commercial-checklist.md). These are review/readiness documents; they do not represent deployment, professional legal advice or completed manual testing.
 
+## Run locally
+
+1. Install Node.js 20+ and PostgreSQL.
+2. In `server`, copy `.env.example` to `.env` and set the required names: `DATABASE_URL`, `JWT_SECRET`, `RATE_LIMIT_HMAC_SECRET`. Also read from `server/.env`: `PORT`, `TRUST_PROXY`, `CLIENT_ORIGIN`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `ADMIN_NAME`, `UPLOAD_DIR`, `PRIVATE_UPLOAD_DIR`, `CSRF_ENABLED`.
+3. In `server`, run `npm install`, `npm run prisma:generate` and `npm run migrate:deploy`.
+4. In `client`, run `npm install`.
+5. Double-click `start-continuous-craft.bat` in the project root. It starts the local PostgreSQL Windows service if needed, opens one server window and one client window, waits for `http://127.0.0.1:5173/`, then opens the site in the default browser.
+6. To close only the two windows started by the launcher, double-click `stop-continuous-craft.bat`.
+
+Both launchers use `%~dp0`, so they work from any location, including a Desktop shortcut. If a window fails, it stays open with the error.
+
 ## Server setup
 
 ```bash
