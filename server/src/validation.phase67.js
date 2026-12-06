@@ -11,6 +11,26 @@ const text = (max = 2000) =>
     .max(max);
 const optionalText = (max = 2000) => z.string().trim().max(max).optional().default('');
 
+// Shared pagination contract. Every list endpoint accepts an explicit page and
+// limit, with a hard upper bound so a single request cannot stream the whole
+// table. The defaults match the previous implicit caps.
+export const MAX_PAGE_LIMIT = 100;
+const pageField = z.coerce.number().int().min(1).default(1);
+const limitField = z.coerce.number().int().min(1).max(MAX_PAGE_LIMIT).default(50);
+
+export const paginationFields = { page: pageField, limit: limitField };
+
+export const paginationQuerySchema = z.object(paginationFields).strict();
+
+export function paginationMeta(page, limit, total) {
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(Number(total || 0) / limit),
+  };
+}
+
 export const messageCreateSchema = z
   .object({
     contractorId: uuid,
@@ -185,6 +205,7 @@ export const reportQuerySchema = z
     report: z.enum(['onboarding', 'projects', 'issues', 'payments', 'fees', 'users', 'bottlenecks']),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),
+    ...paginationFields,
   })
   .strict()
   .superRefine((value, context) => {
@@ -204,6 +225,7 @@ export const auditQuerySchema = z
     targetType: z.string().trim().max(120).optional(),
     from: z.coerce.date().optional(),
     to: z.coerce.date().optional(),
+    ...paginationFields,
   })
   .strict();
 
@@ -212,6 +234,15 @@ export const userQuerySchema = z
     role: z.enum(['admin', 'contractor', 'homeowner']).optional(),
     status: z.enum(['active', 'suspended']).optional(),
     search: z.string().trim().max(160).optional(),
+    ...paginationFields,
+  })
+  .strict();
+
+export const notificationQuerySchema = paginationQuerySchema;
+
+export const resetPasswordSchema = z
+  .object({
+    reason: optionalText(1000),
   })
   .strict();
 

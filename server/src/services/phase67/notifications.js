@@ -88,12 +88,17 @@ export async function adminRecipientIds(client = prisma) {
   return admins.map((admin) => admin.id);
 }
 
-export async function listNotifications(client, recipientId) {
-  return client.notification.findMany({
-    where: { recipientId },
-    orderBy: { createdAt: 'desc' },
-    take: 200,
-  });
+export async function listNotifications(client, recipientId, { page = 1, limit = 50 } = {}) {
+  const [total, items] = await Promise.all([
+    client.notification.count({ where: { recipientId } }),
+    client.notification.findMany({
+      where: { recipientId },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+  ]);
+  return { items, total };
 }
 
 export async function unreadNotificationCount(client, recipientId) {

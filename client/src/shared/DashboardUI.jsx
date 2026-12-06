@@ -183,6 +183,39 @@ export function RecordList({ items, render, emptyMessage = 'No records yet.' }) 
   );
 }
 
+export function Pagination({ pagination, onPageChange, loading = false }) {
+  if (!pagination || !Number.isFinite(Number(pagination.total))) return null;
+  const page = Number(pagination.page) || 1;
+  const totalPages = Number(pagination.totalPages) || 0;
+  const total = Number(pagination.total) || 0;
+  const disabled = loading || totalPages <= 1;
+  return (
+    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm">
+      <p className="text-xs text-ink/60">
+        Page {page} of {Math.max(totalPages, 1)} · {total} record{total === 1 ? '' : 's'}
+      </p>
+      <div className="flex gap-2">
+        <button
+          className="cc-btn-ghost text-xs"
+          disabled={disabled || page <= 1}
+          onClick={() => onPageChange?.(page - 1)}
+          type="button"
+        >
+          Previous
+        </button>
+        <button
+          className="cc-btn-ghost text-xs"
+          disabled={disabled || page >= totalPages}
+          onClick={() => onPageChange?.(page + 1)}
+          type="button"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function ProposedFeesNotice({ detail }) {
   return (
     <div className="cc-fee-notice" role="note">

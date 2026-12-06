@@ -203,6 +203,7 @@ export function toUserSafe(record) {
     phone: record.phone || '',
     role: record.role,
     status: record.status,
+    mustChangePassword: Boolean(record.mustChangePassword),
     notificationPrefs: normalizePreferences(record.notificationPrefs),
     createdAt: iso(record.createdAt),
     updatedAt: iso(record.updatedAt),

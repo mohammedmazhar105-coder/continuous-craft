@@ -394,7 +394,21 @@ export function toClarification(record) {
   };
 }
 
-export function toAgreement(record) {
+function withoutCounterpartyContacts(details) {
+  const value = jsonValue(details, {});
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+  const { email, phone, ...rest } = value;
+  return rest;
+}
+
+export function toAgreement(record, { revealContacts = false } = {}) {
+  // Counterparty contact details are revealed only once both parties have
+  // accepted. Admin views may opt in explicitly with revealContacts: true.
+  const bothAccepted =
+    record.status === 'accepted' &&
+    Boolean(record.homeownerAcceptedAt) &&
+    Boolean(record.contractorAcceptedAt);
+  const shareContacts = revealContacts || bothAccepted;
   return {
     id: record.id,
     briefId: record.briefId,
@@ -405,8 +419,12 @@ export function toAgreement(record) {
     homeownerId: record.homeownerId,
     contractorId: record.contractorId,
     status: record.status,
-    homeownerDetails: jsonValue(record.homeownerDetails, {}),
-    contractorDetails: jsonValue(record.contractorDetails, {}),
+    homeownerDetails: shareContacts
+      ? jsonValue(record.homeownerDetails, {})
+      : withoutCounterpartyContacts(record.homeownerDetails),
+    contractorDetails: shareContacts
+      ? jsonValue(record.contractorDetails, {})
+      : withoutCounterpartyContacts(record.contractorDetails),
     scopeVersionId: record.scopeVersionId || null,
     scopeSnapshot: jsonValue(record.scopeSnapshot, {}),
     quoteSnapshot: jsonValue(record.quoteSnapshot, {}),

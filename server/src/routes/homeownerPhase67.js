@@ -6,6 +6,8 @@ import {
   messageCreateSchema,
   messageReplySchema,
   notificationPreferencesSchema,
+  notificationQuerySchema,
+  paginationMeta,
   reviewCreateSchema,
   reviewUpdateSchema,
 } from '../validation.phase67.js';
@@ -137,11 +139,16 @@ homeownerPhase67Router.post(
 homeownerPhase67Router.get(
   '/notifications',
   route(async (req, res) => {
-    const [items, unreadCount] = await Promise.all([
-      listNotifications(prisma, req.user.id),
+    const filters = notificationQuerySchema.parse(req.query);
+    const [{ items, total }, unreadCount] = await Promise.all([
+      listNotifications(prisma, req.user.id, filters),
       unreadNotificationCount(prisma, req.user.id),
     ]);
-    return res.json({ items: items.map((item) => toNotification(item, 'homeowner')), unreadCount });
+    return res.json({
+      items: items.map((item) => toNotification(item, 'homeowner')),
+      unreadCount,
+      pagination: paginationMeta(filters.page, filters.limit, total),
+    });
   })
 );
 

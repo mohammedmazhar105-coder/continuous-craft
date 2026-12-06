@@ -5,6 +5,8 @@ import { requireContractor } from '../middleware/auth.js';
 import {
   messageReplySchema,
   notificationPreferencesSchema,
+  notificationQuerySchema,
+  paginationMeta,
   paymentConfirmationSchema,
 } from '../validation.phase67.js';
 import { confirmPayment, contractorPayments } from '../services/phase67/payments.js';
@@ -80,11 +82,16 @@ contractorPhase67Router.post(
 contractorPhase67Router.get(
   '/notifications',
   route(async (req, res) => {
-    const [items, unreadCount] = await Promise.all([
-      listNotifications(prisma, req.user.id),
+    const filters = notificationQuerySchema.parse(req.query);
+    const [{ items, total }, unreadCount] = await Promise.all([
+      listNotifications(prisma, req.user.id, filters),
       unreadNotificationCount(prisma, req.user.id),
     ]);
-    return res.json({ items: items.map((item) => toNotification(item, 'contractor')), unreadCount });
+    return res.json({
+      items: items.map((item) => toNotification(item, 'contractor')),
+      unreadCount,
+      pagination: paginationMeta(filters.page, filters.limit, total),
+    });
   })
 );
 

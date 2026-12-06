@@ -79,8 +79,10 @@ try {
   await run(process.execPath, [prismaCli, 'migrate', 'deploy'], env);
   await run(process.execPath, [prismaCli, 'generate'], env);
 
+  const only = process.env.CC_TEST_FILE || '';
   const testFiles = (await fs.readdir(testsDir))
     .filter((name) => name.endsWith('.test.js'))
+    .filter((name) => !only || name.includes(only))
     .map((name) => path.join(testsDir, name));
 
   const testArgs = [

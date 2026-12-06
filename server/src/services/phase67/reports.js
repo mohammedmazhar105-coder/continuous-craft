@@ -1,12 +1,12 @@
 import { prisma } from '../../db.js';
-import { dateRange } from '../../validation.phase67.js';
+import { dateRange, paginationMeta } from '../../validation.phase67.js';
 import { fail } from '../workflow.js';
 import { toUserSafe } from '../../serializers.phase67.js';
 
 const money = (value) => Math.round(Number(value || 0) * 100) / 100;
 const isoOrNull = (value) => (value ? new Date(value).toISOString() : null);
 
-async function feeReport(range) {
+async function feeReport(range, paging = {}) {
   const fees = await prisma.fee.findMany({
     where: range,
     include: {
@@ -95,6 +95,9 @@ async function feeReport(range) {
     };
   });
 
+  const page = paging.page || 1;
+  const limit = paging.limit || 50;
+  const pageRows = rows.slice((page - 1) * limit, page * limit);
   return {
     report: 'fees',
     source: 'accepted agreement snapshots and append-only Fee rows',
@@ -105,24 +108,29 @@ async function feeReport(range) {
       unconfirmedRecordedAmount: sum('unconfirmedRecordedAmount'),
     },
     byPayerRole,
-    fees: rows,
+    fees: pageRows,
+    pagination: paginationMeta(page, limit, rows.length),
     note:
       'Proposed amounts come from accepted agreement snapshots. Recorded amounts are internal fee entries, not confirmed collections. Only recorded fees on received payments with a contractor confirmation count as confirmed collected amounts.',
   };
 }
 
-async function onboardingReport(range) {
-  const [usersByRole, usersByStatus, contractorsByLevel, approvalsByStatus, recentUsers] =
+async function onboardingReport(range, paging = {}) {
+  const page = paging.page || 1;
+  const limit = paging.limit || 50;
+  const [usersByRole, usersByStatus, contractorsByLevel, approvalsByStatus, recentTotal, recentUsers] =
     await Promise.all([
       prisma.user.groupBy({ by: ['role'], _count: { _all: true } }),
       prisma.user.groupBy({ by: ['status'], _count: { _all: true } }),
       prisma.contractorProfile.groupBy({ by: ['verificationLevel'], _count: { _all: true } }),
       prisma.contractorProfile.groupBy({ by: ['approvalStatus'], _count: { _all: true } }),
+      prisma.user.count({ where: range }),
       prisma.user.findMany({
         where: range,
         select: { id: true, name: true, email: true, role: true, status: true, createdAt: true },
         orderBy: { createdAt: 'desc' },
-        take: 50,
+        skip: (page - 1) * limit,
+        take: limit,
       }),
     ]);
   return {
@@ -132,10 +140,13 @@ async function onboardingReport(range) {
     contractorsByVerificationLevel: contractorsByLevel,
     contractorApprovalsByStatus: approvalsByStatus,
     recentUsers: recentUsers.map((user) => ({ ...user, createdAt: isoOrNull(user.createdAt) })),
+    pagination: paginationMeta(page, limit, recentTotal),
   };
 }
 
-async function projectsReport(range) {
+async function projectsReport(range, paging = {}) {
+  const page = paging.page || 1;
+  const limit = paging.limit || 50;
   const [total, byStatus, projects] = await Promise.all([
     prisma.project.count({ where: range }),
     prisma.project.groupBy({ by: ['status'], where: range, _count: { _all: true } }),
@@ -151,6 +162,8 @@ async function projectsReport(range) {
         _count: { select: { milestones: true, issues: true, reviews: true, threads: true } },
       },
       orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
     }),
   ]);
   return {
@@ -162,10 +175,13 @@ async function projectsReport(range) {
       createdAt: isoOrNull(project.createdAt),
       completedAt: isoOrNull(project.completedAt),
     })),
+    pagination: paginationMeta(page, limit, total),
   };
 }
 
-async function issuesReport(range) {
+async function issuesReport(range, paging = {}) {
+  const page = paging.page || 1;
+  const limit = paging.limit || 50;
   const [total, byStatus, issues] = await Promise.all([
     prisma.issue.count({ where: range }),
     prisma.issue.groupBy({ by: ['status'], where: range, _count: { _all: true } }),
@@ -177,6 +193,8 @@ async function issuesReport(range) {
         resolvedBy: { select: { id: true, email: true } },
       },
       orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
     }),
   ]);
   return {
@@ -195,10 +213,13 @@ async function issuesReport(range) {
       resolvedByEmail: issue.resolvedBy?.email || null,
       createdAt: isoOrNull(issue.createdAt),
     })),
+    pagination: paginationMeta(page, limit, total),
   };
 }
 
-async function paymentsReport(range) {
+async function paymentsReport(range, paging = {}) {
+  const page = paging.page || 1;
+  const limit = paging.limit || 50;
   const [total, byStatus, received, confirmations, payments] = await Promise.all([
     prisma.payment.count({ where: range }),
     prisma.payment.groupBy({ by: ['status'], where: range, _count: { _all: true } }),
@@ -213,6 +234,8 @@ async function paymentsReport(range) {
         confirmations: true,
       },
       orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
     }),
   ]);
   return {
@@ -232,11 +255,14 @@ async function paymentsReport(range) {
       paidAt: isoOrNull(payment.paidAt),
       createdAt: isoOrNull(payment.createdAt),
     })),
+    pagination: paginationMeta(page, limit, total),
     note: 'Payment records are homeowner-recorded direct UPI references; the platform does not hold or settle funds.',
   };
 }
 
-async function usersReport(range) {
+async function usersReport(range, paging = {}) {
+  const page = paging.page || 1;
+  const limit = paging.limit || 50;
   const [total, byRole, byStatus, users] = await Promise.all([
     prisma.user.count({ where: range }),
     prisma.user.groupBy({ by: ['role'], where: range, _count: { _all: true } }),
@@ -258,6 +284,8 @@ async function usersReport(range) {
         },
       },
       orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
     }),
   ]);
   return {
@@ -266,6 +294,7 @@ async function usersReport(range) {
     byRole,
     byStatus,
     users: users.map(toUserSafe),
+    pagination: paginationMeta(page, limit, total),
   };
 }
 
@@ -314,19 +343,20 @@ async function bottlenecksReport(range) {
 
 export async function buildReport(report, range = {}) {
   const where = dateRange(range.from, range.to);
+  const paging = { page: range.page || 1, limit: range.limit || 50 };
   switch (report) {
     case 'fees':
-      return feeReport(where);
+      return feeReport(where, paging);
     case 'onboarding':
-      return onboardingReport(where);
+      return onboardingReport(where, paging);
     case 'projects':
-      return projectsReport(where);
+      return projectsReport(where, paging);
     case 'issues':
-      return issuesReport(where);
+      return issuesReport(where, paging);
     case 'payments':
-      return paymentsReport(where);
+      return paymentsReport(where, paging);
     case 'users':
-      return usersReport(where);
+      return usersReport(where, paging);
     case 'bottlenecks':
       return bottlenecksReport(where);
     default:

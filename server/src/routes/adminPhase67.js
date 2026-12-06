@@ -8,6 +8,7 @@ import {
   issueDecisionSchema,
   paymentQuerySchema,
   reportQuerySchema,
+  resetPasswordSchema,
   reviewModerationSchema,
   reviewQuerySchema,
   settingsUpdateSchema,
@@ -28,6 +29,7 @@ import {
   getUser,
   listAdminFees,
   listUsers,
+  resetUserPassword,
   setUdyamCheck,
   updateSettings,
   verificationHistory,
@@ -56,7 +58,7 @@ adminPhase67Router.get(
   '/users',
   route(async (req, res) => {
     const filters = userQuerySchema.parse(req.query);
-    return res.json({ users: await listUsers(req.user, filters) });
+    return res.json(await listUsers(req.user, filters));
   })
 );
 
@@ -74,6 +76,15 @@ adminPhase67Router.post(
     if (!isUuid(req.params.id)) return badId(res);
     const input = userStatusSchema.parse(req.body);
     return res.json({ user: await changeUserStatus(req.user, req.params.id, input) });
+  })
+);
+
+adminPhase67Router.post(
+  '/users/:id/reset-password',
+  route(async (req, res) => {
+    if (!isUuid(req.params.id)) return badId(res);
+    const input = resetPasswordSchema.parse(req.body || {});
+    return res.json(await resetUserPassword(req.user, req.params.id, input));
   })
 );
 
@@ -187,8 +198,12 @@ adminPhase67Router.get(
   '/audit-logs',
   route(async (req, res) => {
     const filters = auditQuerySchema.parse(req.query);
-    const auditLogsResult = await auditLogs(req.user, filters);
-    return res.json({ auditLogs: auditLogsResult, items: auditLogsResult });
+    const result = await auditLogs(req.user, filters);
+    return res.json({
+      auditLogs: result.items,
+      items: result.items,
+      pagination: result.pagination,
+    });
   })
 );
 

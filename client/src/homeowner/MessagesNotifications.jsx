@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, apiJson } from '../api.js';
-import { Badge, DataState, Field, Notice, Panel, RecordList, dateOf, pick, shortId, text, useResource } from '../shared/DashboardUI.jsx';
+import { Badge, DataState, Field, Notice, Panel, Pagination, RecordList, dateOf, pick, shortId, text, useResource } from '../shared/DashboardUI.jsx';
 import { useSavedContractors } from './SavedContractors.jsx';
 
 function basePathFor(role) {
@@ -193,8 +193,11 @@ export function NotificationsPanel({ role = 'homeowner', onNavigate }) {
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState(null);
+  const [page, setPage] = useState(1);
 
-  const resource = useResource(useCallback(() => api(`${base}/notifications`), [base]));
+  const resource = useResource(
+    useCallback(() => api(`${base}/notifications${page > 1 ? `?page=${page}` : ''}`), [base, page])
+  );
   const preferences = useResource(useCallback(async () => {
     const data = await api(`${base}/notifications/preferences`);
     const value = preferencesFrom(data);
@@ -275,6 +278,7 @@ export function NotificationsPanel({ role = 'homeowner', onNavigate }) {
             );
           })}
         </ul>
+        <Pagination loading={resource.loading} onPageChange={setPage} pagination={resource.data?.pagination} />
         <p className="cc-note mt-4">Notifications are in-app only. No WhatsApp, SMS or email delivery is claimed.</p>
       </Panel>
 

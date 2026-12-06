@@ -503,6 +503,7 @@ function agreementBaseData(brief, quote, scope, version, previous, reason, overr
       businessName: contractor.businessName || '',
       verificationLevel: contractor.verificationLevel || 0,
       email: contractor.user?.email || null,
+      phone: contractor.phone || null,
       areasServed: contractor.areasServed || [],
       specialities: contractor.specialities || [],
     }),

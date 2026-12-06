@@ -5,6 +5,7 @@ import {
   Field,
   Notice,
   Panel,
+  Pagination,
   RecordList,
   asList,
   dateOf,
@@ -14,11 +15,12 @@ import {
   useResource,
 } from '../../shared/DashboardUI.jsx';
 
-function query(role, status, search) {
+function query(role, status, search, page) {
   const params = new URLSearchParams();
   if (role && role !== 'all') params.set('role', role);
   if (status && status !== 'all') params.set('status', status);
   if (search.trim()) params.set('search', search.trim());
+  if (page > 1) params.set('page', String(page));
   const value = params.toString();
   return value ? `?${value}` : '';
 }
@@ -28,13 +30,45 @@ export default function AdminUsers() {
   const [role, setRole] = useState('all');
   const [status, setStatus] = useState('all');
   const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState('');
   const [statusForm, setStatusForm] = useState({ status: 'active', reason: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [resetReason, setResetReason] = useState('');
+  const [resetBusy, setResetBusy] = useState(false);
+  const [temporaryPassword, setTemporaryPassword] = useState('');
 
-  const users = useResource(useCallback(() => api(`/admin/users${query(role, status, search)}`), [role, status, search]));
+  const users = useResource(useCallback(() => api(`/admin/users${query(role, status, search, page)}`), [role, status, search, page]));
+
+  function openUser(id) {
+    setSelectedId(id);
+    setTemporaryPassword('');
+    setResetReason('');
+  }
+
+  async function resetPassword(event) {
+    event.preventDefault();
+    if (!selectedId) return;
+    setResetBusy(true);
+    setError('');
+    setNotice('');
+    setTemporaryPassword('');
+    try {
+      const result = await apiJson(`/admin/users/${selectedId}/reset-password`, 'POST', {
+        reason: resetReason.trim(),
+      });
+      setTemporaryPassword(result.temporaryPassword);
+      setResetReason('');
+      setNotice('A temporary password was issued. It will not be shown again.');
+      await Promise.all([users.reload(), detail.reload()]);
+    } catch (err) {
+      setError(err.message || 'Request failed.');
+    } finally {
+      setResetBusy(false);
+    }
+  }
   const detail = useResource(
     useCallback(() => (selectedId ? api(`/admin/users/${selectedId}`) : Promise.resolve(null)), [selectedId])
   );
@@ -75,7 +109,7 @@ export default function AdminUsers() {
       <Panel title="User management" description="Search and filter accounts. Sensitive fields such as password hashes are never displayed." loading={users.loading} error={users.error} empty={rows.length === 0} emptyMessage="No users match these filters.">
         <div className="cc-toolbar">
           <Field label="Role">
-            <select aria-label="User role filter" className="cc-input" value={role} onChange={(event) => setRole(event.target.value)}>
+            <select aria-label="User role filter" className="cc-input" value={role} onChange={(event) => { setRole(event.target.value); setPage(1); }}>
               <option value="all">All roles</option>
               <option value="homeowner">Homeowner</option>
               <option value="contractor">Contractor</option>
@@ -83,7 +117,7 @@ export default function AdminUsers() {
             </select>
           </Field>
           <Field label="Status">
-            <select aria-label="User status filter" className="cc-input" value={status} onChange={(event) => setStatus(event.target.value)}>
+            <select aria-label="User status filter" className="cc-input" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
               <option value="all">All statuses</option>
               <option value="active">Active</option>
               <option value="suspended">Suspended</option>
@@ -91,7 +125,7 @@ export default function AdminUsers() {
             </select>
           </Field>
           <Field label="Search">
-            <input aria-label="Search users" className="cc-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Name or email" />
+            <input aria-label="Search users" className="cc-input" type="search" value={search} onChange={(event) => { setSearch(event.target.value); setPage(1); }} placeholder="Name or email" />
           </Field>
         </div>
         <div className="cc-table-wrap mt-4">
@@ -110,16 +144,18 @@ export default function AdminUsers() {
                   <td><Badge status={pick(item, ['status'], '')} /></td>
                   <td>{dateOf(pick(item, ['createdAt'], null))}</td>
                   <td>
-                    <button className="text-xs font-semibold text-secondary" onClick={() => setSelectedId(item.id)} type="button">Open</button>
+                    <button className="text-xs font-semibold text-secondary" onClick={() => openUser(item.id)} type="button">Open</button>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        <Pagination loading={users.loading} onPageChange={setPage} pagination={users.data?.pagination} />
       </Panel>
 
       {selectedId ? (
+        <>
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <Panel title="Account details" loading={detail.loading} error={detail.error}>
             <dl className="cc-facts text-sm">
@@ -159,6 +195,36 @@ export default function AdminUsers() {
             </form>
           </Panel>
         </div>
+
+        <Panel
+          title="Reset password"
+          description="Issues a one-time temporary password, revokes existing sessions and forces a change at next sign-in."
+        >
+          <form className="max-w-md space-y-4" onSubmit={resetPassword}>
+            <Field label="Reason" hint="Recorded in the audit log. The password itself is never stored or logged.">
+              <textarea
+                aria-label="Password reset reason"
+                className="cc-input"
+                onChange={(event) => setResetReason(event.target.value)}
+                rows="3"
+                value={resetReason}
+              />
+            </Field>
+            <button className="cc-btn-primary" disabled={resetBusy} type="submit">
+              {resetBusy ? 'Resetting…' : 'Reset password'}
+            </button>
+          </form>
+          {temporaryPassword ? (
+            <div className="mt-5 rounded-sm border border-brass/40 bg-brass/5 p-4 text-sm">
+              <p className="font-semibold">Temporary password — shown once</p>
+              <p className="mt-2 break-all font-mono text-base">{temporaryPassword}</p>
+              <p className="mt-2 text-xs text-ink/60">
+                Share it with the account holder through a secure channel. They must change it before continuing.
+              </p>
+            </div>
+          ) : null}
+        </Panel>
+        </>
       ) : <div className="cc-empty mt-6">Select a user to see account details and activity.</div>}
     </div>
   );

@@ -191,7 +191,9 @@ adminWorkRouter.get('/agreements', async (req, res, next) => {
     const agreements = await prisma.agreement.findMany({
       orderBy: [{ createdAt: 'desc' }, { version: 'desc' }],
     });
-    return res.json({ agreements: agreements.map(toAgreement) });
+    return res.json({
+      agreements: agreements.map((agreement) => toAgreement(agreement, { revealContacts: true })),
+    });
   } catch (error) {
     return next(error);
   }
@@ -203,7 +205,7 @@ adminWorkRouter.post('/agreements/:id/cancel', async (req, res, next) => {
     const input = agreementActionSchema.parse(req.body);
     if (input.action !== 'cancel') return res.status(400).json({ error: 'Expected cancel action' });
     const agreement = await cancelAgreement(req.params.id, req.user, input.reason);
-    return res.json({ agreement: toAgreement(agreement) });
+    return res.json({ agreement: toAgreement(agreement, { revealContacts: true }) });
   } catch (error) {
     return next(error);
   }
@@ -214,7 +216,7 @@ adminWorkRouter.post('/agreements/:id/amend', async (req, res, next) => {
     if (!isUuid(req.params.id)) return badId(res);
     const input = agreementAmendmentSchema.parse(req.body);
     const agreement = await amendAgreement(req.params.id, input, req.user);
-    return res.status(201).json({ agreement: toAgreement(agreement) });
+    return res.status(201).json({ agreement: toAgreement(agreement, { revealContacts: true }) });
   } catch (error) {
     return next(error);
   }

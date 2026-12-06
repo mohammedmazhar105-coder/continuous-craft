@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { api, apiJson } from '../api.js';
+import { api, apiJson, PASSWORD_CHANGE_EVENT } from '../api.js';
 import {
   validateEmail,
   validateIndianMobile,
@@ -20,6 +20,7 @@ import AdminSettings from './admin/AdminSettings.jsx';
 import AdminReviews from './admin/AdminReviews.jsx';
 import { AuditLogsPanel, ReportsPanel } from './admin/AdminAuditReports.jsx';
 import { MessagesPanel, NotificationsPanel } from '../homeowner/MessagesNotifications.jsx';
+import { ChangePasswordPanel, ChangePasswordScreen } from '../shared/ChangePasswordPanel.jsx';
 import {
   adminTabFromPath,
   contractorTabFromPath,
@@ -273,11 +274,11 @@ function PackageList({ packages, onEdit }) {
   );
 }
 
-export function AdminApp({ session, logout }) {
+export function AdminApp({ session, logout, onSessionChanged }) {
   const initialPath = window.location.pathname || '/';
   const [tab, setTab] = useState(() => adminTabFromPath(initialPath));
   const [linkedReviewId] = useState(() => reviewIdFromPath(initialPath));
-  const operationTabs = ['overview', 'verification', 'users', 'projectsOps', 'finance', 'issues', 'reviews', 'settings', 'audit', 'reports'];
+  const operationTabs = ['overview', 'verification', 'users', 'projectsOps', 'finance', 'issues', 'reviews', 'settings', 'audit', 'reports', 'account'];
 
   const [contractors, setContractors] = useState([]);
   const [packages, setPackages] = useState([]);
@@ -534,6 +535,7 @@ export function AdminApp({ session, logout }) {
           { key: 'settings', label: 'Settings' },
           { key: 'audit', label: 'Audit logs' },
           { key: 'reports', label: 'Reports' },
+          { key: 'account', label: 'Account' },
           { key: 'contractors', label: 'Contractors' },
           { key: 'packages', label: 'Packages' },
           { key: 'photos', label: 'Photos' },
@@ -554,6 +556,11 @@ export function AdminApp({ session, logout }) {
       {tab === 'settings' ? <AdminSettings /> : null}
       {tab === 'audit' ? <AuditLogsPanel /> : null}
       {tab === 'reports' ? <ReportsPanel /> : null}
+      {tab === 'account' ? (
+        <div className="mt-8 max-w-xl">
+          <ChangePasswordPanel onChanged={onSessionChanged} logout={logout} />
+        </div>
+      ) : null}
       {tab === 'workflow' ? <AdminWork /> : null}
       {tab === 'projects' ? <AdminProjects /> : null}
 
@@ -824,7 +831,7 @@ export function AdminApp({ session, logout }) {
   );
 }
 
-function ContractorApp({ session, logout }) {
+function ContractorApp({ session, logout, onSessionChanged }) {
   const initialPath = typeof window === 'undefined' ? '' : window.location.pathname;
   const [tab, setTab] = useState(() => contractorTabFromPath(initialPath));
   const [selectedThreadId, setSelectedThreadId] = useState(() => messageIdFromPath(initialPath));
@@ -973,10 +980,16 @@ function ContractorApp({ session, logout }) {
           { key: 'payments', label: 'Payments' },
           { key: 'messages', label: 'Messages' },
           { key: 'notifications', label: 'Notifications' },
+          { key: 'account', label: 'Account' },
         ]}
       />
       <Notice error={error} notice={notice} />
 
+      {tab === 'account' ? (
+        <div className="mt-8 max-w-xl">
+          <ChangePasswordPanel onChanged={onSessionChanged} logout={logout} />
+        </div>
+      ) : null}
       {tab === 'workflow' ? <ContractorWork /> : null}
       {tab === 'projects' ? <ContractorProjects /> : null}
       {tab === 'payments' ? <ContractorPayments /> : null}
@@ -989,7 +1002,7 @@ function ContractorApp({ session, logout }) {
       ) : null}
       {tab === 'notifications' ? <NotificationsPanel role="contractor" onNavigate={navigate} /> : null}
 
-      {!['workflow', 'projects', 'payments', 'messages', 'notifications'].includes(tab) ? (<section className="cc-card mt-8 p-6">
+      {!['workflow', 'projects', 'payments', 'messages', 'notifications', 'account'].includes(tab) ? (<section className="cc-card mt-8 p-6">
         {contractor ? (
           <div className="mb-6 flex flex-wrap items-center gap-3 border-b border-line pb-4">
             <span className="font-display text-xl">{contractor.businessName}</span>
@@ -1090,6 +1103,11 @@ export default function ConsoleApp() {
 
   useEffect(() => { checkSession(); }, [checkSession]);
 
+  useEffect(() => {
+    window.addEventListener(PASSWORD_CHANGE_EVENT, checkSession);
+    return () => window.removeEventListener(PASSWORD_CHANGE_EVENT, checkSession);
+  }, [checkSession]);
+
   async function logout() {
     await api('/auth/logout', { method: 'POST' });
     setSession(null);
@@ -1097,6 +1115,11 @@ export default function ConsoleApp() {
 
   if (session === undefined) return <main className="p-10 text-sm text-ink/60">Loading…</main>;
   if (!session) return <Login onLogin={checkSession} />;
-  if (session.role === 'contractor') return <ContractorApp session={session} logout={logout} />;
-  return <AdminApp session={session} logout={logout} />;
+  if (session.mustChangePassword) {
+    return <ChangePasswordScreen session={session} onChanged={checkSession} logout={logout} />;
+  }
+  if (session.role === 'contractor') {
+    return <ContractorApp session={session} logout={logout} onSessionChanged={checkSession} />;
+  }
+  return <AdminApp session={session} logout={logout} onSessionChanged={checkSession} />;
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { api, apiJson } from '../api.js';
+import { api, apiJson, PASSWORD_CHANGE_EVENT } from '../api.js';
 import { HomeownerProjects } from '../phase5/Phase5Panels.jsx';
 import { countOf, useResource } from '../shared/DashboardUI.jsx';
+import { ChangePasswordPanel, ChangePasswordScreen } from '../shared/ChangePasswordPanel.jsx';
 import { validateEmail, validateIndianMobile } from '../shared/validation.js';
 import HomeownerDashboard from './HomeownerDashboard.jsx';
 import ProjectWorkspace from './ProjectWorkspace.jsx';
@@ -575,6 +576,9 @@ function AccountPanel({ session }) {
         <div><dt className="text-ink/50">Role</dt><dd>Homeowner</dd></div>
       </dl>
       <p className="mt-4 text-xs text-ink/50">Your phone number is only shown to you and platform administrators.</p>
+      <div className="mt-6">
+        <ChangePasswordPanel />
+      </div>
     </section>
   );
 }
@@ -975,6 +979,11 @@ export default function HomeownerApp() {
 
   useEffect(() => { checkSession(); }, [checkSession]);
 
+  useEffect(() => {
+    window.addEventListener(PASSWORD_CHANGE_EVENT, checkSession);
+    return () => window.removeEventListener(PASSWORD_CHANGE_EVENT, checkSession);
+  }, [checkSession]);
+
   async function logout() {
     await api('/auth/logout', { method: 'POST' });
     setSession(null);
@@ -982,5 +991,8 @@ export default function HomeownerApp() {
 
   if (session === undefined) return <main className="p-10 text-sm text-ink/60">Loading…</main>;
   if (!session) return <Auth onLogin={checkSession} />;
+  if (session.mustChangePassword) {
+    return <ChangePasswordScreen session={session} onChanged={checkSession} logout={logout} />;
+  }
   return <HomeownerConsole session={session} logout={logout} />;
 }

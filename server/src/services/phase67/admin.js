@@ -1,4 +1,7 @@
+import crypto from 'node:crypto';
+import bcrypt from 'bcryptjs';
 import { prisma } from '../../db.js';
+import { revokeUserSessions } from '../../middleware/auth.js';
 import { fail } from '../workflow.js';
 import { recordAudit } from '../audit.js';
 import { applyDecisionInTx, writeHistory } from '../approval.js';
@@ -15,7 +18,11 @@ import {
 import { assertActiveActor } from './access.js';
 import { notifyUsers } from './notifications.js';
 import { buildReport } from './reports.js';
-import { SETTING_KEYS, settingValues } from '../../validation.phase67.js';
+import {
+  SETTING_KEYS,
+  paginationMeta,
+  settingValues,
+} from '../../validation.phase67.js';
 
 const userInclude = {
   contractorProfile: true,
@@ -101,12 +108,64 @@ export async function listUsers(actor, filters = {}) {
       { name: { contains: filters.search, mode: 'insensitive' } },
     ];
   }
-  const users = await prisma.user.findMany({
-    where,
-    include: userInclude,
-    orderBy: { createdAt: 'desc' },
+  const page = filters.page || 1;
+  const limit = filters.limit || 50;
+  const [total, users] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.user.findMany({
+      where,
+      include: userInclude,
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+  ]);
+  return { users: users.map(toUserSafe), pagination: paginationMeta(page, limit, total) };
+}
+
+/**
+ * Issue a one-time temporary password. The plaintext is returned exactly once
+ * from this call and is never persisted or written to the audit log; only a
+ * bcrypt hash is stored and every existing session is revoked.
+ */
+export async function resetUserPassword(actor, userId, input = {}) {
+  await adminActor(actor);
+  const temporaryPassword = `Cc-${crypto.randomBytes(15).toString('base64url')}`;
+  const passwordHash = await bcrypt.hash(temporaryPassword, 12);
+
+  const user = await prisma.$transaction(async (tx) => {
+    const before = await tx.user.findUnique({ where: { id: userId } });
+    if (!before) fail('User not found', 404);
+    if (before.id === actor.id) {
+      fail('Use the change-password screen to change your own password', 400);
+    }
+
+    const updated = await tx.user.update({
+      where: { id: userId },
+      data: { passwordHash, mustChangePassword: true },
+      include: userInclude,
+    });
+    await revokeUserSessions(tx, userId);
+    await recordAudit(tx, {
+      actor,
+      action: 'user.password_reset',
+      targetType: 'user',
+      targetId: userId,
+      before: { mustChangePassword: Boolean(before.mustChangePassword) },
+      after: {
+        mustChangePassword: true,
+        reason: input.reason || '',
+        targetEmail: before.email,
+      },
+    });
+    return updated;
   });
-  return users.map(toUserSafe);
+
+  return {
+    user: toUserSafe(user),
+    temporaryPassword,
+    mustChangePassword: true,
+  };
 }
 
 export async function getUser(actor, userId) {
@@ -418,13 +477,22 @@ export async function auditLogs(actor, query) {
       ...(query.to ? { lte: query.to } : {}),
     };
   }
-  const rows = await prisma.auditLog.findMany({
-    where,
-    include: { actor: { select: { email: true } } },
-    orderBy: { createdAt: 'desc' },
-    take: 500,
-  });
-  return rows.map(toAuditLog);
+  const page = query.page || 1;
+  const limit = query.limit || 50;
+  const [total, rows] = await Promise.all([
+    prisma.auditLog.count({ where }),
+    prisma.auditLog.findMany({
+      where,
+      include: { actor: { select: { email: true } } },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+  ]);
+  return {
+    items: rows.map(toAuditLog),
+    pagination: paginationMeta(page, limit, total),
+  };
 }
 
 export async function listAdminFees(actor, filters = {}) {
