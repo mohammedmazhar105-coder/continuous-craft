@@ -126,6 +126,16 @@ export default function AdminVerification() {
     );
   }
 
+  async function toggleUdyamCheck() {
+    if (!selected?.udyamNumber) return;
+    await run(
+      () => apiJson(`/admin/verification/contractors/${selected.id}/udyam-check`, 'POST', {
+        checked: !selected.udyamChecked,
+      }),
+      selected.udyamChecked ? 'Udyam check cleared.' : 'Udyam number marked checked.'
+    );
+  }
+
   return (
     <div className="mt-8 space-y-6">
       <Notice error={error} notice={notice} />
@@ -170,7 +180,20 @@ export default function AdminVerification() {
               <div><dt className="text-xs text-ink/50">Verification level</dt><dd>{text(pick(selected, ['verificationLevel', 'level'], '—'))}</dd></div>
               <div><dt className="text-xs text-ink/50">Private phone</dt><dd>{text(pick(selected, ['phone'], '—'))}</dd></div>
               <div><dt className="text-xs text-ink/50">Private UPI</dt><dd>{text(pick(selected, ['upiId'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Udyam number</dt><dd>{text(pick(selected, ['udyamNumber'], '—'))}</dd></div>
+              <div>
+                <dt className="text-xs text-ink/50">Udyam number</dt>
+                <dd>{text(pick(selected, ['udyamNumber'], '—'))}</dd>
+                <dd className="mt-1 text-xs text-ink/50">
+                  {selected.udyamChecked
+                    ? `Checked${selected.udyamCheckedByEmail ? ` by ${selected.udyamCheckedByEmail}` : ''}${selected.udyamCheckedAt ? ` on ${dateOf(selected.udyamCheckedAt, true)}` : ''}`
+                    : 'Not checked'}
+                </dd>
+                {selected.udyamNumber ? (
+                  <button className="cc-btn-ghost mt-2 text-xs" disabled={busy} onClick={toggleUdyamCheck} type="button">
+                    {selected.udyamChecked ? 'Clear Udyam check' : 'Mark Udyam checked'}
+                  </button>
+                ) : null}
+              </div>
               <div><dt className="text-xs text-ink/50">Areas served</dt><dd>{text(pick(selected, ['areasServed'], '—'))}</dd></div>
               <div><dt className="text-xs text-ink/50">Specialities</dt><dd>{text(pick(selected, ['specialities'], '—'))}</dd></div>
               <div><dt className="text-xs text-ink/50">Private references</dt><dd>{text(pick(selected, ['references'], '—'))}</dd></div>

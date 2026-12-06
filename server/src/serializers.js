@@ -62,6 +62,10 @@ export function toAdminContractor(record) {
     phone: record.phone || '',
     upiId: record.upiId || '',
     udyamNumber: record.udyamNumber || '',
+    udyamChecked: Boolean(record.udyamChecked),
+    udyamCheckedAt: record.udyamCheckedAt || null,
+    udyamCheckedById: record.udyamCheckedById || null,
+    udyamCheckedByEmail: record.udyamCheckedBy?.email || null,
     idProofUrl: record.idProofUrl || '',
     references: record.references || [],
     adminNotes: record.adminNotes || '',
@@ -262,6 +266,7 @@ export function toAdminBrief(brief) {
   return {
     ...toHomeownerBrief(brief),
     homeownerEmail: brief.homeowner?.email || null,
+    ...(Array.isArray(brief.photos) ? { photos: brief.photos.map(toBriefPhoto) } : {}),
   };
 }
 
@@ -278,6 +283,7 @@ export function toBriefPhoto(photo) {
     caption: photo.caption || '',
     mimeType: photo.mimeType,
     size: photo.size,
+    viewUrl: `/api/briefs/${photo.briefId}/photos/${photo.id}/file`,
     createdAt: iso(photo.createdAt),
   };
 }

@@ -28,6 +28,8 @@ import {
   writeHistory,
 } from '../services/approval.js';
 import { saveUploadAndCommit, uploadMiddleware } from '../services/upload.js';
+import { platformNotificationDefaults } from '../services/phase67/notifications.js';
+import { udyamCheckReset } from '../services/udyam.js';
 
 export const adminRouter = Router();
 
@@ -125,7 +127,7 @@ adminRouter.put('/contractors/:id', async (req, res, next) => {
 
     const updated = await submitForApproval('contractor', req.params.id, req.user, {
       asDraft: saveAsDraft,
-      extra: { ...fields, updatedById: req.user.id },
+      extra: { ...fields, ...udyamCheckReset(existing, fields), updatedById: req.user.id },
     });
     return res.json({ contractor: toAdminContractor(updated) });
   } catch (error) {
@@ -146,10 +148,12 @@ adminRouter.post('/contractor-users', async (req, res, next) => {
       const created = await tx.user.create({
         data: {
           email: data.email,
+          phone: contractor.phone || null,
           passwordHash: await bcrypt.hash(data.password, 12),
           role: 'contractor',
           status: 'active',
           name: data.name || null,
+          notificationPrefs: await platformNotificationDefaults(tx),
         },
       });
       await tx.contractorProfile.update({

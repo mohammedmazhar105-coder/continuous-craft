@@ -328,6 +328,17 @@ export default function ContractorWork() {
     }, input.saveAsDraft ? 'Draft saved.' : 'Quotation submitted for review.');
   }
 
+  async function declineQuoteRequest() {
+    const invitation = selectedInvitation;
+    if (!invitation) return;
+    if (!window.confirm('Decline this quote request? The homeowner will not receive a quotation from you.')) return;
+    await run(async () => {
+      await apiJson(`/contractor/invitations/${invitation.id}/decline`, 'POST', {});
+      setQuoteDetail(null);
+      await load();
+    }, 'Quote request declined.');
+  }
+
   async function loadQuoteDetail(quoteId) {
     await run(async () => {
       const data = await api(`/contractor/quotes/${quoteId}`);
@@ -420,7 +431,20 @@ export default function ContractorWork() {
                     <p className="mt-1"><strong>Measurements:</strong> {asList(selectedInvitation.scope.measurements).map((item) => `${item.room}: ${item.measurement}`).join('; ') || '—'}</p>
                   </div>
                 ) : <EmptyState>No approved scope is attached to this request.</EmptyState>}
-                <QuoteForm value={quoteForm} onChange={setQuoteForm} onSubmit={saveQuote} busy={busy} editing={Boolean(editingQuoteId)} packages={packages.filter((pkg) => pkg.approvalStatus === 'approved')} />
+                {['declined', 'expired'].includes(selectedInvitation.status) ? (
+                  <p className="rounded-sm border border-line bg-white p-4 text-sm text-ink/60">
+                    This quote request is {selectedInvitation.status}. The administrator can replace it if needed.
+                  </p>
+                ) : (
+                  <>
+                    {selectedInvitation.status === 'invited' && !selectedInvitation.quote ? (
+                      <div className="flex justify-end">
+                        <button className="cc-btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={declineQuoteRequest} type="button">Decline request</button>
+                      </div>
+                    ) : null}
+                    <QuoteForm value={quoteForm} onChange={setQuoteForm} onSubmit={saveQuote} busy={busy} editing={Boolean(editingQuoteId)} packages={packages.filter((pkg) => pkg.approvalStatus === 'approved')} />
+                  </>
+                )}
               </>
             ) : <EmptyState>Select an assigned brief to write a quotation.</EmptyState>}
           </div>

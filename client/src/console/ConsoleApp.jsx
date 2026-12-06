@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, apiJson } from '../api.js';
+import {
+  validateEmail,
+  validateIndianMobile,
+  validateUdyamNumber,
+  validateUpiId,
+} from '../shared/validation.js';
 import AdminWork from './AdminWork.jsx';
 import ContractorWork from './ContractorWork.jsx';
 import ContractorPayments from './ContractorPayments.jsx';
@@ -77,6 +83,10 @@ function Field({ label, children, hint }) {
   );
 }
 
+function FieldError({ message }) {
+  return message ? <span className="mt-1 block text-xs text-red-700">{message}</span> : null;
+}
+
 function EmptyState({ children }) {
   return (
     <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/60">
@@ -118,9 +128,14 @@ function Login({ onLogin }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const emailError = email ? validateEmail(email) : '';
 
   async function submit(event) {
     event.preventDefault();
+    if (emailError) {
+      setError(emailError);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -141,7 +156,8 @@ function Login({ onLogin }) {
         <p className="mt-2 text-sm text-ink/60">Admin and contractor access.</p>
         <form className="cc-card mt-8 space-y-5 p-6" onSubmit={submit}>
           <Field label="Email">
-            <input className="cc-input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+            <input aria-invalid={Boolean(emailError)} className="cc-input" onChange={(e) => setEmail(e.target.value)} required type="email" value={email} />
+            <FieldError message={emailError} />
           </Field>
           <Field label="Password">
             <input className="cc-input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -277,6 +293,16 @@ export function AdminApp({ session, logout }) {
   const [history, setHistory] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const contractorPhoneError = contractorForm.phone
+    ? validateIndianMobile(contractorForm.phone, { required: false })
+    : '';
+  const contractorUpiError = contractorForm.upiId
+    ? validateUpiId(contractorForm.upiId, { required: false })
+    : '';
+  const contractorUdyamError = contractorForm.udyamNumber
+    ? validateUdyamNumber(contractorForm.udyamNumber, { required: false })
+    : '';
+  const userEmailError = userForm.email ? validateEmail(userForm.email) : '';
 
   const loadContractors = useCallback(async () => {
     try {
@@ -352,6 +378,11 @@ export function AdminApp({ session, logout }) {
 
   async function saveContractor(event) {
     event.preventDefault();
+    const message = contractorPhoneError || contractorUpiError || contractorUdyamError;
+    if (message) {
+      setError(message);
+      return;
+    }
     setError('');
     setNotice('');
     const { id, createdAt, updatedAt, approvalStatus, submittedAt, reviewedAt, rejectionReason, hasLiveVersion, ...rest } = contractorForm;
@@ -442,6 +473,10 @@ export function AdminApp({ session, logout }) {
 
   async function createLogin(event) {
     event.preventDefault();
+    if (userEmailError) {
+      setError(userEmailError);
+      return;
+    }
     setError('');
     setNotice('');
     try {
@@ -562,7 +597,8 @@ export function AdminApp({ session, logout }) {
             <form className="cc-card space-y-4 p-4" onSubmit={createLogin}>
               <h3 className="font-display text-lg">Contractor login</h3>
               <Field label="Email">
-                <input className="cc-input" type="email" value={userForm.email} onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} required />
+                <input aria-invalid={Boolean(userEmailError)} className="cc-input" onChange={(e) => setUserForm({ ...userForm, email: e.target.value })} required type="email" value={userForm.email} />
+                <FieldError message={userEmailError} />
               </Field>
               <Field label="Temporary password">
                 <input className="cc-input" type="password" minLength="8" value={userForm.password} onChange={(e) => setUserForm({ ...userForm, password: e.target.value })} required />
@@ -619,9 +655,38 @@ export function AdminApp({ session, logout }) {
                 <h3 className="text-sm font-semibold">Private details</h3>
                 <p className="mt-1 text-xs text-ink/60">Stored for admin use only. Never shown publicly.</p>
                 <div className="mt-5 grid gap-5 sm:grid-cols-2">
-                  <Field label="Phone"><input className="cc-input" value={contractorForm.phone} onChange={(e) => setContractorField('phone', e.target.value)} /></Field>
-                  <Field label="UPI ID"><input className="cc-input" value={contractorForm.upiId} onChange={(e) => setContractorField('upiId', e.target.value)} /></Field>
-                  <Field label="Udyam number"><input className="cc-input" value={contractorForm.udyamNumber} onChange={(e) => setContractorField('udyamNumber', e.target.value)} /></Field>
+                  <Field label="Phone" hint={contractorPhoneError ? undefined : '10 digits, optionally prefixed with 0, 91 or +91.'}>
+                    <input
+                      aria-invalid={Boolean(contractorPhoneError)}
+                      autoComplete="tel"
+                      className="cc-input"
+                      inputMode="numeric"
+                      onChange={(e) => setContractorField('phone', e.target.value)}
+                      type="tel"
+                      value={contractorForm.phone}
+                    />
+                    <FieldError message={contractorPhoneError} />
+                  </Field>
+                  <Field label="UPI ID">
+                    <input
+                      aria-invalid={Boolean(contractorUpiError)}
+                      className="cc-input"
+                      onChange={(e) => setContractorField('upiId', e.target.value)}
+                      placeholder="name@bank"
+                      value={contractorForm.upiId}
+                    />
+                    <FieldError message={contractorUpiError} />
+                  </Field>
+                  <Field label="Udyam number">
+                    <input
+                      aria-invalid={Boolean(contractorUdyamError)}
+                      className="cc-input"
+                      onChange={(e) => setContractorField('udyamNumber', e.target.value)}
+                      placeholder="UDYAM-KR-03-0012345"
+                      value={contractorForm.udyamNumber}
+                    />
+                    <FieldError message={contractorUdyamError} />
+                  </Field>
                   <Field label="References (comma separated)"><input className="cc-input" value={contractorForm.references} onChange={(e) => setContractorField('references', e.target.value)} /></Field>
                   <Field label="ID proof reference"><input className="cc-input" value={contractorForm.idProofUrl} readOnly /></Field>
                   <Field label="Admin notes"><textarea className="cc-input" rows="3" value={contractorForm.adminNotes} onChange={(e) => setContractorField('adminNotes', e.target.value)} /></Field>
@@ -771,6 +836,13 @@ function ContractorApp({ session, logout }) {
   const [photoForm, setPhotoForm] = useState({ kind: 'portfolio', caption: '', file: null });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const profilePhoneError = form.phone
+    ? validateIndianMobile(form.phone, { required: false })
+    : '';
+  const profileUpiError = form.upiId ? validateUpiId(form.upiId, { required: false }) : '';
+  const profileUdyamError = form.udyamNumber
+    ? validateUdyamNumber(form.udyamNumber, { required: false })
+    : '';
 
   const load = useCallback(async () => {
     try {
@@ -815,6 +887,11 @@ function ContractorApp({ session, logout }) {
 
   async function saveProfile(event, saveAsDraft = false) {
     event.preventDefault();
+    const message = profilePhoneError || profileUpiError || profileUdyamError;
+    if (message) {
+      setError(message);
+      return;
+    }
     setError('');
     setNotice('');
     try {
@@ -930,8 +1007,38 @@ function ContractorApp({ session, logout }) {
               <Field label="Years working"><input className="cc-input" type="number" min="0" value={form.yearsWorking} onChange={(e) => setForm({ ...form, yearsWorking: e.target.value })} /></Field>
               <Field label="Team size"><input className="cc-input" type="number" min="0" value={form.teamSize} onChange={(e) => setForm({ ...form, teamSize: e.target.value })} /></Field>
               <Field label="References (comma separated)"><input className="cc-input" value={form.references} onChange={(e) => setForm({ ...form, references: e.target.value })} /></Field>
-              <Field label="Phone"><input className="cc-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
-              <Field label="UPI ID"><input className="cc-input" value={form.upiId} onChange={(e) => setForm({ ...form, upiId: e.target.value })} /></Field>
+              <Field label="Phone" hint={profilePhoneError ? undefined : '10 digits, optionally prefixed with 0, 91 or +91.'}>
+                <input
+                  aria-invalid={Boolean(profilePhoneError)}
+                  autoComplete="tel"
+                  className="cc-input"
+                  inputMode="numeric"
+                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  type="tel"
+                  value={form.phone}
+                />
+                <FieldError message={profilePhoneError} />
+              </Field>
+              <Field label="UPI ID">
+                <input
+                  aria-invalid={Boolean(profileUpiError)}
+                  className="cc-input"
+                  onChange={(e) => setForm({ ...form, upiId: e.target.value })}
+                  placeholder="name@bank"
+                  value={form.upiId}
+                />
+                <FieldError message={profileUpiError} />
+              </Field>
+              <Field label="Udyam number">
+                <input
+                  aria-invalid={Boolean(profileUdyamError)}
+                  className="cc-input"
+                  onChange={(e) => setForm({ ...form, udyamNumber: e.target.value })}
+                  placeholder="UDYAM-KR-03-0012345"
+                  value={form.udyamNumber}
+                />
+                <FieldError message={profileUdyamError} />
+              </Field>
             </div>
             <div className="flex flex-wrap gap-3">
               <button className="cc-btn-primary" type="submit">Submit profile</button>

@@ -62,6 +62,7 @@ enum ScopeStatus {
 enum InvitationStatus {
   invited
   quoted
+  declined
   expired
 }
 
@@ -135,9 +136,12 @@ model User {
   id           String     @id @default(uuid())
   name         String?
   email        String     @unique
+  phone        String?
   passwordHash String
   role         UserRole
   status           UserStatus @default(active)
+  mustChangePassword Boolean  @default(false)
+  passwordChangedAt DateTime?
   notificationPrefs Json      @default("{}")
   createdAt        DateTime   @default(now())
   updatedAt        DateTime   @updatedAt
@@ -166,6 +170,7 @@ model User {
   messages            Message[]
   notifications       Notification[]
   verificationReviews VerificationReview[]
+  udyamChecks         ContractorProfile[] @relation("UdyamCheckedBy")
   moderatedReviews    Review[]             @relation("ReviewModeratedBy")
   paymentConfirmations PaymentConfirmation[]
   platformSettings    PlatformSetting[]
@@ -233,6 +238,12 @@ model ContractorProfile {
   references  String[]
   adminNotes  String?
 
+  // Admin-only Udyam check. This is independent of verificationLevel and the
+  // approved snapshot, and it never appears in a public response.
+  udyamChecked     Boolean   @default(false)
+  udyamCheckedById String?
+  udyamCheckedAt   DateTime?
+
   approvalStatus   ApprovalStatus @default(pending)
   submittedAt      DateTime?
   reviewedAt       DateTime?
@@ -254,8 +265,10 @@ model ContractorProfile {
   reviews             Review[]             @relation("ContractorReviews")
   savedBy             SavedContractor[]
   verificationReviews VerificationReview[]
+  udyamCheckedBy      User?                @relation("UdyamCheckedBy", fields: [udyamCheckedById], references: [id], onDelete: SetNull)
 
   @@index([status, verificationLevel, approvalStatus])
+  @@index([udyamCheckedById])
   @@map("contractor_profiles")
 }
 

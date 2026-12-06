@@ -178,8 +178,11 @@ export async function inviteContractors(briefId, input, actor) {
     if (!scope) fail('An approved scope version is required', 409);
 
     const uniqueIds = [...new Set(input.contractorIds)];
-    const available = 3 - brief.invitations.length;
-    if (uniqueIds.length > available) fail('A maximum of 3 contractors can be invited per brief', 409);
+    const activeInvitations = brief.invitations.filter((invitation) =>
+      ['invited', 'quoted'].includes(invitation.status)
+    ).length;
+    const available = 3 - activeInvitations;
+    if (uniqueIds.length > available) fail('A maximum of 3 active contractors can be invited per brief', 409);
 
     const contractors = await tx.contractorProfile.findMany({
       where: { id: { in: uniqueIds } },
@@ -212,6 +215,77 @@ export async function inviteContractors(briefId, input, actor) {
   });
 }
 
+export async function declineInvitation(invitationId, profile, actor) {
+  return prisma.$transaction(async (tx) => {
+    await assertActiveActor(tx, actor);
+    const invitation = await tx.briefInvitation.findUnique({ where: { id: invitationId } });
+    if (!invitation || invitation.contractorId !== profile.id) fail('Quote request not found', 404);
+    if (invitation.status !== 'invited') {
+      fail('Only an invitation that has not been quoted can be declined', 409);
+    }
+    const updated = await tx.briefInvitation.update({
+      where: { id: invitationId },
+      data: { status: 'declined' },
+    });
+    await history(tx, 'brief_invitation', invitationId, invitation.status, 'declined', actor, 'Declined by contractor');
+    await audit(tx, actor, 'brief.invitation.decline', 'brief_invitation', invitationId, plain(invitation), plain(updated));
+    return updated;
+  });
+}
+
+export async function replaceInvitation(invitationId, input, actor) {
+  return prisma.$transaction(async (tx) => {
+    await assertActiveActor(tx, actor);
+    const previous = await tx.briefInvitation.findUnique({
+      where: { id: invitationId },
+      include: { brief: { include: { invitations: true } } },
+    });
+    if (!previous) fail('Invitation not found', 404);
+    if (!['declined', 'expired'].includes(previous.status)) {
+      fail('Only a declined or expired invitation can be replaced', 409);
+    }
+    if (previous.brief.status !== 'open') fail('Only open briefs can be re-invited', 409);
+
+    const active = previous.brief.invitations.filter((invitation) =>
+      ['invited', 'quoted'].includes(invitation.status)
+    );
+    if (active.length >= 3) {
+      fail('A maximum of 3 active contractors can be invited per brief', 409);
+    }
+    if (previous.brief.invitations.some((invitation) => invitation.contractorId === input.contractorId)) {
+      fail('That contractor already has an invitation for this brief', 409);
+    }
+
+    const contractor = await tx.contractorProfile.findUnique({
+      where: { id: input.contractorId },
+    });
+    if (!contractor) fail('Contractor not found', 404);
+    if (!contractorEligible(contractor, previous.brief)) {
+      fail(`${contractor.businessName} is not eligible to quote this brief`, 409);
+    }
+
+    const created = await tx.briefInvitation.create({
+      data: {
+        briefId: previous.briefId,
+        contractorId: contractor.id,
+        scopeVersionId: previous.scopeVersionId,
+        invitedById: actor?.id || null,
+      },
+    });
+    await history(
+      tx,
+      'brief_invitation',
+      created.id,
+      null,
+      'invited',
+      actor,
+      `Replaces invitation ${previous.id}`
+    );
+    await audit(tx, actor, 'brief.invitation.replace', 'brief_invitation', created.id, plain(previous), plain(created));
+    return created;
+  });
+}
+
 async function loadInvitationForContractor(tx, invitationId, profile) {
   const invitation = await tx.briefInvitation.findUnique({
     where: { id: invitationId },
@@ -229,6 +303,7 @@ export async function saveQuote(invitationId, profile, input, actor, quoteId = n
     await assertActiveActor(tx, actor);
     const invitation = await loadInvitationForContractor(tx, invitationId, profile);
     if (invitation.status === 'expired') fail('This quote request has expired', 409);
+    if (invitation.status === 'declined') fail('This quote request was declined', 409);
     if (invitation.brief.status !== 'open') fail('This brief is not open for quotations', 409);
     if (invitation.scopeVersionId !== input.scopeVersionId || invitation.scopeVersion?.status !== 'ready') {
       fail('Quotes must use the approved scope version', 409);
@@ -311,6 +386,41 @@ export async function saveQuote(invitationId, profile, input, actor, quoteId = n
       quoteData(quote)
     );
     return quote;
+  });
+}
+
+export async function resetApprovedQuoteForRework(quoteId, actor, reason) {
+  return prisma.$transaction(async (tx) => {
+    await assertActiveActor(tx, actor);
+    if (actor.role !== 'admin') fail('Admin access required', 403);
+    const quote = await tx.quote.findUnique({ where: { id: quoteId } });
+    if (!quote) fail('Quotation not found', 404);
+    if (quote.approvalStatus !== 'approved') {
+      fail('Only an approved quotation can be returned for rework', 409);
+    }
+
+    const [project, agreement] = await Promise.all([
+      tx.project.findUnique({ where: { quoteId }, select: { id: true } }),
+      tx.agreement.findFirst({ where: { quoteId }, select: { id: true } }),
+    ]);
+    if (project || agreement) {
+      fail('This quotation is already part of an agreement or project and cannot be returned for rework', 409);
+    }
+
+    const updated = await tx.quote.update({
+      where: { id: quoteId },
+      data: {
+        approvalStatus: 'rejected',
+        rejectionReason: reason,
+        reviewedAt: new Date(),
+        reviewedById: actor.id,
+        approvedSnapshot: null,
+        submittedAt: null,
+      },
+    });
+    await history(tx, 'quote', quoteId, quote.approvalStatus, 'rejected', actor, reason);
+    await audit(tx, actor, 'quote.reset_for_rework', 'quote', quoteId, plain(quote), plain(updated));
+    return updated;
   });
 }
 

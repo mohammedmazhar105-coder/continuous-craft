@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, apiJson } from '../api.js';
 import { HomeownerProjects } from '../phase5/Phase5Panels.jsx';
 import { countOf, useResource } from '../shared/DashboardUI.jsx';
+import { validateEmail, validateIndianMobile } from '../shared/validation.js';
 import HomeownerDashboard from './HomeownerDashboard.jsx';
 import ProjectWorkspace from './ProjectWorkspace.jsx';
 import { SavedContractorsPanel } from './SavedContractors.jsx';
@@ -94,6 +95,10 @@ function Field({ label, children, hint }) {
   );
 }
 
+function FieldError({ message }) {
+  return message ? <span className="mt-1 block text-xs text-red-700">{message}</span> : null;
+}
+
 function Notice({ error, notice }) {
   return (
     <>
@@ -159,9 +164,16 @@ function Auth({ onLogin }) {
   const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const emailError = form.email ? validateEmail(form.email) : '';
+  const phoneError = mode === 'register' && form.phone ? validateIndianMobile(form.phone) : '';
 
   async function submit(event) {
     event.preventDefault();
+    const message = mode === 'register' ? phoneError || emailError : emailError;
+    if (message) {
+      setError(message);
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -192,10 +204,26 @@ function Auth({ onLogin }) {
             {mode === 'register' ? (
               <>
                 <Field label="Name"><input className="cc-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></Field>
-                <Field label="Phone"><input className="cc-input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="9000000000" required /></Field>
+                <Field label="Phone" hint={phoneError ? undefined : '10 digits, optionally prefixed with 0, 91 or +91.'}>
+                  <input
+                    aria-invalid={Boolean(phoneError)}
+                    autoComplete="tel"
+                    className="cc-input"
+                    inputMode="numeric"
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                    placeholder="9000000000"
+                    required
+                    type="tel"
+                    value={form.phone}
+                  />
+                  <FieldError message={phoneError} />
+                </Field>
               </>
             ) : null}
-            <Field label="Email"><input className="cc-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required /></Field>
+            <Field label="Email">
+              <input aria-invalid={Boolean(emailError)} className="cc-input" onChange={(e) => setForm({ ...form, email: e.target.value })} required type="email" value={form.email} />
+              <FieldError message={emailError} />
+            </Field>
             <Field label="Password" hint={mode === 'register' ? 'At least 8 characters.' : undefined}>
               <input className="cc-input" type="password" minLength={mode === 'register' ? 8 : 1} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
             </Field>
@@ -212,9 +240,12 @@ function Auth({ onLogin }) {
 function BriefForm({ onSubmit, busy }) {
   const [form, setForm] = useState(emptyBrief);
   const [files, setFiles] = useState([]);
+  const [error, setError] = useState('');
+  const phoneError = form.phone ? validateIndianMobile(form.phone) : '';
 
   function set(key, value) {
     setForm((current) => ({ ...current, [key]: value }));
+    if (key === 'phone') setError('');
   }
 
   function toggleWork(work) {
@@ -227,6 +258,12 @@ function BriefForm({ onSubmit, busy }) {
   }
 
   function submit(saveAsDraft) {
+    const message = validateIndianMobile(form.phone);
+    if (message) {
+      setError(message);
+      return;
+    }
+    setError('');
     onSubmit({ ...form, saveAsDraft }, files);
   }
 
@@ -240,7 +277,20 @@ function BriefForm({ onSubmit, busy }) {
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <Field label="Homeowner name"><input className="cc-input" value={form.homeownerName} onChange={(e) => set('homeownerName', e.target.value)} required /></Field>
-        <Field label="Phone number"><input className="cc-input" value={form.phone} onChange={(e) => set('phone', e.target.value)} placeholder="9000000000" required /></Field>
+        <Field label="Phone number" hint={phoneError ? undefined : '10 digits, optionally prefixed with 0, 91 or +91.'}>
+          <input
+            aria-invalid={Boolean(phoneError)}
+            autoComplete="tel"
+            className="cc-input"
+            inputMode="numeric"
+            onChange={(e) => set('phone', e.target.value)}
+            placeholder="9000000000"
+            required
+            type="tel"
+            value={form.phone}
+          />
+          <FieldError message={phoneError || error} />
+        </Field>
         <Field label="Brief title"><input className="cc-input" value={form.title} onChange={(e) => set('title', e.target.value)} placeholder="Kitchen and wardrobes" required /></Field>
         <Field label="Location in Bengaluru"><input className="cc-input" value={form.location} onChange={(e) => set('location', e.target.value)} placeholder="Indiranagar, Bengaluru" required /></Field>
         <Field label="Area (sq ft)"><input className="cc-input" type="number" min="1" value={form.areaSqft} onChange={(e) => set('areaSqft', Number(e.target.value))} required /></Field>
@@ -349,7 +399,7 @@ function BriefDetail({ brief, scopes, photos, onScope, onQuotes, onSubmit, onClo
           <ul className="mt-3 grid gap-3 sm:grid-cols-3">
             {photos.map((photo) => (
               <li className="rounded-sm border border-line bg-white p-3 text-xs" key={photo.id}>
-                <p className="font-semibold">{photo.caption || 'Reference photo'}</p>
+                <a className="font-semibold text-forest underline" href={photo.viewUrl} rel="noreferrer" target="_blank">{photo.caption || 'Reference photo'}</a>
                 <p className="mt-1 text-ink/50">{dateOf(photo.createdAt)}</p>
               </li>
             ))}
@@ -514,6 +564,21 @@ function AgreementDetail({ agreement, action, onActionChange, onAccept, onCancel
   );
 }
 
+function AccountPanel({ session }) {
+  return (
+    <section className="mt-8 max-w-xl rounded-sm border border-line bg-white p-6">
+      <h2 className="font-display text-xl">Account</h2>
+      <dl className="mt-4 grid gap-4 text-sm">
+        <div><dt className="text-ink/50">Name</dt><dd>{session.name || '—'}</dd></div>
+        <div><dt className="text-ink/50">Email</dt><dd>{session.email || '—'}</dd></div>
+        <div><dt className="text-ink/50">Phone</dt><dd>{session.phone || '—'}</dd></div>
+        <div><dt className="text-ink/50">Role</dt><dd>Homeowner</dd></div>
+      </dl>
+      <p className="mt-4 text-xs text-ink/50">Your phone number is only shown to you and platform administrators.</p>
+    </section>
+  );
+}
+
 export function HomeownerConsole({ session, logout }) {
   const [tab, setTab] = useState('dashboard');
   const [workspaceProjectId, setWorkspaceProjectId] = useState('');
@@ -650,11 +715,19 @@ export function HomeownerConsole({ session, logout }) {
   }
 
   async function closeBrief() {
-    await run(async () => {
-      await apiJson(`/homeowner/briefs/${selectedBriefId}/close`, 'POST', {});
+    const closed = await run(async () => {
+      try {
+        await apiJson(`/homeowner/briefs/${selectedBriefId}/close`, 'POST', {});
+      } catch (err) {
+        if (!/confirm/i.test(err.message)) throw err;
+        if (!window.confirm(`${err.message}\n\nClose the brief anyway?`)) return false;
+        await apiJson(`/homeowner/briefs/${selectedBriefId}/close`, 'POST', { confirm: true });
+      }
       await loadBriefs();
       await loadBriefData(selectedBriefId);
-    }, 'Brief closed.');
+      return true;
+    });
+    if (closed) setNotice('Brief closed.');
   }
 
   function beginClarification(quoteId) {
@@ -742,6 +815,7 @@ export function HomeownerConsole({ session, logout }) {
           { key: 'quotes', label: `Quotes (${quotes.length})` },
           { key: 'agreements', label: `Agreements (${agreements.length})` },
           { key: 'projects', label: 'Projects' },
+          { key: 'account', label: 'Account' },
         ]}
       />
       <Notice error={error} notice={notice} />
@@ -756,6 +830,7 @@ export function HomeownerConsole({ session, logout }) {
           onNavigate={navigate}
         />
       ) : null}
+      {tab === 'account' ? <AccountPanel session={session} /> : null}
       {tab === 'projectsWorkspace' ? <ProjectWorkspace projectId={workspaceProjectId} onSelectProject={setWorkspaceProjectId} /> : null}
       {tab === 'saved' ? <SavedContractorsPanel /> : null}
       {tab === 'messages' ? <MessagesPanel /> : null}

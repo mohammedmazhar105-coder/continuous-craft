@@ -102,6 +102,10 @@ export const verificationDecisionSchema = z
     }
   });
 
+export const udyamCheckSchema = z
+  .object({ checked: z.boolean() })
+  .strict();
+
 export const issueAssignSchema = z
   .object({ adminId: uuid })
   .strict();

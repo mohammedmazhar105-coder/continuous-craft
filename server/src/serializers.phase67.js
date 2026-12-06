@@ -200,6 +200,7 @@ export function toUserSafe(record) {
     id: record.id,
     name: record.name || null,
     email: record.email,
+    phone: record.phone || '',
     role: record.role,
     status: record.status,
     notificationPrefs: normalizePreferences(record.notificationPrefs),

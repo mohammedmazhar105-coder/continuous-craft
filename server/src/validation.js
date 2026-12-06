@@ -1,4 +1,12 @@
 import { z } from 'zod';
+import {
+  normalizeIndianMobile,
+  validateEmail,
+  validateIndianMobile,
+  validatePincode,
+  validateUdyamNumber,
+  validateUpiId,
+} from '../../shared/validation.js';
 
 const cleanString = (max = 2000) =>
   z
@@ -9,11 +17,79 @@ const cleanString = (max = 2000) =>
 
 const optionalString = (max = 2000) => z.string().trim().max(max).optional().default('');
 
+const requiredMobile = z
+  .string()
+  .trim()
+  .superRefine((value, context) => {
+    const message = validateIndianMobile(value);
+    if (message) context.addIssue({ code: 'custom', message });
+  })
+  .transform((value) => normalizeIndianMobile(value));
+
+const optionalMobile = (max = 40) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .superRefine((value, context) => {
+      const message = validateIndianMobile(value, { required: false });
+      if (message) context.addIssue({ code: 'custom', message });
+    })
+    .transform((value) => (value ? normalizeIndianMobile(value) : value));
+
+const optionalUpi = (max = 120) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .superRefine((value, context) => {
+      const message = validateUpiId(value, { required: false });
+      if (message) context.addIssue({ code: 'custom', message });
+    });
+
+const optionalUdyam = (max = 80) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .optional()
+    .superRefine((value, context) => {
+      const message = validateUdyamNumber(value, { required: false });
+      if (message) context.addIssue({ code: 'custom', message });
+    });
+
+const emailAddress = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .superRefine((value, context) => {
+    const message = validateEmail(value);
+    if (message) context.addIssue({ code: 'custom', message });
+  });
+
+// No current form collects a PIN code, but the shared rule is exposed here so
+// any future delivery-address field uses exactly the same 6-digit check.
+export const pincodeSchema = z
+  .string()
+  .trim()
+  .superRefine((value, context) => {
+    const message = validatePincode(value);
+    if (message) context.addIssue({ code: 'custom', message });
+  });
+
 // Zod 4 applies .default() even when the wrapper is later marked .optional().
 // Partial update schemas must not inject create-time defaults for omitted keys,
-// so unwrap the default before making the field optional.
-const optionalWithoutDefault = (schema) =>
-  typeof schema.unwrap === 'function' ? schema.unwrap().optional() : schema.optional();
+// so unwrap only plain defaults. Other wrappers (optional checks, transforms)
+// must keep their refinements, so do not unwrap them.
+const optionalWithoutDefault = (schema) => {
+  const isDefault = schema?.constructor?.name === 'ZodDefault';
+  if (isDefault && typeof schema.unwrap === 'function') {
+    return schema.unwrap().optional();
+  }
+  return schema.optional();
+};
 
 const stringList = z.array(z.string().trim().min(1).max(200)).max(50).default([]);
 const requiredStringList = z.array(z.string().trim().min(1).max(200)).min(1).max(50).default([]);
@@ -22,7 +98,7 @@ const id = z.string().uuid('Invalid id');
 
 export const loginSchema = z
   .object({
-    email: z.string().trim().toLowerCase().email(),
+    email: emailAddress,
     password: z.string().min(1),
   })
   .strict();
@@ -35,9 +111,9 @@ const contractorBase = {
   teamSize: z.number().int().min(0).max(500).default(0),
   verificationLevel: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]).default(0),
   status: z.enum(['inactive', 'active']).default('inactive'),
-  phone: optionalString(40),
-  upiId: optionalString(120),
-  udyamNumber: optionalString(80),
+  phone: optionalMobile(40),
+  upiId: optionalUpi(120),
+  udyamNumber: optionalUdyam(80),
   idProofUrl: optionalString(300),
   references: stringList,
   adminNotes: optionalString(4000),
@@ -57,9 +133,9 @@ export const contractorSelfSchema = z
     specialities: stringList,
     yearsWorking: z.number().int().min(0).max(80).default(0),
     teamSize: z.number().int().min(0).max(500).default(0),
-    phone: optionalString(40),
-    upiId: optionalString(120),
-    udyamNumber: optionalString(80),
+    phone: optionalMobile(40),
+    upiId: optionalUpi(120),
+    udyamNumber: optionalUdyam(80),
     references: stringList,
     saveAsDraft: z.boolean().default(false),
   })
@@ -68,7 +144,7 @@ export const contractorSelfSchema = z
 export const contractorUserSchema = z
   .object({
     contractorId: id,
-    email: z.string().trim().toLowerCase().email(),
+    email: emailAddress,
     password: z.string().min(8).max(200),
     name: optionalString(120),
   })
@@ -126,24 +202,41 @@ export const paymentSchema = z
 // Phase 4: briefs, scope checks, quotes and agreements
 // ---------------------------------------------------------------------------
 
-const phone = z
-  .string()
-  .trim()
-  .regex(/^[0-9+\-() ]{7,20}$/, 'Enter a valid phone number');
-
 export const registerSchema = z
   .object({
     name: cleanString(120),
-    email: z.string().trim().toLowerCase().email(),
+    email: emailAddress,
     password: z.string().min(8).max(200),
-    phone,
+    phone: requiredMobile,
   })
   .strict();
+
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1),
+    newPassword: z.string().min(8).max(200),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    if (value.currentPassword === value.newPassword) {
+      context.addIssue({
+        code: 'custom',
+        path: ['newPassword'],
+        message: 'The new password must be different from the current password',
+      });
+    }
+  });
+
+const startOfToday = () => {
+  const value = new Date();
+  value.setHours(0, 0, 0, 0);
+  return value;
+};
 
 export const briefSchema = z
   .object({
     homeownerName: cleanString(120),
-    phone,
+    phone: requiredMobile,
     title: cleanString(160),
     description: cleanString(5000),
     location: cleanString(160),
@@ -177,7 +270,22 @@ export const briefSchema = z
         message: 'Maximum budget must be at least the minimum budget',
       });
     }
+    if (value.expectedStart < startOfToday()) {
+      context.addIssue({
+        code: 'custom',
+        path: ['expectedStart'],
+        message: 'Expected start date must not be in the past',
+      });
+    }
   });
+
+export const briefCloseSchema = z
+  .object({ confirm: z.boolean().default(false) })
+  .strict();
+
+export const briefPhotoUploadSchema = z
+  .object({ caption: optionalString(300) })
+  .strict();
 
 export const scopeVersionSchema = z
   .object({
@@ -276,6 +384,20 @@ export const quoteSchema = z
         message: 'Stage amounts must add up to the total quotation amount',
       });
     }
+    if (stages.some((stage, index) => stage.sequence !== index + 1)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['proposedStages'],
+        message: 'Quote stage sequence numbers must be unique and sequential starting at 1',
+      });
+    }
+    if (value.validUntil <= new Date()) {
+      context.addIssue({
+        code: 'custom',
+        path: ['validUntil'],
+        message: 'Quotation validity date must be in the future',
+      });
+    }
   });
 
 export const clarificationSchema = z
@@ -284,6 +406,10 @@ export const clarificationSchema = z
 
 export const clarificationResponseSchema = z
   .object({ response: cleanString(2000) })
+  .strict();
+
+export const replaceInvitationSchema = z
+  .object({ contractorId: id })
   .strict();
 
 export const agreementActionSchema = z

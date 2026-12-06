@@ -6,6 +6,7 @@ import {
   agreementActionSchema,
   agreementAmendmentSchema,
   inviteSchema,
+  replaceInvitationSchema,
   scopeVersionSchema,
 } from '../validation.js';
 import {
@@ -21,6 +22,8 @@ import {
   cancelAgreement,
   createScopeVersion,
   inviteContractors,
+  replaceInvitation,
+  resetApprovedQuoteForRework,
 } from '../services/workflow.js';
 
 export const adminWorkRouter = Router();
@@ -112,6 +115,33 @@ adminWorkRouter.post('/briefs/:id/invitations', async (req, res, next) => {
     const input = inviteSchema.parse(req.body);
     const invitations = await inviteContractors(req.params.id, input, req.user);
     return res.status(201).json({ invitations: invitations.map(toInvitation) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+adminWorkRouter.post('/invitations/:id/replace', async (req, res, next) => {
+  try {
+    if (!isUuid(req.params.id)) return badId(res);
+    const input = replaceInvitationSchema.parse(req.body);
+    const invitation = await replaceInvitation(req.params.id, input, req.user);
+    const stored = await prisma.briefInvitation.findUnique({
+      where: { id: invitation.id },
+      include: { contractor: true },
+    });
+    return res.status(201).json({ invitation: toInvitation(stored) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+adminWorkRouter.post('/quotes/:id/reset', async (req, res, next) => {
+  try {
+    if (!isUuid(req.params.id)) return badId(res);
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+    if (!reason) return res.status(400).json({ error: 'A reason is required' });
+    const quote = await resetApprovedQuoteForRework(req.params.id, req.user, reason);
+    return res.json({ quote: toAdminQuote(quote) });
   } catch (error) {
     return next(error);
   }

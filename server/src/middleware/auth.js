@@ -6,6 +6,17 @@ import { prisma } from '../db.js';
 export const AUTH_COOKIE = 'cc_token';
 export const SESSION_LIFETIME_MS = 8 * 60 * 60 * 1000;
 
+// A temporary password must be replaced before any other authenticated action.
+// These endpoints remain available so the browser can inspect the session,
+// obtain a CSRF token, change the password or sign out.
+const PASSWORD_CHANGE_PATHS = new Set([
+  '/api/auth/me',
+  '/api/auth/change-password',
+  '/api/auth/logout',
+  '/api/csrf',
+  '/api/health',
+]);
+
 // Kept as an alias so existing browser cookies remain valid during this phase.
 export const ADMIN_COOKIE = AUTH_COOKIE;
 
@@ -47,7 +58,15 @@ async function readUser(req, res) {
   // JWT claims are never trusted for identity, role, status or session state.
   const user = await prisma.user.findUnique({
     where: { id: String(payload.sub) },
-    select: { id: true, email: true, role: true, status: true },
+    select: {
+      id: true,
+      email: true,
+      name: true,
+      phone: true,
+      role: true,
+      status: true,
+      mustChangePassword: true,
+    },
   });
   if (!user) return invalidSession(res);
 
@@ -69,7 +88,23 @@ async function readUser(req, res) {
     error.status = 403;
     throw error;
   }
-  return { id: user.id, email: user.email, role: user.role, jti: String(payload.jti) };
+  const pathname = String(req.originalUrl || '').split('?')[0];
+  if (user.mustChangePassword && !PASSWORD_CHANGE_PATHS.has(pathname)) {
+    res.status(403).json({
+      error: 'Password change required before continuing',
+      code: 'PASSWORD_CHANGE_REQUIRED',
+    });
+    return null;
+  }
+  return {
+    id: user.id,
+    email: user.email,
+    name: user.name,
+    phone: user.phone,
+    role: user.role,
+    mustChangePassword: user.mustChangePassword,
+    jti: String(payload.jti),
+  };
 }
 
 export function requireAuth(req, res, next) {
@@ -121,6 +156,17 @@ export async function issueToken(res, user) {
     path: '/',
   });
   return jti;
+}
+
+export async function revokeUserSessions(client, userId, exceptJti = null) {
+  return client.authSession.updateMany({
+    where: {
+      userId,
+      ...(exceptJti ? { jti: { not: exceptJti } } : {}),
+      revokedAt: null,
+    },
+    data: { revokedAt: new Date() },
+  });
 }
 
 export async function revokeSession(req) {

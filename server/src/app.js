@@ -18,6 +18,7 @@ import { homeownerPhase67Router } from './routes/homeownerPhase67.js';
 import { contractorPhase67Router } from './routes/contractorPhase67.js';
 import { publicPhase67Router } from './routes/publicPhase67.js';
 import { adminPhase67Router } from './routes/adminPhase67.js';
+import { briefPhotoRouter } from './routes/briefPhotos.js';
 import { UploadError } from './services/upload.js';
 import {
   csrfProtection,
@@ -71,12 +72,20 @@ export function createApp() {
   app.use('/api/contractor', contractorPhase67Router);
   app.use('/api/public', publicPhase67Router);
   app.use('/api/admin', adminPhase67Router);
+  app.use('/api/briefs', briefPhotoRouter);
 
   app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 
   app.use((error, _req, res, _next) => {
     if (error instanceof ZodError) {
-      return res.status(400).json({ error: 'Invalid request', details: z.flattenError(error) });
+      const details = z.flattenError(error);
+      const firstMessage =
+        details.formErrors[0] || Object.values(details.fieldErrors).flat()[0] || '';
+      return res.status(400).json({
+        error: 'Invalid request',
+        message: firstMessage,
+        details,
+      });
     }
     if (Number.isInteger(error?.status) && error.status >= 400 && error.status <= 599) {
       const message = error.status === 503

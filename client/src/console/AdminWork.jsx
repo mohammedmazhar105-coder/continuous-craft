@@ -180,6 +180,8 @@ export default function AdminWork() {
   const [inviteSelection, setInviteSelection] = useState([]);
   const [quotes, setQuotes] = useState([]);
   const [quoteHistory, setQuoteHistory] = useState(null);
+  const [quoteReset, setQuoteReset] = useState({ id: '', reason: '' });
+  const [inviteReplacement, setInviteReplacement] = useState({ id: '', contractorId: '' });
   const [agreements, setAgreements] = useState([]);
   const [agreementAction, setAgreementAction] = useState({ id: '', mode: '', reason: '', timeline: '' });
   const [error, setError] = useState('');
@@ -319,6 +321,25 @@ export default function AdminWork() {
     });
   }
 
+  async function resetQuote() {
+    await run(async () => {
+      await apiJson(`/admin/quotes/${quoteReset.id}/reset`, 'POST', { reason: quoteReset.reason });
+      setQuoteReset({ id: '', reason: '' });
+      await loadQuotes();
+    }, 'Quotation returned to the contractor for rework.');
+  }
+
+  async function replaceDeclinedInvitation() {
+    await run(async () => {
+      await apiJson(`/admin/invitations/${inviteReplacement.id}/replace`, 'POST', {
+        contractorId: inviteReplacement.contractorId,
+      });
+      setInviteReplacement({ id: '', contractorId: '' });
+      await loadBrief(selectedBriefId);
+      await loadBriefs();
+    }, 'Invitation replaced.');
+  }
+
   async function applyAgreementAction() {
     await run(async () => {
       if (agreementAction.mode === 'cancel') {
@@ -389,6 +410,20 @@ export default function AdminWork() {
                   <div className="sm:col-span-2"><dt className="text-ink/50">Description</dt><dd>{brief.description}</dd></div>
                   {brief.additionalRequirements ? <div className="sm:col-span-2"><dt className="text-ink/50">Additional requirements</dt><dd>{brief.additionalRequirements}</dd></div> : null}
                 </dl>
+                {asList(brief.photos).length ? (
+                  <div>
+                    <h4 className="text-sm font-semibold">Reference photos</h4>
+                    <ul className="mt-2 space-y-1 text-sm">
+                      {asList(brief.photos).map((photo) => (
+                        <li key={photo.id}>
+                          <a className="font-semibold text-forest underline" href={photo.viewUrl} rel="noreferrer" target="_blank">
+                            {photo.caption || 'Reference photo'}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
                 <p className="text-xs text-ink/50">Contact the homeowner outside the platform when a scope check needs clarification.</p>
               </div>
             ) : <EmptyState>Select a brief to review it.</EmptyState>}
@@ -461,12 +496,34 @@ export default function AdminWork() {
                 {invitations.map((item) => (
                   <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm" key={item.id}>
                     <span>{item.contractor?.businessName || 'Contractor'}</span>
-                    <span className="flex items-center gap-2 text-xs text-ink/50"><StatusBadge status={item.status} /> scope {scopes.find((scope) => scope.id === item.scopeVersionId)?.version || '—'}</span>
+                    <span className="flex items-center gap-2 text-xs text-ink/50">
+                      <StatusBadge status={item.status} /> scope {scopes.find((scope) => scope.id === item.scopeVersionId)?.version || '—'}
+                      {['declined', 'expired'].includes(item.status) ? (
+                        <button className="font-semibold text-forest" disabled={busy} onClick={() => setInviteReplacement({ id: item.id, contractorId: '' })} type="button">Replace</button>
+                      ) : null}
+                    </span>
                   </li>
                 ))}
               </ul>
             )}
           </div>
+          {inviteReplacement.id ? (
+            <div className="space-y-3 rounded-sm border border-line bg-white p-4">
+              <p className="text-sm font-semibold">Replace invitation with an eligible contractor</p>
+              <Field label="Contractor">
+                <select className="cc-input" value={inviteReplacement.contractorId} onChange={(event) => setInviteReplacement({ ...inviteReplacement, contractorId: event.target.value })}>
+                  <option value="">Select a contractor</option>
+                  {eligible
+                    .filter((contractor) => !invitations.some((invitation) => invitation.contractorId === contractor.id))
+                    .map((contractor) => <option key={contractor.id} value={contractor.id}>{contractor.businessName}</option>)}
+                </select>
+              </Field>
+              <div className="flex gap-2">
+                <button className="cc-btn-primary" disabled={busy || !inviteReplacement.contractorId} onClick={replaceDeclinedInvitation} type="button">Replace</button>
+                <button className="cc-btn-ghost" disabled={busy} onClick={() => setInviteReplacement({ id: '', contractorId: '' })} type="button">Cancel</button>
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -493,13 +550,31 @@ export default function AdminWork() {
                       <td className="p-3">{money(quote.amount)}</td>
                       <td className="p-3"><StatusBadge status={quote.approvalStatus} /></td>
                       <td className="p-3"><StatusBadge status={quote.homeownerDecision} /></td>
-                      <td className="p-3"><button className="text-xs font-semibold text-forest" disabled={busy} onClick={() => showQuoteHistory(quote.id)} type="button">View</button></td>
+                      <td className="p-3">
+                        <div className="flex flex-wrap gap-3">
+                          <button className="text-xs font-semibold text-forest" disabled={busy} onClick={() => showQuoteHistory(quote.id)} type="button">View</button>
+                          {quote.approvalStatus === 'approved' ? (
+                            <button className="text-xs font-semibold text-red-700" disabled={busy} onClick={() => setQuoteReset({ id: quote.id, reason: '' })} type="button">Return for rework</button>
+                          ) : null}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           )}
+          {quoteReset.id ? (
+            <div className="mt-4 space-y-3 rounded-sm border border-line bg-white p-4">
+              <p className="text-sm font-semibold">Return approved quotation for rework</p>
+              <p className="text-xs text-ink/60">The approved snapshot is cleared and the contractor can correct stage numbering and resubmit. Quotations already used in an agreement or project are blocked by the server.</p>
+              <Field label="Reason"><input className="cc-input text-xs" value={quoteReset.reason} onChange={(event) => setQuoteReset({ ...quoteReset, reason: event.target.value })} /></Field>
+              <div className="flex gap-2">
+                <button className="cc-btn-primary" disabled={busy || !quoteReset.reason.trim()} onClick={resetQuote} type="button">Return for rework</button>
+                <button className="cc-btn-ghost" disabled={busy} onClick={() => setQuoteReset({ id: '', reason: '' })} type="button">Cancel</button>
+              </div>
+            </div>
+          ) : null}
           {quoteHistory ? (
             <div className="mt-6 rounded-sm border border-line bg-white p-4">
               <h3 className="font-display text-lg">Quotation history</h3>

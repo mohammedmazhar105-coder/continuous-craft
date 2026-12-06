@@ -13,6 +13,7 @@ import {
   settingsUpdateSchema,
   userQuerySchema,
   userStatusSchema,
+  udyamCheckSchema,
   verificationDecisionSchema,
   verificationQuerySchema,
 } from '../validation.phase67.js';
@@ -27,6 +28,7 @@ import {
   getUser,
   listAdminFees,
   listUsers,
+  setUdyamCheck,
   updateSettings,
   verificationHistory,
   verificationQueue,
@@ -89,6 +91,15 @@ adminPhase67Router.post(
     if (!isUuid(req.params.id)) return badId(res);
     const input = verificationDecisionSchema.parse(req.body);
     return res.json(await decideVerification(req.user, req.params.id, input));
+  })
+);
+
+adminPhase67Router.post(
+  '/verification/contractors/:id/udyam-check',
+  route(async (req, res) => {
+    if (!isUuid(req.params.id)) return badId(res);
+    const input = udyamCheckSchema.parse(req.body);
+    return res.json({ contractor: await setUdyamCheck(req.user, req.params.id, input) });
   })
 );
 

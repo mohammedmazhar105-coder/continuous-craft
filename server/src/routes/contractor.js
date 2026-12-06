@@ -19,6 +19,7 @@ import {
   writeHistory,
 } from '../services/approval.js';
 import { saveUploadAndCommit, uploadMiddleware } from '../services/upload.js';
+import { udyamCheckReset } from '../services/udyam.js';
 
 export const contractorRouter = Router();
 
@@ -53,7 +54,7 @@ contractorRouter.put('/profile', async (req, res, next) => {
 
     const updated = await submitForApproval('contractor', profile.id, req.user, {
       asDraft: saveAsDraft,
-      extra: { ...fields, updatedById: req.user.id },
+      extra: { ...fields, ...udyamCheckReset(profile, fields), updatedById: req.user.id },
     });
     return res.json({ contractor: toContractorSelf(updated) });
   } catch (error) {

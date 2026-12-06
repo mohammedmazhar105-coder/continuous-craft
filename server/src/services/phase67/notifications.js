@@ -9,6 +9,17 @@ export const DEFAULT_NOTIFICATION_PREFERENCES = Object.freeze({
   payments: true,
 });
 
+// New accounts inherit the admin-configured defaults. The stored setting is
+// normalized against the built-in fallback so a missing or partial value can
+// never create an account with undefined preferences.
+export async function platformNotificationDefaults(client = prisma) {
+  const row = await client.platformSetting.findUnique({
+    where: { key: 'notificationDefaults' },
+    select: { value: true },
+  });
+  return normalizePreferences(row?.value || DEFAULT_NOTIFICATION_PREFERENCES);
+}
+
 export function normalizePreferences(value) {
   let source = value;
   if (typeof source === 'string') {

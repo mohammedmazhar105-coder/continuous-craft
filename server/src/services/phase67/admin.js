@@ -163,6 +163,7 @@ export async function verificationQueue(actor, filters = {}) {
     where,
     include: {
       user: { select: { id: true, email: true, status: true } },
+      udyamCheckedBy: { select: { id: true, email: true } },
       photos: { orderBy: { createdAt: 'desc' } },
       verificationReviews: { orderBy: { createdAt: 'desc' } },
     },
@@ -268,11 +269,47 @@ export async function decideVerification(actor, contractorId, input) {
       where: { id: review.id },
       include: { reviewer: { select: { email: true } } },
     });
-    const contractor = await tx.contractorProfile.findUnique({ where: { id: contractorId } });
+    const contractor = await tx.contractorProfile.findUnique({
+      where: { id: contractorId },
+      include: { udyamCheckedBy: { select: { id: true, email: true } } },
+    });
     return {
       review: toVerificationReview(stored),
       contractor: toAdminContractor(contractor),
     };
+  });
+}
+
+// Udyam checking is deliberately separate from verification decisions: it does
+// not change verificationLevel, approvalStatus, the approved snapshot or any
+// public field. Only an admin can record or clear it.
+export async function setUdyamCheck(actor, contractorId, input) {
+  await adminActor(actor);
+  return prisma.$transaction(async (tx) => {
+    const before = await tx.contractorProfile.findUnique({ where: { id: contractorId } });
+    if (!before) fail('Contractor not found', 404);
+    if (input.checked && !before.udyamNumber) {
+      fail('Add a Udyam number before marking it checked', 400);
+    }
+
+    const updated = await tx.contractorProfile.update({
+      where: { id: contractorId },
+      data: input.checked
+        ? { udyamChecked: true, udyamCheckedById: actor.id, udyamCheckedAt: new Date() }
+        : { udyamChecked: false, udyamCheckedById: null, udyamCheckedAt: null },
+      include: { udyamCheckedBy: { select: { id: true, email: true } } },
+    });
+
+    await recordAudit(tx, {
+      actor,
+      action: input.checked ? 'contractor.udyam_checked' : 'contractor.udyam_unchecked',
+      targetType: 'contractor',
+      targetId: contractorId,
+      before: { udyamChecked: Boolean(before.udyamChecked) },
+      after: { udyamChecked: Boolean(updated.udyamChecked) },
+    });
+
+    return toAdminContractor(updated);
   });
 }
 

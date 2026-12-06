@@ -20,6 +20,7 @@ import {
   acceptAgreement,
   amendAgreement,
   cancelAgreement,
+  declineInvitation,
   findContractorProfile,
   respondClarification,
   saveQuote,
@@ -135,6 +136,18 @@ contractorWorkRouter.get('/invitations/:id', async (req, res, next) => {
     const invitation = await ownInvitation(req, res, profile);
     if (!invitation) return undefined;
     return res.json({ invitation: invitationView(invitation) });
+  } catch (error) {
+    return next(error);
+  }
+});
+
+contractorWorkRouter.post('/invitations/:id/decline', async (req, res, next) => {
+  try {
+    const profile = await ownProfile(req, res);
+    if (!profile) return undefined;
+    if (!isUuid(req.params.id)) return badId(res);
+    const invitation = await declineInvitation(req.params.id, profile, req.user);
+    return res.json({ invitation: { id: invitation.id, status: invitation.status } });
   } catch (error) {
     return next(error);
   }

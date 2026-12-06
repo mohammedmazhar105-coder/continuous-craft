@@ -5,6 +5,8 @@ import { requireHomeowner } from '../middleware/auth.js';
 import {
   agreementActionSchema,
   agreementAmendmentSchema,
+  briefCloseSchema,
+  briefPhotoUploadSchema,
   briefSchema,
   clarificationSchema,
 } from '../validation.js';
@@ -33,6 +35,9 @@ homeownerRouter.use(requireHomeowner);
 
 const isUuid = (value) => z.string().uuid().safeParse(value).success;
 const badId = (res) => res.status(400).json({ error: 'Invalid id' });
+
+const MAX_BRIEF_PHOTOS = 12;
+const MAX_BRIEF_PHOTO_BYTES = 25 * 1024 * 1024;
 
 const briefInclude = {
   scopes: { orderBy: { version: 'desc' } },
@@ -267,6 +272,24 @@ homeownerRouter.post('/briefs/:id/close', async (req, res, next) => {
     const brief = await ownBrief(req, res);
     if (!brief) return undefined;
     if (brief.status === 'closed') return res.status(409).json({ error: 'Brief is already closed' });
+    const input = briefCloseSchema.parse(req.body || {});
+
+    const [activeQuotes, project] = await Promise.all([
+      prisma.quote.count({
+        where: { briefId: brief.id, approvalStatus: { in: ['pending', 'approved'] } },
+      }),
+      prisma.project.findFirst({ where: { briefId: brief.id }, select: { id: true } }),
+    ]);
+    if ((activeQuotes > 0 || project) && !input.confirm) {
+      const reasons = [];
+      if (activeQuotes > 0) reasons.push(`${activeQuotes} active quotation(s)`);
+      if (project) reasons.push('a project');
+      return res.status(409).json({
+        error: `This brief still has ${reasons.join(' and ')}. Confirm closing it explicitly to continue.`,
+        requiresConfirmation: true,
+      });
+    }
+
     const updated = await prisma.$transaction(async (tx) => {
       const record = await tx.brief.update({
         where: { id: brief.id },
@@ -278,15 +301,15 @@ homeownerRouter.post('/briefs/:id/close', async (req, res, next) => {
         from: brief.status,
         to: 'closed',
         actor: req.user,
-        reason: 'Closed by homeowner',
+        reason: input.confirm ? 'Closed by homeowner with explicit confirmation' : 'Closed by homeowner',
       });
       await recordAudit(tx, {
         actor: req.user,
         action: 'brief.close',
         targetType: 'brief',
         targetId: record.id,
-        before: { status: brief.status },
-        after: { status: 'closed' },
+        before: { status: brief.status, activeQuotes, hasProject: Boolean(project) },
+        after: { status: 'closed', confirmed: input.confirm },
       });
       return record;
     });
@@ -300,8 +323,29 @@ homeownerRouter.post('/briefs/:id/photos', uploadMiddleware, async (req, res, ne
   try {
     const brief = await ownBrief(req, res);
     if (!brief) return undefined;
+    const input = briefPhotoUploadSchema.parse(req.body || {});
+    if (brief.photos.length >= MAX_BRIEF_PHOTOS) {
+      return res.status(409).json({
+        error: `A brief can have at most ${MAX_BRIEF_PHOTOS} reference photos`,
+      });
+    }
     const photo = await saveUploadAndCommit(req.file, { isPrivate: true }, async (upload) => {
       return prisma.$transaction(async (tx) => {
+        const existing = await tx.briefPhoto.aggregate({
+          where: { briefId: brief.id },
+          _count: { _all: true },
+          _sum: { size: true },
+        });
+        if ((existing._count._all || 0) >= MAX_BRIEF_PHOTOS) {
+          const error = new Error(`A brief can have at most ${MAX_BRIEF_PHOTOS} reference photos`);
+          error.status = 409;
+          throw error;
+        }
+        if (Number(existing._sum.size || 0) + upload.size > MAX_BRIEF_PHOTO_BYTES) {
+          const error = new Error('Reference photos exceed the total size limit for this brief');
+          error.status = 409;
+          throw error;
+        }
         const photo = await tx.briefPhoto.create({
           data: {
             briefId: brief.id,
@@ -309,7 +353,7 @@ homeownerRouter.post('/briefs/:id/photos', uploadMiddleware, async (req, res, ne
             url: upload.url,
             mimeType: upload.mimeType,
             size: upload.size,
-            caption: req.body?.caption || '',
+            caption: input.caption,
             uploadedById: req.user.id,
           },
         });
