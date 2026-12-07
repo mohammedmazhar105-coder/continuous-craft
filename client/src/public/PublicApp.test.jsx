@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api.js';
 import PublicApp from './PublicApp.jsx';
@@ -23,56 +23,120 @@ describe('public payment wording', () => {
   });
 });
 
+const directory = [
+  {
+    id: 'c1',
+    businessName: 'Alpha Interiors',
+    areasServed: ['Indiranagar'],
+    specialities: ['Kitchen'],
+    packageLevel: 'standard',
+    verificationLevel: 1,
+    yearsWorking: 5,
+    photos: [],
+    packages: [],
+  },
+  {
+    id: 'c2',
+    businessName: 'Beta Studio',
+    areasServed: ['Whitefield'],
+    specialities: ['Wardrobes'],
+    packageLevel: 'premium',
+    verificationLevel: 2,
+    yearsWorking: 3,
+    photos: [],
+    packages: [],
+  },
+];
+
+function mockDirectory({ pageSize = 12 } = {}) {
+  api.mockImplementation(async (path) => {
+    const url = new URL(path, 'http://test.local');
+    if (url.pathname === '/public/contractors') {
+      const q = (url.searchParams.get('q') || '').toLowerCase();
+      const area = url.searchParams.get('area');
+      const speciality = url.searchParams.get('speciality');
+      const packageLevel = url.searchParams.get('packageLevel');
+      const verificationLevel = Number(url.searchParams.get('verificationLevel') || 0);
+      const page = Number(url.searchParams.get('page') || 1);
+      const requestedPageSize = Number(url.searchParams.get('pageSize') || pageSize);
+      const rows = directory.filter((item) => {
+        if (q && !item.businessName.toLowerCase().includes(q)) return false;
+        if (area && !item.areasServed.includes(area)) return false;
+        if (speciality && !item.specialities.includes(speciality)) return false;
+        if (packageLevel && item.packageLevel !== packageLevel) return false;
+        if (verificationLevel && item.verificationLevel < verificationLevel) return false;
+        return true;
+      });
+      return {
+        contractors: rows.slice((page - 1) * requestedPageSize, page * requestedPageSize),
+        page,
+        pageSize: requestedPageSize,
+        total: rows.length,
+        totalPages: Math.max(1, Math.ceil(rows.length / requestedPageSize)),
+        facets: {
+          areas: ['Indiranagar', 'Whitefield'],
+          specialities: ['Kitchen', 'Wardrobes'],
+        },
+      };
+    }
+    if (url.pathname.endsWith('/packages')) return { packages: [] };
+    if (url.pathname.endsWith('/photos')) return { photos: [] };
+    if (url.pathname === '/homeowner/saved-contractors') return { saved: [] };
+    return {};
+  });
+}
+
 describe('contractor directory on a phone', () => {
   it('labels every filter and narrows the approved list as the homeowner types', async () => {
-    api.mockImplementation(async (path) => {
-      if (path === '/public/contractors') {
-        return {
-          contractors: [
-            {
-              id: 'c1',
-              businessName: 'Alpha Interiors',
-              areasServed: ['Indiranagar'],
-              specialities: ['Kitchen'],
-              yearsWorking: 5,
-              photos: [],
-              packages: [],
-            },
-            {
-              id: 'c2',
-              businessName: 'Beta Studio',
-              areasServed: ['Whitefield'],
-              specialities: ['Wardrobes'],
-              yearsWorking: 3,
-              photos: [],
-              packages: [],
-            },
-          ],
-        };
-      }
-      if (path.endsWith('/packages')) return { packages: [] };
-      if (path.endsWith('/photos')) return { photos: [] };
-      if (path === '/homeowner/saved-contractors') return { saved: [] };
-      return {};
-    });
-
+    mockDirectory();
     render(<PublicApp path="/contractors" />);
 
     expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
     expect(screen.getByLabelText('Area served')).toBeInTheDocument();
     expect(screen.getByLabelText('Speciality')).toBeInTheDocument();
-    const search = screen.getByLabelText('Contractor name or speciality');
+    expect(screen.getByLabelText('Package level')).toBeInTheDocument();
+    expect(screen.getByLabelText('Verification level')).toBeInTheDocument();
+    const search = screen.getByLabelText('Contractor name');
 
     fireEvent.change(search, { target: { value: 'Beta' } });
 
-    expect(screen.getByText('Beta Studio')).toBeInTheDocument();
-    expect(screen.queryByText('Alpha Interiors')).not.toBeInTheDocument();
+    expect(await screen.findByText('Beta Studio')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Alpha Interiors')).not.toBeInTheDocument());
     expect(
       screen.getByText(
         (content, element) =>
           element?.tagName === 'SPAN' &&
-          element.textContent.replace(/\s+/g, ' ').trim() === 'Showing 1 approved contractors'
+          element.textContent.replace(/\s+/g, ' ').trim() === 'Showing 1 of 1 approved contractors'
       )
     ).toBeInTheDocument();
+  });
+
+  it('sends area, package level and page to the server instead of filtering only the loaded page', async () => {
+    mockDirectory({ pageSize: 1 });
+    render(<PublicApp path="/contractors" />);
+
+    expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Area served'), { target: { value: 'Whitefield' } });
+    expect(await screen.findByText('Beta Studio')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByText('Alpha Interiors')).not.toBeInTheDocument());
+
+    const areaCall = api.mock.calls.map(([path]) => path).find((path) => path.includes('area=Whitefield'));
+    expect(areaCall).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Area served'), { target: { value: 'all' } });
+    expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Package level'), { target: { value: 'standard' } });
+    expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
+    expect(screen.queryByText('Beta Studio')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Package level'), { target: { value: 'all' } });
+
+    expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(await screen.findByText('Beta Studio')).toBeInTheDocument();
+    expect(api.mock.calls.map(([path]) => path).some((path) => path.includes('page=2'))).toBe(true);
   });
 });

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { SaveContractorButton, useSavedContractors } from '../homeowner/SavedContractors.jsx';
+import { Pagination } from '../shared/DashboardUI.jsx';
 import PublicReviews from './PublicReviews.jsx';
 
 const LOGO_URL = '/logo.svg';
@@ -230,9 +231,29 @@ function SectionHeading({ eyebrow, title, description, action }) {
   );
 }
 
-async function loadContractorsWithDetails() {
-  const data = await api('/public/contractors');
-  return Promise.all(
+const EMPTY_DIRECTORY_META = {
+  page: 1,
+  pageSize: 12,
+  total: 0,
+  totalPages: 1,
+  facets: { areas: [], specialities: [] },
+};
+
+async function loadContractorsWithDetails(filters = {}) {
+  const params = new URLSearchParams();
+  if (filters.query) params.set('q', filters.query);
+  if (filters.area && filters.area !== 'all') params.set('area', filters.area);
+  if (filters.speciality && filters.speciality !== 'all') params.set('speciality', filters.speciality);
+  if (filters.packageLevel && filters.packageLevel !== 'all') params.set('packageLevel', filters.packageLevel);
+  if (filters.verificationLevel && filters.verificationLevel !== 'all') {
+    params.set('verificationLevel', filters.verificationLevel);
+  }
+  if (filters.page) params.set('page', String(filters.page));
+  if (filters.pageSize) params.set('pageSize', String(filters.pageSize));
+  const query = params.toString();
+
+  const data = await api(`/public/contractors${query ? `?${query}` : ''}`);
+  const items = await Promise.all(
     asList(data.contractors).map(async (contractor) => {
       const [packages, photos] = await Promise.all([
         api(`/public/contractors/${contractor.id}/packages`).catch(() => ({ packages: [] })),
@@ -245,31 +266,50 @@ async function loadContractorsWithDetails() {
       };
     })
   );
+
+  return {
+    items,
+    page: Number(data.page) || 1,
+    pageSize: Number(data.pageSize) || items.length,
+    total: Number.isFinite(Number(data.total)) ? Number(data.total) : items.length,
+    totalPages: Number(data.totalPages) || 1,
+    facets: {
+      areas: asList(data.facets?.areas),
+      specialities: asList(data.facets?.specialities),
+    },
+  };
 }
 
-function useContractorsWithDetails() {
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+function useContractorsWithDetails(filters = {}) {
+  const filterKey = JSON.stringify(filters);
+  const [state, setState] = useState({
+    items: [],
+    meta: EMPTY_DIRECTORY_META,
+    loading: true,
+    error: '',
+  });
 
   useEffect(() => {
     let active = true;
-    loadContractorsWithDetails()
+    setState((current) => ({ ...current, loading: true, error: '' }));
+    loadContractorsWithDetails(filters)
       .then((result) => {
-        if (active) setItems(result);
+        if (!active) return;
+        setState({ items: result.items, meta: result, loading: false, error: '' });
       })
       .catch((err) => {
-        if (active) setError(err.message);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+        if (!active) return;
+        setState({ items: [], meta: EMPTY_DIRECTORY_META, loading: false, error: err.message });
       });
     return () => {
       active = false;
     };
-  }, []);
+    // filterKey captures every serialisable filter change; the object identity
+    // itself changes on each render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey]);
 
-  return { items, loading, error };
+  return state;
 }
 
 function ContractorPreviewCard({ contractor }) {
@@ -673,32 +713,23 @@ function ContractorListCard({ contractor, savedIds = [], onToggleSave, saving = 
 }
 
 function ContractorsPage() {
-  const { items, loading, error } = useContractorsWithDetails();
+  const [filters, setFilters] = useState({
+    area: 'all',
+    speciality: 'all',
+    packageLevel: 'all',
+    verificationLevel: 'all',
+    query: '',
+    page: 1,
+  });
+  const { items, meta, loading, error } = useContractorsWithDetails(filters);
   const saved = useSavedContractors();
-  const [area, setArea] = useState('all');
-  const [speciality, setSpeciality] = useState('all');
-  const [query, setQuery] = useState('');
+  const { area, speciality, packageLevel, verificationLevel, query } = filters;
+  const areas = meta.facets.areas;
+  const specialities = meta.facets.specialities;
 
-  const areas = useMemo(
-    () => Array.from(new Set(items.flatMap((item) => asList(item.areasServed)))).sort(),
-    [items]
-  );
-  const specialities = useMemo(
-    () => Array.from(new Set(items.flatMap((item) => asList(item.specialities)))).sort(),
-    [items]
-  );
-
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return items.filter((item) => {
-      const itemAreas = asList(item.areasServed);
-      const itemSpecialities = asList(item.specialities);
-      if (area !== 'all' && !itemAreas.includes(area)) return false;
-      if (speciality !== 'all' && !itemSpecialities.includes(speciality)) return false;
-      if (!term) return true;
-      return [item.businessName, ...itemAreas, ...itemSpecialities].join(' ').toLowerCase().includes(term);
-    });
-  }, [items, area, speciality, query]);
+  function updateFilter(patch) {
+    setFilters((current) => ({ ...current, ...patch, page: 1 }));
+  }
 
   return (
     <>
@@ -708,7 +739,7 @@ function ContractorsPage() {
             <div className="flex items-center gap-space-xs">
               <span>Approved contractor directory</span>
               <span>•</span>
-              <span className="font-body-md-medium text-on-surface">{items.length} approved contractors</span>
+              <span className="font-body-md-medium text-on-surface">{meta.total} approved contractors</span>
             </div>
             <div className="flex items-center gap-space-sm rounded-full bg-surface-container-highest px-space-sm py-1">
               <Icon name="verified_user" className="text-[16px] text-secondary" />
@@ -728,12 +759,12 @@ function ContractorsPage() {
             <div className="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-md shadow-sm sm:flex-row lg:col-span-4 lg:flex-col">
               <div className="flex items-center justify-between">
                 <span className="font-label-md text-on-surface-variant">Published profiles</span>
-                <span className="font-label-lg font-semibold text-secondary">{items.length}</span>
+                <span className="font-label-lg font-semibold text-secondary">{meta.total}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface-container">
                 <div
                   className="h-full rounded-full bg-secondary"
-                  style={{ width: items.length > 0 ? '100%' : '0%' }}
+                  style={{ width: meta.total > 0 ? '100%' : '0%' }}
                 />
               </div>
               <div className="flex items-center justify-between font-label-subscript text-on-surface-variant">
@@ -744,8 +775,8 @@ function ContractorsPage() {
           </div>
 
           <div className="flex flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-md shadow-sm">
-            <div className="grid grid-cols-1 gap-space-sm md:grid-cols-12">
-              <div className="flex flex-col gap-space-xs md:col-span-4">
+            <div className="grid grid-cols-1 gap-space-sm sm:grid-cols-2 lg:grid-cols-5">
+              <div className="flex flex-col gap-space-xs">
                 <label className="flex items-center gap-space-xs font-label-md text-on-surface-variant" htmlFor="area-filter">
                   <Icon name="pin_drop" className="text-[16px] text-secondary" />
                   Area served
@@ -753,7 +784,7 @@ function ContractorsPage() {
                 <select
                   className="h-12 w-full appearance-none rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
                   id="area-filter"
-                  onChange={(event) => setArea(event.target.value)}
+                  onChange={(event) => updateFilter({ area: event.target.value })}
                   value={area}
                 >
                   <option value="all">All areas</option>
@@ -764,7 +795,7 @@ function ContractorsPage() {
                   ))}
                 </select>
               </div>
-              <div className="flex flex-col gap-space-xs md:col-span-4">
+              <div className="flex flex-col gap-space-xs">
                 <label
                   className="flex items-center gap-space-xs font-label-md text-on-surface-variant"
                   htmlFor="speciality-filter"
@@ -775,7 +806,7 @@ function ContractorsPage() {
                 <select
                   className="h-12 w-full appearance-none rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
                   id="speciality-filter"
-                  onChange={(event) => setSpeciality(event.target.value)}
+                  onChange={(event) => updateFilter({ speciality: event.target.value })}
                   value={speciality}
                 >
                   <option value="all">All specialities</option>
@@ -786,15 +817,49 @@ function ContractorsPage() {
                   ))}
                 </select>
               </div>
-              <div className="flex flex-col gap-space-xs md:col-span-4">
+              <div className="flex flex-col gap-space-xs">
+                <label className="flex items-center gap-space-xs font-label-md text-on-surface-variant" htmlFor="package-level-filter">
+                  <Icon name="inventory_2" className="text-[16px] text-secondary" />
+                  Package level
+                </label>
+                <select
+                  className="h-12 w-full appearance-none rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
+                  id="package-level-filter"
+                  onChange={(event) => updateFilter({ packageLevel: event.target.value })}
+                  value={packageLevel}
+                >
+                  <option value="all">All package levels</option>
+                  <option value="basic">Basic</option>
+                  <option value="standard">Standard</option>
+                  <option value="premium">Premium</option>
+                </select>
+              </div>
+              <div className="flex flex-col gap-space-xs">
+                <label className="flex items-center gap-space-xs font-label-md text-on-surface-variant" htmlFor="verification-level-filter">
+                  <Icon name="verified_user" className="text-[16px] text-secondary" />
+                  Verification level
+                </label>
+                <select
+                  className="h-12 w-full appearance-none rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
+                  id="verification-level-filter"
+                  onChange={(event) => updateFilter({ verificationLevel: event.target.value })}
+                  value={verificationLevel}
+                >
+                  <option value="all">Any verified level</option>
+                  <option value="1">Level 1 and above</option>
+                  <option value="2">Level 2 and above</option>
+                  <option value="3">Level 3 only</option>
+                </select>
+              </div>
+              <div className="flex flex-col gap-space-xs">
                 <label className="flex items-center gap-space-xs font-label-md text-on-surface-variant" htmlFor="contractor-search">
                   <Icon name="search" className="text-[16px] text-secondary" />
-                  Contractor name or speciality
+                  Contractor name
                 </label>
                 <input
                   className="h-12 w-full rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary"
                   id="contractor-search"
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => updateFilter({ query: event.target.value })}
                   placeholder="Search approved profiles"
                   type="search"
                   value={query}
@@ -816,7 +881,8 @@ function ContractorsPage() {
                 Approved photos
               </span>
               <span aria-live="polite" className="ml-auto font-label-subscript text-on-surface-variant">
-                Showing <strong className="text-on-surface">{filtered.length}</strong> approved contractors
+                Showing <strong className="text-on-surface">{items.length}</strong> of{' '}
+                <strong className="text-on-surface">{meta.total}</strong> approved contractors
               </span>
             </div>
           </div>
@@ -834,10 +900,10 @@ function ContractorsPage() {
             <ErrorNotice error={saved.error} />
             {loading ? (
               <p className="text-body-md text-on-surface-variant">Loading contractors…</p>
-            ) : filtered.length === 0 ? (
-              <EmptyState>No contractors yet</EmptyState>
+            ) : items.length === 0 ? (
+              <EmptyState>No approved contractors match these filters yet.</EmptyState>
             ) : (
-              filtered.map((contractor) => (
+              items.map((contractor) => (
                 <ContractorListCard
                   contractor={contractor}
                   key={contractor.id}
@@ -847,6 +913,13 @@ function ContractorsPage() {
                 />
               ))
             )}
+            {meta.total > 0 ? (
+              <Pagination
+                loading={loading}
+                onPageChange={(nextPage) => setFilters((current) => ({ ...current, page: nextPage }))}
+                pagination={{ page: meta.page, total: meta.total, totalPages: meta.totalPages }}
+              />
+            ) : null}
           </div>
 
           <aside className="flex flex-col gap-space-lg lg:col-span-4">

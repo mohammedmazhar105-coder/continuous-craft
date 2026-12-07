@@ -14,10 +14,42 @@ export const publicRouter = Router();
 
 const isUuid = (value) => z.string().uuid().safeParse(value).success;
 
-publicRouter.get('/contractors', async (_req, res, next) => {
+const optionalText = (max) =>
+  z.preprocess((value) => (value === '' ? undefined : value), z.string().trim().max(max).optional());
+
+const emptyToUndefined = (value) => (value === '' ? undefined : value);
+
+const directoryQuery = z.object({
+  q: optionalText(80),
+  area: optionalText(80),
+  speciality: optionalText(80),
+  packageLevel: z.preprocess(
+    emptyToUndefined,
+    z.enum(['basic', 'standard', 'premium']).optional()
+  ),
+  verificationLevel: z.preprocess(
+    emptyToUndefined,
+    z.coerce.number().int().min(1).max(3).optional()
+  ),
+  page: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(10000).default(1)),
+  // The serializer clamps to PUBLIC_DIRECTORY_MAX_PAGE_SIZE; this bound only
+  // rejects clearly invalid values before the clamp.
+  pageSize: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(1000).default(12)),
+});
+
+publicRouter.get('/contractors', async (req, res, next) => {
   try {
-    const contractors = await findPublicContractors();
-    return res.json({ contractors: contractors.map(toPublicContractor) });
+    const parsed = directoryQuery.safeParse(req.query);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid directory filters' });
+    const result = await findPublicContractors(parsed.data);
+    return res.json({
+      contractors: result.contractors.map(toPublicContractor),
+      page: result.page,
+      pageSize: result.pageSize,
+      total: result.total,
+      totalPages: result.totalPages,
+      facets: result.facets,
+    });
   } catch (error) {
     return next(error);
   }

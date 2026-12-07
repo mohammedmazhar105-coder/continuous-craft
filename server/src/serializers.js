@@ -139,11 +139,97 @@ const PUBLIC_CONTRACTOR_WHERE = {
   approvedSnapshot: { not: null },
 };
 
-export async function findPublicContractors() {
-  return prisma.contractorProfile.findMany({
-    where: PUBLIC_CONTRACTOR_WHERE,
-    orderBy: { createdAt: 'desc' },
-  });
+export const PUBLIC_DIRECTORY_DEFAULT_PAGE_SIZE = 12;
+export const PUBLIC_DIRECTORY_MAX_PAGE_SIZE = 24;
+
+function directoryFacets(records) {
+  const areas = new Set();
+  const specialities = new Set();
+  for (const record of records) {
+    const snapshot = record.approvedSnapshot || {};
+    for (const area of snapshot.areasServed || []) areas.add(area);
+    for (const speciality of snapshot.specialities || []) specialities.add(speciality);
+  }
+  return {
+    areas: [...areas].sort((a, b) => a.localeCompare(b)),
+    specialities: [...specialities].sort((a, b) => a.localeCompare(b)),
+  };
+}
+
+// Server-side directory query. Filters run in the database, the page size is
+// capped, and the public visibility predicate above always applies.
+export async function findPublicContractors({
+  q = '',
+  area = '',
+  speciality = '',
+  packageLevel = '',
+  verificationLevel = null,
+  page = 1,
+  pageSize = PUBLIC_DIRECTORY_DEFAULT_PAGE_SIZE,
+} = {}) {
+  const currentPage = Math.max(1, Number(page) || 1);
+  const currentPageSize = Math.min(
+    PUBLIC_DIRECTORY_MAX_PAGE_SIZE,
+    Math.max(1, Number(pageSize) || PUBLIC_DIRECTORY_DEFAULT_PAGE_SIZE)
+  );
+  const where = { ...PUBLIC_CONTRACTOR_WHERE };
+  const snapshotFilters = [];
+  const search = String(q || '').trim();
+  const areaValue = String(area || '').trim();
+  const specialityValue = String(speciality || '').trim();
+
+  // Directory filters read the approved snapshot so a pending edit cannot
+  // change what the public can search or filter by.
+  if (areaValue) {
+    snapshotFilters.push({
+      approvedSnapshot: { path: ['areasServed'], array_contains: [areaValue] },
+    });
+  }
+  if (specialityValue) {
+    snapshotFilters.push({
+      approvedSnapshot: { path: ['specialities'], array_contains: [specialityValue] },
+    });
+  }
+  if (packageLevel) {
+    where.packages = {
+      some: {
+        approvalStatus: { not: 'paused' },
+        approvedSnapshot: { path: ['level'], equals: packageLevel },
+      },
+    };
+  }
+  if (verificationLevel) {
+    where.verificationLevel = { gte: Math.max(1, Number(verificationLevel)) };
+  }
+  if (search) {
+    snapshotFilters.push({
+      approvedSnapshot: { path: ['businessName'], string_contains: search, mode: 'insensitive' },
+    });
+  }
+  if (snapshotFilters.length) where.AND = snapshotFilters;
+
+  const [total, records, facetRecords] = await Promise.all([
+    prisma.contractorProfile.count({ where }),
+    prisma.contractorProfile.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip: (currentPage - 1) * currentPageSize,
+      take: currentPageSize,
+    }),
+    prisma.contractorProfile.findMany({
+      where: PUBLIC_CONTRACTOR_WHERE,
+      select: { approvedSnapshot: true },
+    }),
+  ]);
+
+  return {
+    contractors: records,
+    page: currentPage,
+    pageSize: currentPageSize,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / currentPageSize)),
+    facets: directoryFacets(facetRecords),
+  };
 }
 
 export async function findPublicContractor(id) {

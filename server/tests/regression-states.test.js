@@ -23,7 +23,12 @@ describe('functional state regression', () => {
 
   test('public contractor list returns an empty collection with no sample data', async () => {
     const body = expectStatus(await request(app).get('/api/public/contractors'), 200);
-    assert.deepEqual(body, { contractors: [] });
+    assert.deepEqual(body.contractors, []);
+    assert.equal(body.total, 0);
+    assert.equal(body.page, 1);
+    assert.equal(body.pageSize, 12);
+    assert.equal(body.totalPages, 1);
+    assert.deepEqual(body.facets, { areas: [], specialities: [] });
   });
 
   test('public detail distinguishes malformed ids from missing records', async () => {
