@@ -89,15 +89,15 @@ function MilestoneCard({ milestone, project, feeSnapshot, busy, onAction }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="font-semibold">{text(pick(milestone, ['title', 'name'], 'Milestone'))}</p>
-          <p className="mt-1 text-xs text-ink/60">
+          <p className="mt-1 text-xs text-ink/70">
             Stage {text(pick(milestone, ['sequence'], '—'))} · {money(pick(milestone, ['amount'], null))} ·{' '}
             {asList(milestone.proofs).length} proof file(s)
           </p>
         </div>
         <Badge status={status} />
       </div>
-      {milestone?.notes ? <p className="mt-2 text-xs text-ink/60">Progress note: {text(milestone.notes)}</p> : null}
-      {milestone?.proofNotes ? <p className="mt-1 text-xs text-ink/60">Proof note: {text(milestone.proofNotes)}</p> : null}
+      {milestone?.notes ? <p className="mt-2 text-xs text-ink/70">Progress note: {text(milestone.notes)}</p> : null}
+      {milestone?.proofNotes ? <p className="mt-1 text-xs text-ink/70">Proof note: {text(milestone.proofNotes)}</p> : null}
       {asList(milestone.proofs).length ? (
         <ul className="mt-3 flex flex-wrap gap-2">
           {asList(milestone.proofs).map((proof, index) => (
@@ -174,7 +174,7 @@ function MilestoneCard({ milestone, project, feeSnapshot, busy, onAction }) {
           </button>
         )
       ) : null}
-      {project?.id ? <p className="mt-2 text-xs text-ink/50">Project {reference(project)}</p> : null}
+      {project?.id ? <p className="mt-2 text-xs text-ink/70">Project {reference(project)}</p> : null}
     </li>
   );
 }
@@ -283,15 +283,15 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                     <span className="font-semibold">{text(pick(item, ['title', 'briefTitle'], reference(item)))}</span>
                     <Badge status={pick(item, ['status'], '')} />
                   </span>
-                  <span className="mt-2 block text-xs text-ink/60">
+                  <span className="mt-2 block text-xs text-ink/70">
                     Ref {reference(item)} · {contractorName(item)} · agreed {money(pick(item, ['agreedAmount', 'amount'], null))}
                   </span>
-                  <span className="mt-1 block text-xs text-ink/60">
+                  <span className="mt-1 block text-xs text-ink/70">
                     Progress {text(pick(item, ['progress', 'progressPercent'], '—'))} · next milestone{' '}
                     {text(pick(item, ['nextMilestone', 'nextMilestoneTitle'], pick(item?.nextMilestone, ['title'], '—')))} · payment{' '}
                     {text(pick(item, ['paymentStatus'], '—'))}
                   </span>
-                  <span className="mt-1 block text-xs text-ink/50">Last activity {dateOf(pick(item, ['lastActivityAt', 'updatedAt'], null), true)}</span>
+                  <span className="mt-1 block text-xs text-ink/70">Last activity {dateOf(pick(item, ['lastActivityAt', 'updatedAt'], null), true)}</span>
                 </button>
               </li>
             ))}
@@ -334,13 +334,13 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
               {agreement ? (
                 <div className="mt-3 space-y-3 text-sm">
                   <dl className="cc-facts">
-                    <div><dt className="text-xs text-ink/50">Version</dt><dd>{text(pick(agreement, ['version'], '—'))}</dd></div>
-                    <div><dt className="text-xs text-ink/50">Status</dt><dd><Badge status={pick(agreement, ['status'], '')} /></dd></div>
-                    <div><dt className="text-xs text-ink/50">Agreed amount</dt><dd>{money(pick(agreement, ['agreedAmount'], null))}</dd></div>
-                    <div><dt className="text-xs text-ink/50">Timeline</dt><dd>{text(pick(agreement, ['timeline'], '—'))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Version</dt><dd>{text(pick(agreement, ['version'], '—'))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Status</dt><dd><Badge status={pick(agreement, ['status'], '')} /></dd></div>
+                    <div><dt className="text-xs text-ink/70">Agreed amount</dt><dd>{money(pick(agreement, ['agreedAmount'], null))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Timeline</dt><dd>{text(pick(agreement, ['timeline'], '—'))}</dd></div>
                   </dl>
-                  <p className="text-xs text-ink/60">Included scope: {text(pick(agreement, ['scopeSummary', 'includedWork'], '—'))}</p>
-                  <p className="text-xs text-ink/60">Exclusions: {text(pick(agreement, ['exclusions'], '—'))}</p>
+                  <p className="text-xs text-ink/70">Included scope: {text(pick(agreement, ['scopeSummary', 'includedWork'], '—'))}</p>
+                  <p className="text-xs text-ink/70">Exclusions: {text(pick(agreement, ['exclusions'], '—'))}</p>
                   {pick(agreement, ['status'], '') === 'accepted' ? (
                     <p className="cc-note">Accepted agreements are immutable here. Any change requires a new version accepted by both parties.</p>
                   ) : null}
@@ -385,9 +385,9 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                   {payments.map((payment, index) => (
                     <li className="cc-record" key={payment?.id || index}>
                       <p className="font-semibold">{money(pick(payment, ['amount'], null))} · UPI {text(pick(payment, ['upiRef', 'upiReference'], '—'))}</p>
-                      <p className="mt-1 text-xs text-ink/60">Stage {text(pick(payment, ['milestoneId'], '—'))} · recorded {dateOf(pick(payment, ['createdAt'], null), true)}</p>
-                      <p className="mt-1 text-xs text-ink/60">Homeowner record: <Badge status={pick(payment, ['status'], '')} /></p>
-                      <p className="mt-1 text-xs text-ink/60">
+                      <p className="mt-1 text-xs text-ink/70">Stage {text(pick(payment, ['milestoneId'], '—'))} · recorded {dateOf(pick(payment, ['createdAt'], null), true)}</p>
+                      <p className="mt-1 text-xs text-ink/70">Homeowner record: <Badge status={pick(payment, ['status'], '')} /></p>
+                      <p className="mt-1 text-xs text-ink/70">
                         Contractor confirmation:{' '}
                         {payment?.confirmation
                           ? `${text(pick(payment.confirmation, ['status'], 'recorded'))}${payment.confirmation.note ? ` · ${text(payment.confirmation.note)}` : ''}`
@@ -406,7 +406,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                   {fees.map((fee, index) => (
                     <li className="cc-record" key={fee?.id || index}>
                       <p className="font-semibold">{text(pick(fee, ['payerRole'], 'Fee'))} · {money(pick(fee, ['amount'], null))}</p>
-                      <p className="mt-1 text-xs text-ink/60">Status <Badge status={pick(fee, ['status'], '')} /> · {text(pick(fee, ['feeType', 'kind'], 'Recorded fee'))}</p>
+                      <p className="mt-1 text-xs text-ink/70">Status <Badge status={pick(fee, ['status'], '')} /> · {text(pick(fee, ['feeType', 'kind'], 'Recorded fee'))}</p>
                       {fee?.correctsId ? <p className="mt-1 text-xs text-brass">Corrects fee {shortId(fee.correctsId)}</p> : null}
                     </li>
                   ))}
@@ -426,9 +426,9 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                         <p className="font-semibold">{text(pick(issue, ['title'], 'Issue'))}</p>
                         <Badge status={pick(issue, ['status'], '')} />
                       </div>
-                      <p className="mt-1 text-xs text-ink/60">{text(pick(issue, ['description'], '—'))}</p>
+                      <p className="mt-1 text-xs text-ink/70">{text(pick(issue, ['description'], '—'))}</p>
                       {issue?.resolution ? <p className="mt-1 text-xs text-forest">Resolution: {text(issue.resolution)}</p> : null}
-                      {issue?.frozenMilestoneState ? <p className="mt-1 text-xs text-ink/60">Frozen milestone state: {text(issue.frozenMilestoneState)}</p> : null}
+                      {issue?.frozenMilestoneState ? <p className="mt-1 text-xs text-ink/70">Frozen milestone state: {text(issue.frozenMilestoneState)}</p> : null}
                     </li>
                   ))}
                 </ul>
@@ -478,7 +478,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                             ? `${entry.fromStatus ? `${text(entry.fromStatus)} → ` : ''}${text(entry.toStatus)}`
                             : text(pick(entry, ['description', 'action', 'title'], 'Status change'))}
                         </p>
-                        <p className="mt-1 text-xs text-ink/50">
+                        <p className="mt-1 text-xs text-ink/70">
                           {entry?.actorName ? `${text(entry.actorName)}${entry?.actorRole ? ` · ${text(entry.actorRole)}` : ''} · ` : ''}
                           {dateOf(pick(entry, ['changedAt', 'createdAt', 'at'], null), true)}
                           {entry?.reason ? ` · ${text(entry.reason)}` : entry?.note ? ` · ${text(entry.note)}` : ''}
@@ -495,7 +495,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                     {reviews.map((review, index) => (
                       <li className="cc-record" key={review?.id || index}>
                         <p className="text-sm">Rating {text(pick(review, ['rating'], '—'))} · moderation <Badge status={pick(review, ['moderationStatus', 'status'], '')} /></p>
-                        <p className="mt-1 text-xs text-ink/60">{text(pick(review, ['comment'], '—'))}</p>
+                        <p className="mt-1 text-xs text-ink/70">{text(pick(review, ['comment'], '—'))}</p>
                       </li>
                     ))}
                   </ul>
@@ -508,7 +508,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                     {threads.map((thread, index) => (
                       <li className="cc-record" key={thread?.id || index}>
                         <p className="text-sm">{text(pick(thread, ['subject', 'title'], 'Project thread'))}</p>
-                        <p className="mt-1 text-xs text-ink/50">Thread {shortId(thread?.id)}</p>
+                        <p className="mt-1 text-xs text-ink/70">Thread {shortId(thread?.id)}</p>
                       </li>
                     ))}
                   </ul>

@@ -16,6 +16,76 @@ body {
   ::-webkit-scrollbar {
     display: none;
   }
+
+  /* Keyboard users get a visible focus ring even where a component only styles :focus. */
+  :focus-visible {
+    outline: 3px solid #1b1c1a;
+    outline-offset: 2px;
+    /* The pale halo keeps the ring visible on the dark green header too. */
+    box-shadow: 0 0 0 6px #faf9f5;
+  }
+
+  /* Never let an image or embed force the page wider than the phone viewport. */
+  img,
+  svg,
+  video,
+  canvas {
+    max-width: 100%;
+  }
+}
+
+/* Phone-sized screens (about 390 px wide): readable text and 44 px touch targets. */
+@media (max-width: 640px) {
+  html,
+  body {
+    overflow-x: hidden;
+  }
+
+  button,
+  .cc-btn,
+  .cc-btn-primary,
+  .cc-btn-ghost {
+    min-height: 44px;
+  }
+
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .cc-input,
+  input:not([type='checkbox']):not([type='radio']),
+  select,
+  textarea {
+    min-height: 44px;
+    /* 16 px also stops iOS Safari zooming the page when a field is focused. */
+    font-size: 16px;
+  }
+
+  /* The design uses 10-12 px metadata on desktop; keep it readable on a phone. */
+  .cc-label,
+  .cc-note,
+  .cc-badge,
+  .font-label-md,
+  .font-label-subscript,
+  .text-xs,
+  .text-\[10px\],
+  .text-\[11px\] {
+    font-size: 0.875rem !important;
+    line-height: 1.25rem;
+  }
+
+  .cc-toolbar > * {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+
+  .cc-record,
+  .cc-card,
+  .cc-note {
+    overflow-wrap: anywhere;
+  }
 }
 
 @layer components {

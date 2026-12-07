@@ -33,7 +33,7 @@ function Notice({ error, notice }) {
 
 function EmptyState({ children }) {
   return (
-    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/60">
+    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/70">
       {children}
     </div>
   );
@@ -73,7 +73,7 @@ function FeeDisclosure({ snapshot }) {
         Proposed homeowner fee {percent(snapshot.homeownerFeeRate)} · proposed contractor fee{' '}
         {percent(snapshot.contractorFeeRate)}. These are proposed terms, not collected automatically.
       </p>
-      <p className="mt-2 text-xs text-ink/60">{snapshot.paymentTerms || snapshot.feeTerms || ''}</p>
+      <p className="mt-2 text-xs text-ink/70">{snapshot.paymentTerms || snapshot.feeTerms || ''}</p>
     </div>
   );
 }
@@ -82,7 +82,7 @@ function ProjectTitle({ project }) {
   return (
     <div>
       <p className="font-display text-xl">Project {project.id.slice(0, 8)}</p>
-      <p className="mt-1 text-xs text-ink/50">
+      <p className="mt-1 text-xs text-ink/70">
         {dateOf(project.createdAt)} · contractor {project.contractorId.slice(0, 8)}
       </p>
     </div>
@@ -100,7 +100,7 @@ function MilestoneListWith({ milestones, render }) {
               <p className="font-semibold">
                 {milestone.sequence}. {milestone.title}
               </p>
-              <p className="mt-1 text-xs text-ink/60">
+              <p className="mt-1 text-xs text-ink/70">
                 {money(milestone.amount)} · {milestone.proofs?.length || 0} proof file(s)
               </p>
             </div>
@@ -291,12 +291,14 @@ export function HomeownerProjects() {
           >
             <input
               className="cc-input w-full"
+              aria-label="Issue title"
               placeholder="Issue title"
               value={issue.projectId === project.id ? issue.title : ''}
               onChange={(event) => setIssue({ ...issue, projectId: project.id, title: event.target.value })}
             />
             <input
               className="cc-input w-full"
+              aria-label="Issue description"
               placeholder="Describe the issue"
               value={issue.projectId === project.id ? issue.description : ''}
               onChange={(event) => setIssue({ ...issue, projectId: project.id, description: event.target.value })}
@@ -429,12 +431,14 @@ export function ContractorProjects() {
                       }}
                     >
                       <input
+                        aria-label={`Proof caption for ${milestone.title || 'stage'}`}
                         className="cc-input w-full text-xs"
                         placeholder="Proof caption"
                         value={form.caption}
                         onChange={(event) => setProofForms({ ...proofForms, [milestone.id]: { ...form, caption: event.target.value } })}
                       />
                       <input
+                        aria-label={`Proof image for ${milestone.title || 'stage'}`}
                         className="w-full text-xs"
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -479,12 +483,14 @@ export function ContractorProjects() {
           >
             <input
               className="cc-input w-full"
+              aria-label="Issue title"
               placeholder="Issue title"
               value={issue.projectId === project.id ? issue.title : ''}
               onChange={(event) => setIssue({ ...issue, projectId: project.id, title: event.target.value })}
             />
             <input
               className="cc-input w-full"
+              aria-label="Issue description"
               placeholder="Describe the issue"
               value={issue.projectId === project.id ? issue.description : ''}
               onChange={(event) => setIssue({ ...issue, projectId: project.id, description: event.target.value })}
@@ -584,6 +590,7 @@ export function AdminProjects() {
                 }}
               >
                 <select
+                  aria-label={`Status for project ${project.title || project.id}`}
                   className="cc-input"
                   value={statuses[project.id] || 'active'}
                   onChange={(event) => setStatuses({ ...statuses, [project.id]: event.target.value })}
@@ -623,6 +630,7 @@ export function AdminProjects() {
                   }}
                 >
                   <select
+                    aria-label={`Resolution status for ${item.title}`}
                     className="cc-input"
                     value={form.status}
                     onChange={(event) => setResolutions({ ...resolutions, [item.id]: { ...form, status: event.target.value } })}
@@ -632,6 +640,7 @@ export function AdminProjects() {
                     <option value="closed">closed</option>
                   </select>
                   <input
+                    aria-label={`Resolution notes for ${item.title}`}
                     className="cc-input w-full"
                     placeholder="Resolution notes"
                     value={form.resolution}
@@ -647,7 +656,7 @@ export function AdminProjects() {
 
       <section className="cc-card p-6">
         <h2 className="font-display text-xl">Fee ledger</h2>
-        <p className="mt-1 text-xs text-ink/60">Append-only. Corrections add a new row and never alter the original.</p>
+        <p className="mt-1 text-xs text-ink/70">Append-only. Corrections add a new row and never alter the original.</p>
         <div className="mt-4 space-y-4">
           {fees.length === 0 ? <EmptyState>No fees recorded yet.</EmptyState> : null}
           {fees.map((fee) => {
@@ -657,7 +666,7 @@ export function AdminProjects() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="text-sm">
                     <p className="font-semibold">{fee.payerRole} fee · {money(fee.amount)}</p>
-                    <p className="mt-1 text-xs text-ink/60">
+                    <p className="mt-1 text-xs text-ink/70">
                       Rate {percent(fee.rate)} · created {dateOf(fee.createdAt)}
                     </p>
                   </div>
@@ -679,6 +688,7 @@ export function AdminProjects() {
                   }}
                 >
                   <input
+                    aria-label="Corrected fee amount"
                     className="cc-input"
                     type="number"
                     min="0"
@@ -687,6 +697,7 @@ export function AdminProjects() {
                     onChange={(event) => setCorrections({ ...corrections, [fee.id]: { ...form, amount: event.target.value } })}
                   />
                   <input
+                    aria-label="Correction reason"
                     className="cc-input w-full"
                     placeholder="Correction reason"
                     value={form.reason}

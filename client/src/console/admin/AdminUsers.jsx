@@ -138,7 +138,7 @@ export default function AdminUsers() {
                 <tr key={item?.id || index}>
                   <td>
                     <p className="font-semibold">{text(pick(item, ['name', 'email'], shortId(item?.id)))}</p>
-                    <p className="text-xs text-ink/50">{text(pick(item, ['email'], '—'))}</p>
+                    <p className="text-xs text-ink/70">{text(pick(item, ['email'], '—'))}</p>
                   </td>
                   <td>{text(pick(item, ['role'], '—'))}</td>
                   <td><Badge status={pick(item, ['status'], '')} /></td>
@@ -159,14 +159,14 @@ export default function AdminUsers() {
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <Panel title="Account details" loading={detail.loading} error={detail.error}>
             <dl className="cc-facts text-sm">
-              <div><dt className="text-xs text-ink/50">Name</dt><dd>{text(pick(user, ['name'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Email</dt><dd>{text(pick(user, ['email'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Phone</dt><dd>{text(pick(user, ['phone'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Role</dt><dd>{text(pick(user, ['role'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Status</dt><dd><Badge status={pick(user, ['status'], '')} /></dd></div>
-              <div><dt className="text-xs text-ink/50">Associated contractor</dt><dd>{text(pick(user, ['contractorId', 'contractor?.id'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Last seen</dt><dd>{dateOf(pick(user, ['lastLoginAt', 'lastSeenAt'], null), true)}</dd></div>
-              <div><dt className="text-xs text-ink/50">Permissions / roles</dt><dd>{permissions.length ? permissions.map((item) => text(item)).join(', ') : '—'}</dd></div>
+              <div><dt className="text-xs text-ink/70">Name</dt><dd>{text(pick(user, ['name'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Email</dt><dd>{text(pick(user, ['email'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Phone</dt><dd>{text(pick(user, ['phone'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Role</dt><dd>{text(pick(user, ['role'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Status</dt><dd><Badge status={pick(user, ['status'], '')} /></dd></div>
+              <div><dt className="text-xs text-ink/70">Associated contractor</dt><dd>{text(pick(user, ['contractorId', 'contractor?.id'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Last seen</dt><dd>{dateOf(pick(user, ['lastLoginAt', 'lastSeenAt'], null), true)}</dd></div>
+              <div><dt className="text-xs text-ink/70">Permissions / roles</dt><dd>{permissions.length ? permissions.map((item) => text(item)).join(', ') : '—'}</dd></div>
             </dl>
             <p className="cc-note mt-4">Permissions are checked on the server for every API request. This view is display only.</p>
             <div className="mt-6">
@@ -174,7 +174,7 @@ export default function AdminUsers() {
               <RecordList items={activity} emptyMessage="No associated activity recorded." render={(entry, index) => (
                 <>
                   <p className="text-sm">{text(pick(entry, ['description', 'action', 'title'], 'Activity'))}</p>
-                  <p className="mt-1 text-xs text-ink/50">{dateOf(pick(entry, ['createdAt', 'at'], null), true)}</p>
+                  <p className="mt-1 text-xs text-ink/70">{dateOf(pick(entry, ['createdAt', 'at'], null), true)}</p>
                 </>
               )} />
             </div>
@@ -218,7 +218,7 @@ export default function AdminUsers() {
             <div className="mt-5 rounded-sm border border-brass/40 bg-brass/5 p-4 text-sm">
               <p className="font-semibold">Temporary password — shown once</p>
               <p className="mt-2 break-all font-mono text-base">{temporaryPassword}</p>
-              <p className="mt-2 text-xs text-ink/60">
+              <p className="mt-2 text-xs text-ink/70">
                 Share it with the account holder through a secure channel. They must change it before continuing.
               </p>
             </div>

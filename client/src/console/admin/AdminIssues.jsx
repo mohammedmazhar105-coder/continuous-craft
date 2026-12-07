@@ -118,7 +118,7 @@ export default function AdminIssues() {
                     <span className="font-semibold">{text(pick(issue, ['title'], 'Issue'))}</span>
                     <Badge status={pick(issue, ['status'], '')} />
                   </span>
-                  <span className="mt-1 block text-xs text-ink/60">
+                  <span className="mt-1 block text-xs text-ink/70">
                     Project {shortId(pick(issue, ['projectId'], '—'))} · milestone {shortId(pick(issue, ['milestoneId'], '—'))} · raised by{' '}
                     {text(pick(issue, ['raisedBy', 'raiserName'], '—'))}
                   </span>
@@ -133,18 +133,18 @@ export default function AdminIssues() {
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <Panel title={text(pick(selected, ['title'], 'Issue'))} loading={projectDetail.loading && Boolean(selected.projectId)} error={projectDetail.error}>
             <dl className="cc-facts text-sm">
-              <div><dt className="text-xs text-ink/50">Status</dt><dd><Badge status={pick(selected, ['status'], '')} /></dd></div>
-              <div><dt className="text-xs text-ink/50">Project</dt><dd>{shortId(pick(selected, ['projectId'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Milestone</dt><dd>{shortId(pick(selected, ['milestoneId'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Raised by</dt><dd>{text(pick(selected, ['raisedBy', 'raiserName'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Assigned admin</dt><dd>{text(pick(selected, ['assignedAdminId', 'assignedAdmin?.email'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Raised at</dt><dd>{dateOf(pick(selected, ['createdAt'], null), true)}</dd></div>
-              <div><dt className="text-xs text-ink/50">Frozen milestone state</dt><dd>{text(frozen)}</dd></div>
+              <div><dt className="text-xs text-ink/70">Status</dt><dd><Badge status={pick(selected, ['status'], '')} /></dd></div>
+              <div><dt className="text-xs text-ink/70">Project</dt><dd>{shortId(pick(selected, ['projectId'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Milestone</dt><dd>{shortId(pick(selected, ['milestoneId'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Raised by</dt><dd>{text(pick(selected, ['raisedBy', 'raiserName'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Assigned admin</dt><dd>{text(pick(selected, ['assignedAdminId', 'assignedAdmin?.email'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Raised at</dt><dd>{dateOf(pick(selected, ['createdAt'], null), true)}</dd></div>
+              <div><dt className="text-xs text-ink/70">Frozen milestone state</dt><dd>{text(frozen)}</dd></div>
             </dl>
             <p className="mt-4 text-sm">{text(pick(selected, ['description'], '—'))}</p>
-            <p className="mt-2 text-xs text-ink/60">Scope: {text(pick(selected, ['scope'], pick(projectData, ['agreement', 'scopeSummary'], '—')))}</p>
+            <p className="mt-2 text-xs text-ink/70">Scope: {text(pick(selected, ['scope'], pick(projectData, ['agreement', 'scopeSummary'], '—')))}</p>
             {asList(selected.proofs).length ? (
-              <ul className="mt-3 space-y-1 text-xs text-ink/60">
+              <ul className="mt-3 space-y-1 text-xs text-ink/70">
                 {asList(selected.proofs).map((proof, index) => (
                   <li key={proof?.id || index}>Proof {shortId(proof?.id)} · {text(pick(proof, ['caption'], 'No caption'))} · {dateOf(pick(proof, ['createdAt'], null), true)}</li>
                 ))}
@@ -159,7 +159,7 @@ export default function AdminIssues() {
               <RecordList items={selected.decisionHistory || selected.history} emptyMessage="No decisions recorded yet." render={(entry, index) => (
                 <>
                   <p className="text-sm">{text(pick(entry, ['decision', 'action'], 'Decision'))} · {text(pick(entry, ['reason'], '—'))}</p>
-                  <p className="mt-1 text-xs text-ink/50">{dateOf(pick(entry, ['createdAt', 'at'], null), true)} {entry?.amount ? `· ${money(entry.amount)}` : ''}</p>
+                  <p className="mt-1 text-xs text-ink/70">{dateOf(pick(entry, ['createdAt', 'at'], null), true)} {entry?.amount ? `· ${money(entry.amount)}` : ''}</p>
                 </>
               )} />
             </div>

@@ -47,7 +47,7 @@ export default function SupportPanel({ onNavigate }) {
               <p className="font-semibold">{text(pick(issue, ['title'], 'Issue'))}</p>
               <Badge status={pick(issue, ['status'], '')} />
             </div>
-            <p className="mt-1 text-xs text-ink/60">Project {shortId(pick(issue, ['projectId'], '—'))} · milestone {shortId(pick(issue, ['milestoneId'], '—'))}</p>
+            <p className="mt-1 text-xs text-ink/70">Project {shortId(pick(issue, ['projectId'], '—'))} · milestone {shortId(pick(issue, ['milestoneId'], '—'))}</p>
             <p className="mt-2 text-sm">{text(pick(issue, ['description'], '—'))}</p>
             {issue?.resolution ? <p className="mt-2 text-xs text-forest">Resolution: {text(issue.resolution)}</p> : null}
             {issue?.history?.length ? (
@@ -88,7 +88,7 @@ export default function SupportPanel({ onNavigate }) {
         </Panel>
         <section className="cc-card p-6">
           <h3 className="font-display text-lg">Contacting Continuous Craft</h3>
-          <p className="mt-2 text-sm text-ink/60">
+          <p className="mt-2 text-sm text-ink/70">
             Project-related questions and disputes should be recorded against the project as an issue so the team has the
             agreement, milestone and proof context. Use in-app messages for contractor conversations.
           </p>

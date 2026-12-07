@@ -84,7 +84,7 @@ export default function ReviewsPanel() {
             {eligibleRows.map((item, index) => (
               <li className="cc-record" key={eligibleKey(item) || index}>
                 <p className="font-semibold">{eligibleLabel(item)}</p>
-                <p className="mt-1 text-xs text-ink/60">Contractor {text(pick(item, ['contractorName', 'contractor?.businessName'], '—'))}</p>
+                <p className="mt-1 text-xs text-ink/70">Contractor {text(pick(item, ['contractorName', 'contractor?.businessName'], '—'))}</p>
                 <button className="cc-btn-ghost mt-3 text-xs" onClick={() => selectEligible(eligibleKey(item))} type="button">Write review</button>
               </li>
             ))}
@@ -159,8 +159,8 @@ function ReviewList({ reviewRows, onEdit }) {
               <Badge status={status} />
             </div>
             <p className="mt-1 text-sm">{text(pick(review, ['comment'], '—'))}</p>
-            <p className="mt-1 text-xs text-ink/50">{dateOf(pick(review, ['createdAt'], null), true)}</p>
-            <p className="mt-1 text-xs text-ink/60">Public visibility: {review?.published || review?.isPublished ? 'Published' : 'Not published'}</p>
+            <p className="mt-1 text-xs text-ink/70">{dateOf(pick(review, ['createdAt'], null), true)}</p>
+            <p className="mt-1 text-xs text-ink/70">Public visibility: {review?.published || review?.isPublished ? 'Published' : 'Not published'}</p>
             {canEdit ? (
               <button
                 className="cc-btn-ghost mt-3 text-xs"

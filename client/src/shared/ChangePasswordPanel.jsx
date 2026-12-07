@@ -94,7 +94,7 @@ export function ChangePasswordScreen({ session, onChanged, logout }) {
     <main className="mx-auto w-full max-w-xl px-6 py-16">
       <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Continuous Craft</p>
       <h1 className="mt-3 font-display text-3xl text-ink">Set a new password</h1>
-      <p className="mt-2 text-sm text-ink/60">
+      <p className="mt-2 text-sm text-ink/70">
         {session?.email ? `${session.email} · ` : ''}
         A temporary password was issued for this account. Choose a new password before continuing.
       </p>

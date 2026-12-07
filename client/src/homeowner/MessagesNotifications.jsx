@@ -137,7 +137,7 @@ export function MessagesPanel({ role = 'homeowner', initialThreadId = '', onSele
                 type="button"
               >
                 <span className="block text-sm font-semibold">{threadSubject(item)}</span>
-                <span className="mt-1 block text-xs text-ink/50">{dateOf(pick(item, ['lastMessageAt', 'updatedAt'], null), true)}</span>
+                <span className="mt-1 block text-xs text-ink/70">{dateOf(pick(item, ['lastMessageAt', 'updatedAt'], null), true)}</span>
               </button>
             </li>
           ))}
@@ -164,7 +164,7 @@ export function MessagesPanel({ role = 'homeowner', initialThreadId = '', onSele
           <RecordList items={messages} emptyMessage="No messages in this thread yet." render={(message, index) => (
             <>
               <p className="text-sm"><strong>{text(pick(message, ['senderName', 'senderRole', 'sender'], 'Participant'))}:</strong> {text(pick(message, ['body', 'message', 'text'], '—'))}</p>
-              <p className="mt-1 text-xs text-ink/50">{dateOf(pick(message, ['createdAt', 'at'], null), true)}</p>
+              <p className="mt-1 text-xs text-ink/70">{dateOf(pick(message, ['createdAt', 'at'], null), true)}</p>
             </>
           )} />
           <form className="mt-4 space-y-3 border-t border-outline-variant pt-4" onSubmit={sendReply}>
@@ -257,7 +257,7 @@ export function NotificationsPanel({ role = 'homeowner', onNavigate }) {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <p className="font-semibold">{text(pick(item, ['title', 'message', 'body'], 'Notification'))}</p>
-                    <p className="mt-1 text-xs text-ink/50">{dateOf(pick(item, ['createdAt'], null), true)}</p>
+                    <p className="mt-1 text-xs text-ink/70">{dateOf(pick(item, ['createdAt'], null), true)}</p>
                   </div>
                   <Badge status={isRead ? 'read' : 'unread'} />
                 </div>

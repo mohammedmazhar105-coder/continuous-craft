@@ -149,7 +149,7 @@ export default function AdminFinance() {
                     <p className="font-semibold">{text(pick(fee, ['payerRole'], 'Fee'))} · {money(pick(fee, ['amount'], null))}</p>
                     <Badge status={pick(fee, ['status'], '')} />
                   </div>
-                  <p className="mt-1 text-xs text-ink/60">
+                  <p className="mt-1 text-xs text-ink/70">
                     Rate {text(pick(fee, ['rate'], '—'))} · project {shortId(pick(fee, ['projectId'], '—'))} · {dateOf(pick(fee, ['createdAt'], null), true)}
                   </p>
                   {fee?.correctsId ? <p className="mt-1 text-xs text-brass">Correction of fee {shortId(fee.correctsId)}</p> : null}

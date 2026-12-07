@@ -56,7 +56,7 @@ export function useSavedContractors() {
 export function SaveContractorButton({ contractorId, savedIds = [], onToggle, busy = false, variant = 'public' }) {
   const saved = savedIds.map(String).includes(String(contractorId));
   const className = variant === 'public'
-    ? 'inline-flex items-center gap-1 rounded-lg border border-secondary px-space-sm py-2 font-label-md text-secondary transition-colors hover:bg-secondary hover:text-on-secondary'
+    ? 'inline-flex min-h-11 items-center gap-1 rounded-lg border border-secondary px-space-sm py-2 font-label-md text-secondary transition-colors hover:bg-secondary hover:text-on-secondary'
     : 'cc-btn-ghost text-xs';
   return (
     <button
@@ -105,7 +105,7 @@ export function SavedContractorsPanel({ onOpenContractor }) {
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="font-semibold">{text(pick(contractor, ['businessName', 'name'], `Contractor ${shortId(id)}`))}</p>
-                    <p className="mt-1 text-xs text-ink/60">Saved {dateOf(pick(item, ['savedAt', 'createdAt'], null), true)}</p>
+                    <p className="mt-1 text-xs text-ink/70">Saved {dateOf(pick(item, ['savedAt', 'createdAt'], null), true)}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {onOpenContractor && id ? (
@@ -115,11 +115,11 @@ export function SavedContractorsPanel({ onOpenContractor }) {
                   </div>
                 </div>
                 {quote ? (
-                  <p className="mt-2 text-xs text-ink/60">
+                  <p className="mt-2 text-xs text-ink/70">
                     Saved quote: {money(pick(quote, ['amount'], null))} · {text(pick(quote, ['packageLevel'], '—'))} ·{' '}
                     <Badge status={pick(quote, ['status', 'homeownerDecision'], '')} />
                   </p>
-                ) : <p className="mt-2 text-xs text-ink/50">No quote saved with this contractor.</p>}
+                ) : <p className="mt-2 text-xs text-ink/70">No quote saved with this contractor.</p>}
               </li>
             );
           })}

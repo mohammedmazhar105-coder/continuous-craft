@@ -167,7 +167,7 @@ export default function AdminVerification() {
               <span>{text(pick(profile, ['businessName', 'name'], `Contractor ${shortId(profile?.id)}`))}</span>
               <Badge status={pick(profile, ['verificationStatus', 'approvalStatus', 'status'], '')} />
             </span>
-            <span className="mt-1 block text-xs text-ink/50">Level {text(pick(profile, ['verificationLevel', 'level'], '—'))} · submitted {dateOf(pick(profile, ['submittedAt', 'createdAt'], null), true)}</span>
+            <span className="mt-1 block text-xs text-ink/70">Level {text(pick(profile, ['verificationLevel', 'level'], '—'))} · submitted {dateOf(pick(profile, ['submittedAt', 'createdAt'], null), true)}</span>
           </button>
         )} />
       </Panel>
@@ -176,14 +176,14 @@ export default function AdminVerification() {
         <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
           <Panel title={`Review ${text(pick(selected, ['businessName', 'name'], shortId(selected.id)))}`} description="Private details shown only to authorized admins.">
             <dl className="cc-facts text-sm">
-              <div><dt className="text-xs text-ink/50">Business</dt><dd>{text(pick(selected, ['businessName', 'name'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Verification level</dt><dd>{text(pick(selected, ['verificationLevel', 'level'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Private phone</dt><dd>{text(pick(selected, ['phone'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Private UPI</dt><dd>{text(pick(selected, ['upiId'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Business</dt><dd>{text(pick(selected, ['businessName', 'name'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Verification level</dt><dd>{text(pick(selected, ['verificationLevel', 'level'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Private phone</dt><dd>{text(pick(selected, ['phone'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Private UPI</dt><dd>{text(pick(selected, ['upiId'], '—'))}</dd></div>
               <div>
-                <dt className="text-xs text-ink/50">Udyam number</dt>
+                <dt className="text-xs text-ink/70">Udyam number</dt>
                 <dd>{text(pick(selected, ['udyamNumber'], '—'))}</dd>
-                <dd className="mt-1 text-xs text-ink/50">
+                <dd className="mt-1 text-xs text-ink/70">
                   {selected.udyamChecked
                     ? `Checked${selected.udyamCheckedByEmail ? ` by ${selected.udyamCheckedByEmail}` : ''}${selected.udyamCheckedAt ? ` on ${dateOf(selected.udyamCheckedAt, true)}` : ''}`
                     : 'Not checked'}
@@ -194,9 +194,9 @@ export default function AdminVerification() {
                   </button>
                 ) : null}
               </div>
-              <div><dt className="text-xs text-ink/50">Areas served</dt><dd>{text(pick(selected, ['areasServed'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Specialities</dt><dd>{text(pick(selected, ['specialities'], '—'))}</dd></div>
-              <div><dt className="text-xs text-ink/50">Private references</dt><dd>{text(pick(selected, ['references'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Areas served</dt><dd>{text(pick(selected, ['areasServed'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Specialities</dt><dd>{text(pick(selected, ['specialities'], '—'))}</dd></div>
+              <div><dt className="text-xs text-ink/70">Private references</dt><dd>{text(pick(selected, ['references'], '—'))}</dd></div>
             </dl>
             <DetailsToggle label="View private documents metadata" value={{
               idProof: selected.idProof || selected.idProofUrl || selected.documents,
@@ -251,8 +251,8 @@ export default function AdminVerification() {
               <RecordList items={history.data?.history || history.data} emptyMessage="No verification decisions recorded." render={(entry, index) => (
                 <>
                   <p className="text-sm">{text(pick(entry, ['decision', 'action', 'status'], 'Decision recorded'))}</p>
-                  <p className="mt-1 text-xs text-ink/50">{dateOf(pick(entry, ['createdAt', 'at'], null), true)} · {text(pick(entry, ['actorEmail', 'adminEmail'], '—'))}</p>
-                  {entry?.notes ? <p className="mt-1 text-xs text-ink/60">{text(entry.notes)}</p> : null}
+                  <p className="mt-1 text-xs text-ink/70">{dateOf(pick(entry, ['createdAt', 'at'], null), true)} · {text(pick(entry, ['actorEmail', 'adminEmail'], '—'))}</p>
+                  {entry?.notes ? <p className="mt-1 text-xs text-ink/70">{text(entry.notes)}</p> : null}
                 </>
               )} />
             </Panel>

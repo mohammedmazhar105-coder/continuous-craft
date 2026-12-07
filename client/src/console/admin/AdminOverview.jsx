@@ -32,7 +32,7 @@ export default function AdminOverview({ onNavigate }) {
         <div className="cc-grid">
           {METRICS.map(([key, label, target]) => (
             <button className="cc-stat text-left" key={key} onClick={() => onNavigate?.(target)} type="button">
-              <span className="text-xs text-ink/50">{label}</span>
+              <span className="text-xs text-ink/70">{label}</span>
               <span className="cc-stat-value">{text(countOf(data[key]))}</span>
               <span className="mt-1 block text-xs text-secondary">Open {target.replace('Ops', '')} →</span>
             </button>

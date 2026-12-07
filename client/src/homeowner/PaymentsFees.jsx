@@ -39,12 +39,12 @@ export default function PaymentsFeesPanel() {
                     <Badge status={pick(payment, ['status'], '')} />
                   </div>
                   <dl className="cc-facts mt-3 text-xs">
-                    <div><dt className="text-ink/50">Stage</dt><dd>{text(pick(payment, ['milestoneId', 'stage'], '—'))}</dd></div>
-                    <div><dt className="text-ink/50">UPI reference</dt><dd>{text(pick(payment, ['upiRef', 'upiReference'], '—'))}</dd></div>
-                    <div><dt className="text-ink/50">Recorded</dt><dd>{dateOf(pick(payment, ['createdAt'], null), true)}</dd></div>
-                    <div><dt className="text-ink/50">Project</dt><dd>{shortId(pick(payment, ['projectId'], '—'))}</dd></div>
+                    <div><dt className="text-ink/70">Stage</dt><dd>{text(pick(payment, ['milestoneId', 'stage'], '—'))}</dd></div>
+                    <div><dt className="text-ink/70">UPI reference</dt><dd>{text(pick(payment, ['upiRef', 'upiReference'], '—'))}</dd></div>
+                    <div><dt className="text-ink/70">Recorded</dt><dd>{dateOf(pick(payment, ['createdAt'], null), true)}</dd></div>
+                    <div><dt className="text-ink/70">Project</dt><dd>{shortId(pick(payment, ['projectId'], '—'))}</dd></div>
                   </dl>
-                  <p className="mt-2 text-xs text-ink/60">
+                  <p className="mt-2 text-xs text-ink/70">
                     Contractor confirmation:{' '}
                     {payment?.confirmation
                       ? `${text(pick(payment.confirmation, ['status'], 'recorded'))}${payment.confirmation.note ? ` · ${text(payment.confirmation.note)}` : ''}`
@@ -84,9 +84,9 @@ export default function PaymentsFeesPanel() {
                     <p className="font-semibold">{text(pick(fee, ['payerRole'], 'Fee'))} · {money(pick(fee, ['amount'], null))}</p>
                     <Badge status={pick(fee, ['status'], '')} />
                   </div>
-                  <p className="mt-1 text-xs text-ink/60">Rate {text(pick(fee, ['rate'], '—'))} · {dateOf(pick(fee, ['createdAt'], null), true)}</p>
+                  <p className="mt-1 text-xs text-ink/70">Rate {text(pick(fee, ['rate'], '—'))} · {dateOf(pick(fee, ['createdAt'], null), true)}</p>
                   {fee?.correctsId ? <p className="mt-1 text-xs text-brass">Correction of fee {shortId(fee.correctsId)}</p> : null}
-                  {fee?.reason ? <p className="mt-1 text-xs text-ink/60">Reason: {text(fee.reason)}</p> : null}
+                  {fee?.reason ? <p className="mt-1 text-xs text-ink/70">Reason: {text(fee.reason)}</p> : null}
                   {fee?.projectSnapshot ? (
                     <details className="cc-details">
                       <summary>Project snapshot at recording</summary>

@@ -116,7 +116,7 @@ export function Panel({ title, description, action, loading, error, empty, empty
         <div className="mb-4 flex flex-wrap items-start justify-between gap-3 border-b border-line pb-4">
           <div>
             {title ? <h2 className="font-display text-xl text-ink">{title}</h2> : null}
-            {description ? <p className="mt-1 text-xs text-ink/60">{description}</p> : null}
+            {description ? <p className="mt-1 text-xs text-ink/70">{description}</p> : null}
           </div>
           {action}
         </div>
@@ -151,7 +151,7 @@ export function Field({ label, children, hint, htmlFor }) {
     <label className="block" htmlFor={htmlFor}>
       <span className="cc-label">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-xs text-ink/50">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-xs text-ink/70">{hint}</span> : null}
     </label>
   );
 }
@@ -161,7 +161,7 @@ export function FactList({ facts }) {
     <dl className="cc-facts text-sm">
       {facts.filter(Boolean).map(([label, value, key]) => (
         <div key={key || label}>
-          <dt className="text-xs text-ink/50">{label}</dt>
+          <dt className="text-xs text-ink/70">{label}</dt>
           <dd className="mt-0.5 break-words font-medium text-ink">{value === undefined || value === null || value === '' ? '—' : value}</dd>
         </div>
       ))}
@@ -191,7 +191,7 @@ export function Pagination({ pagination, onPageChange, loading = false }) {
   const disabled = loading || totalPages <= 1;
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm">
-      <p className="text-xs text-ink/60">
+      <p className="text-xs text-ink/70">
         Page {page} of {Math.max(totalPages, 1)} · {total} record{total === 1 ? '' : 's'}
       </p>
       <div className="flex gap-2">
@@ -224,7 +224,7 @@ export function ProposedFeesNotice({ detail }) {
         Proposed 5% homeowner / 10% contractor, subject to commercial and CA validation. Payments are made directly to the
         contractor by UPI. Continuous Craft does not hold funds in escrow and nothing is settled automatically.
       </p>
-      {detail ? <p className="mt-2 text-xs text-ink/60">{detail}</p> : null}
+      {detail ? <p className="mt-2 text-xs text-ink/70">{detail}</p> : null}
     </div>
   );
 }

@@ -58,7 +58,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
                 ? `, ${pick(account, ['name', 'fullName'], session?.name || session?.email)}`
                 : ''}
             </h2>
-            <p className="mt-2 text-sm text-ink/60">
+            <p className="mt-2 text-sm text-ink/70">
               {text(pick(account, ['email'], session?.email))} · {text(pick(account, ['phone'], '—'))}
             </p>
           </div>
@@ -73,7 +73,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
           <div className="cc-grid mt-6">
             {stats.map(([label, value]) => (
               <div className="cc-stat" key={label}>
-                <p className="text-xs text-ink/50">{label}</p>
+                <p className="text-xs text-ink/70">{label}</p>
                 <p className="cc-stat-value">{Number.isFinite(value) ? value : 0}</p>
               </div>
             ))}
@@ -96,11 +96,11 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold">{text(pick(project, ['title', 'briefTitle'], projectRef(project)))}</p>
-                      <p className="mt-1 text-xs text-ink/60">Ref {projectRef(project)} · {contractorName(project)}</p>
+                      <p className="mt-1 text-xs text-ink/70">Ref {projectRef(project)} · {contractorName(project)}</p>
                     </div>
                     <Badge status={pick(project, ['status'], '')} />
                   </div>
-                  <p className="mt-2 text-xs text-ink/60">
+                  <p className="mt-2 text-xs text-ink/70">
                     Agreed {money(pick(project, ['agreedAmount', 'amount'], null))} · Next milestone{' '}
                     {text(pick(project, ['nextMilestone', 'nextMilestoneTitle'], pick(project?.nextMilestone, ['title'], '—')))}
                   </p>
@@ -116,7 +116,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
         <section className="cc-card p-6">
           <div className="mb-4 border-b border-line pb-4">
             <h3 className="font-display text-xl">Awaiting your action</h3>
-            <p className="mt-1 text-xs text-ink/60">Items the API marks as requiring a homeowner decision.</p>
+            <p className="mt-1 text-xs text-ink/70">Items the API marks as requiring a homeowner decision.</p>
           </div>
           {loading ? <p className="cc-loading" role="status">Loading actions…</p> : null}
           {!loading && awaitingAction.length === 0 ? <div className="cc-empty">Nothing is awaiting your action.</div> : null}
@@ -127,7 +127,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold">{text(pick(item, ['title', 'label', 'description'], 'Action required'))}</p>
-                      <p className="mt-1 text-xs text-ink/60">{text(pick(item, ['detail', 'message'], ''))}</p>
+                      <p className="mt-1 text-xs text-ink/70">{text(pick(item, ['detail', 'message'], ''))}</p>
                     </div>
                     <Badge status={pick(item, ['status'], '')} />
                   </div>
@@ -152,7 +152,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
               {quotes.map((quote, index) => (
                 <li className="cc-record" key={quote?.id || index}>
                   <p className="font-semibold">{contractorName(quote)}</p>
-                  <p className="mt-1 text-xs text-ink/60">
+                  <p className="mt-1 text-xs text-ink/70">
                     {money(pick(quote, ['amount', 'totalAmount'], null))} · valid until {dateOf(pick(quote, ['validUntil'], null))}
                   </p>
                   <button className="mt-2 text-xs font-semibold text-secondary" onClick={() => go('quotes')} type="button">Review quote</button>
@@ -175,7 +175,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold">{text(pick(milestone, ['title', 'name'], 'Milestone'))}</p>
-                      <p className="mt-1 text-xs text-ink/60">
+                      <p className="mt-1 text-xs text-ink/70">
                         Ref {pick(milestone, ['projectReference', 'reference'], milestone?.projectId ? shortId(milestone.projectId) : '—')} · due {dateOf(pick(milestone, ['dueDate', 'expectedDate'], null))}
                       </p>
                     </div>
@@ -205,7 +205,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
               {activity.map((entry, index) => (
                 <li className="cc-record" key={entry?.id || index}>
                   <p className="text-sm">{text(pick(entry, ['description', 'title', 'action'], 'Activity recorded'))}</p>
-                  <p className="mt-1 text-xs text-ink/50">
+                  <p className="mt-1 text-xs text-ink/70">
                     {entry?.actorName ? `${text(entry.actorName)}${entry?.actorRole ? ` · ${text(entry.actorRole)}` : ''} · ` : ''}
                     {dateOf(pick(entry, ['createdAt', 'at', 'timestamp'], null), true)}
                   </p>
@@ -228,7 +228,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
                 {unread.map((item, index) => (
                   <li className="cc-record" key={item?.id || index}>
                     <p className="text-sm">{text(pick(item, ['title', 'message', 'body'], 'Notification'))}</p>
-                    <p className="mt-1 text-xs text-ink/50">{dateOf(pick(item, ['createdAt'], null), true)}</p>
+                    <p className="mt-1 text-xs text-ink/70">{dateOf(pick(item, ['createdAt'], null), true)}</p>
                   </li>
                 ))}
               </ul>
@@ -238,7 +238,7 @@ export default function HomeownerDashboard({ session, summary, loading, error, o
 
           <section className="cc-card p-6">
             <h3 className="font-display text-xl">Support</h3>
-            <p className="mt-2 text-sm text-ink/60">
+            <p className="mt-2 text-sm text-ink/70">
               {text(pick(support, ['message', 'description'], 'Project-related issues are recorded against the project and reviewed by the Continuous Craft team.'))}
             </p>
             <button className="cc-btn-ghost mt-4" onClick={() => go('support')} type="button">Open support &amp; issues</button>

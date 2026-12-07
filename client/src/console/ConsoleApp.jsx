@@ -68,7 +68,7 @@ const STATUS_STYLES = {
 
 function Badge({ status }) {
   return (
-    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${STATUS_STYLES[status] || 'bg-limestone text-ink/60'}`}>
+    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${STATUS_STYLES[status] || 'bg-limestone text-ink/70'}`}>
       {status}
     </span>
   );
@@ -79,7 +79,7 @@ function Field({ label, children, hint }) {
     <label className="block">
       <span className="cc-label">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-xs text-ink/50">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-xs text-ink/70">{hint}</span> : null}
     </label>
   );
 }
@@ -90,7 +90,7 @@ function FieldError({ message }) {
 
 function EmptyState({ children }) {
   return (
-    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/60">
+    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/70">
       {children}
     </div>
   );
@@ -154,7 +154,7 @@ function Login({ onLogin }) {
       <div className="w-full max-w-md">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Continuous Craft</p>
         <h1 className="mt-3 font-display text-4xl text-ink">Sign in</h1>
-        <p className="mt-2 text-sm text-ink/60">Admin and contractor access.</p>
+        <p className="mt-2 text-sm text-ink/70">Admin and contractor access.</p>
         <form className="cc-card mt-8 space-y-5 p-6" onSubmit={submit}>
           <Field label="Email">
             <input aria-invalid={Boolean(emailError)} className="cc-input" onChange={(e) => setEmail(e.target.value)} required type="email" value={email} />
@@ -179,7 +179,7 @@ function Header({ session, logout, label }) {
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Continuous Craft</p>
         <h1 className="mt-2 font-display text-4xl text-ink">{label}</h1>
-        <p className="mt-1 text-sm text-ink/60">
+        <p className="mt-1 text-sm text-ink/70">
           {session.email} · Direct UPI payments, stage by stage.
         </p>
       </div>
@@ -234,14 +234,14 @@ function PhotoList({ photos }) {
           {photo.url ? (
             <img alt={photo.caption || 'Uploaded photo'} className="h-36 w-full object-cover" src={photo.url} />
           ) : (
-            <div className="flex h-36 items-center justify-center bg-limestone text-xs text-ink/50">Private ID proof stored</div>
+            <div className="flex h-36 items-center justify-center bg-limestone text-xs text-ink/70">Private ID proof stored</div>
           )}
           <div className="space-y-1 p-3">
             <div className="flex items-center justify-between gap-2">
               <p className="text-xs font-semibold">{photo.kind}</p>
               <Badge status={photo.approvalStatus} />
             </div>
-            <p className="text-xs text-ink/50">{photo.caption || 'No caption'}</p>
+            <p className="text-xs text-ink/70">{photo.caption || 'No caption'}</p>
             {photo.rejectionReason ? <p className="text-xs text-red-700">{photo.rejectionReason}</p> : null}
           </div>
         </li>
@@ -258,7 +258,7 @@ function PackageList({ packages, onEdit }) {
         <li className="flex items-center justify-between gap-4 px-4 py-3" key={pkg.id}>
           <div>
             <p className="text-sm font-semibold">{pkg.name}</p>
-            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink/50">
+            <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink/70">
               <span>{pkg.category} · {pkg.level}</span>
               <Badge status={pkg.approvalStatus} />
               {pkg.hasLiveVersion ? <span>live version available</span> : null}
@@ -589,7 +589,7 @@ export function AdminApp({ session, logout, onSessionChanged }) {
                       type="button"
                     >
                       <span className="block text-sm font-semibold">{contractor.businessName}</span>
-                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/50">
+                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/70">
                         <Badge status={contractor.approvalStatus} />
                         Level {contractor.verificationLevel} · {contractor.status}
                       </span>
@@ -623,7 +623,7 @@ export function AdminApp({ session, logout, onSessionChanged }) {
             <form onSubmit={saveContractor} className="space-y-6">
               <div>
                 <h2 className="font-display text-2xl">{editingContractorId ? 'Edit contractor' : 'New contractor'}</h2>
-                <p className="mt-1 text-xs text-ink/60">
+                <p className="mt-1 text-xs text-ink/70">
                   Every change returns to pending. The approved version stays live until approval.
                 </p>
               </div>
@@ -660,7 +660,7 @@ export function AdminApp({ session, logout, onSessionChanged }) {
               </div>
               <div className="border-t border-line pt-6">
                 <h3 className="text-sm font-semibold">Private details</h3>
-                <p className="mt-1 text-xs text-ink/60">Stored for admin use only. Never shown publicly.</p>
+                <p className="mt-1 text-xs text-ink/70">Stored for admin use only. Never shown publicly.</p>
                 <div className="mt-5 grid gap-5 sm:grid-cols-2">
                   <Field label="Phone" hint={contractorPhoneError ? undefined : '10 digits, optionally prefixed with 0, 91 or +91.'}>
                     <input
@@ -725,7 +725,7 @@ export function AdminApp({ session, logout, onSessionChanged }) {
             <div className="space-y-8">
               <div>
                 <h2 className="font-display text-2xl">Packages</h2>
-                <p className="mt-1 text-xs text-ink/60">
+                <p className="mt-1 text-xs text-ink/70">
                   {contractorForm.id ? 'New packages are pending until an admin approves them.' : 'Select a contractor first.'}
                 </p>
               </div>
@@ -759,7 +759,7 @@ export function AdminApp({ session, logout, onSessionChanged }) {
             <div className="space-y-8">
               <div>
                 <h2 className="font-display text-2xl">Photos</h2>
-                <p className="mt-1 text-xs text-ink/60">Portfolio and material photos are public only after approval. ID proof stays private.</p>
+                <p className="mt-1 text-xs text-ink/70">Portfolio and material photos are public only after approval. ID proof stays private.</p>
               </div>
               <PhotoForm onSubmit={uploadPhoto} disabled={!contractorForm.id} photoForm={photoForm} setPhotoForm={setPhotoForm} />
               <div>
@@ -773,7 +773,7 @@ export function AdminApp({ session, logout, onSessionChanged }) {
             <div className="space-y-8">
               <div>
                 <h2 className="font-display text-2xl">Approval queue</h2>
-                <p className="mt-1 text-xs text-ink/60">Pending submissions from admins and contractors.</p>
+                <p className="mt-1 text-xs text-ink/70">Pending submissions from admins and contractors.</p>
               </div>
               {queue.length === 0 ? (
                 <EmptyState>Nothing pending</EmptyState>
@@ -784,7 +784,7 @@ export function AdminApp({ session, logout, onSessionChanged }) {
                       <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
                           <p className="text-sm font-semibold">{item.data.businessName || item.data.name || item.data.caption || item.type}</p>
-                          <p className="mt-1 text-xs text-ink/50">
+                          <p className="mt-1 text-xs text-ink/70">
                             {item.type} · submitted {item.submittedAt ? new Date(item.submittedAt).toLocaleString() : '—'}
                             {item.hasLiveVersion ? ' · live version available' : ''}
                           </p>
@@ -816,8 +816,8 @@ export function AdminApp({ session, logout, onSessionChanged }) {
                       <li key={entry.id} className="flex flex-wrap gap-2 border-b border-line pb-2 last:border-0">
                         <span>{new Date(entry.changedAt).toLocaleString()}</span>
                         <span>{entry.fromStatus || '—'} → <strong>{entry.toStatus}</strong></span>
-                        <span className="text-ink/50">{entry.actorEmail}</span>
-                        {entry.reason ? <span className="text-ink/50">{entry.reason}</span> : null}
+                        <span className="text-ink/70">{entry.actorEmail}</span>
+                        {entry.reason ? <span className="text-ink/70">{entry.reason}</span> : null}
                       </li>
                     ))}
                   </ol>
@@ -1113,7 +1113,7 @@ export default function ConsoleApp() {
     setSession(null);
   }
 
-  if (session === undefined) return <main className="p-10 text-sm text-ink/60">Loading…</main>;
+  if (session === undefined) return <main className="p-10 text-sm text-ink/70">Loading…</main>;
   if (!session) return <Login onLogin={checkSession} />;
   if (session.mustChangePassword) {
     return <ChangePasswordScreen session={session} onChanged={checkSession} logout={logout} />;

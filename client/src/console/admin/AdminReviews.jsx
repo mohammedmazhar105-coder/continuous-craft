@@ -89,7 +89,7 @@ export default function AdminReviews({ selectedId: linkedId = '' }) {
               <span className="font-semibold">{text(pick(review, ['contractorName'], 'Contractor'))} · {text(pick(review, ['rating'], '—'))} stars</span>
               <Badge status={pick(review, ['status'], '')} />
             </span>
-            <span className="mt-1 block text-xs text-ink/60">{shortId(review?.id)} · submitted {dateOf(pick(review, ['submittedAt'], null), true)}</span>
+            <span className="mt-1 block text-xs text-ink/70">{shortId(review?.id)} · submitted {dateOf(pick(review, ['submittedAt'], null), true)}</span>
           </button>
         )} />
       </Panel>
@@ -97,12 +97,12 @@ export default function AdminReviews({ selectedId: linkedId = '' }) {
       {selected ? (
         <Panel title={`Review ${shortId(selected.id)}`} description="Only published reviews appear on the public contractor profile.">
           <dl className="cc-facts text-sm">
-            <div><dt className="text-xs text-ink/50">Contractor</dt><dd>{text(pick(selected, ['contractorName'], '—'))}</dd></div>
-            <div><dt className="text-xs text-ink/50">Homeowner</dt><dd>{text(pick(selected, ['homeownerName'], '—'))}</dd></div>
-            <div><dt className="text-xs text-ink/50">Rating</dt><dd>{text(pick(selected, ['rating'], '—'))} stars</dd></div>
-            <div><dt className="text-xs text-ink/50">Status</dt><dd><Badge status={pick(selected, ['status'], '')} /></dd></div>
-            <div><dt className="text-xs text-ink/50">Submitted</dt><dd>{dateOf(pick(selected, ['submittedAt'], null), true)}</dd></div>
-            <div><dt className="text-xs text-ink/50">Moderation reason</dt><dd>{text(pick(selected, ['moderationReason'], '—'))}</dd></div>
+            <div><dt className="text-xs text-ink/70">Contractor</dt><dd>{text(pick(selected, ['contractorName'], '—'))}</dd></div>
+            <div><dt className="text-xs text-ink/70">Homeowner</dt><dd>{text(pick(selected, ['homeownerName'], '—'))}</dd></div>
+            <div><dt className="text-xs text-ink/70">Rating</dt><dd>{text(pick(selected, ['rating'], '—'))} stars</dd></div>
+            <div><dt className="text-xs text-ink/70">Status</dt><dd><Badge status={pick(selected, ['status'], '')} /></dd></div>
+            <div><dt className="text-xs text-ink/70">Submitted</dt><dd>{dateOf(pick(selected, ['submittedAt'], null), true)}</dd></div>
+            <div><dt className="text-xs text-ink/70">Moderation reason</dt><dd>{text(pick(selected, ['moderationReason'], '—'))}</dd></div>
           </dl>
           <p className="mt-4 text-sm">{text(pick(selected, ['comment'], '—'))}</p>
           {selected.status === 'pending' ? (

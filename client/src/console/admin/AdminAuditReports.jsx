@@ -72,7 +72,7 @@ export function AuditLogsPanel() {
                           <summary>View change</summary>
                           <pre>{safeJson({ before: entry.before, after: entry.after })}</pre>
                         </details>
-                      ) : <span className="text-xs text-ink/50">No field-level change recorded</span>}
+                      ) : <span className="text-xs text-ink/70">No field-level change recorded</span>}
                     </td>
                   </tr>
                 ))}
@@ -89,7 +89,7 @@ export function AuditLogsPanel() {
 function renderReportValue(value, depth = 0) {
   if (value === undefined || value === null || value === '') return <span>—</span>;
   if (Array.isArray(value)) {
-    if (!value.length) return <span className="text-ink/50">No rows</span>;
+    if (!value.length) return <span className="text-ink/70">No rows</span>;
     return (
       <ul className="space-y-2">
         {value.slice(0, 50).map((item, index) => (
@@ -97,7 +97,7 @@ function renderReportValue(value, depth = 0) {
             {item && typeof item === 'object' ? (
               <dl className="cc-facts text-xs">
                 {Object.entries(item).filter(([key]) => !/password|secret|token/i.test(key)).map(([key, cell]) => (
-                  <div key={key}><dt className="text-ink/50">{key.replaceAll('_', ' ')}</dt><dd>{renderReportValue(cell, depth + 1)}</dd></div>
+                  <div key={key}><dt className="text-ink/70">{key.replaceAll('_', ' ')}</dt><dd>{renderReportValue(cell, depth + 1)}</dd></div>
                 ))}
               </dl>
             ) : <span>{text(item)}</span>}
@@ -111,7 +111,7 @@ function renderReportValue(value, depth = 0) {
     return (
       <dl className="cc-facts text-sm">
         {Object.entries(value).filter(([key]) => !/password|secret|token/i.test(key)).map(([key, cell]) => (
-          <div key={key}><dt className="text-xs text-ink/50">{key.replaceAll('_', ' ')}</dt><dd>{renderReportValue(cell, depth + 1)}</dd></div>
+          <div key={key}><dt className="text-xs text-ink/70">{key.replaceAll('_', ' ')}</dt><dd>{renderReportValue(cell, depth + 1)}</dd></div>
         ))}
       </dl>
     );

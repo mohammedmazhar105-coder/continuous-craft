@@ -87,16 +87,16 @@ export default function ContractorPayments() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div>
                       <p className="font-semibold">{money(pick(payment, ['amount'], null))}</p>
-                      <p className="mt-0.5 text-xs text-ink/60">
+                      <p className="mt-0.5 text-xs text-ink/70">
                         {text(pick(payment, ['milestoneTitle', 'stage'], '—'))} · {shortId(pick(payment, ['projectId'], '—'))}
                       </p>
                     </div>
                     <Badge status={confirmationStatus(payment)}>{confirmed ? 'Confirmed' : 'Awaiting confirmation'}</Badge>
                   </div>
                   <dl className="cc-facts mt-3 text-xs">
-                    <div><dt className="text-ink/50">UPI reference</dt><dd>{text(pick(payment, ['upiRef', 'upiReference'], '—'))}</dd></div>
-                    <div><dt className="text-ink/50">Recorded</dt><dd>{dateOf(pick(payment, ['createdAt'], null), true)}</dd></div>
-                    <div><dt className="text-ink/50">Payment status</dt><dd>{text(pick(payment, ['status'], '—'))}</dd></div>
+                    <div><dt className="text-ink/70">UPI reference</dt><dd>{text(pick(payment, ['upiRef', 'upiReference'], '—'))}</dd></div>
+                    <div><dt className="text-ink/70">Recorded</dt><dd>{dateOf(pick(payment, ['createdAt'], null), true)}</dd></div>
+                    <div><dt className="text-ink/70">Payment status</dt><dd>{text(pick(payment, ['status'], '—'))}</dd></div>
                   </dl>
                   {confirmed ? (
                     <p className="mt-2 text-xs text-forest">

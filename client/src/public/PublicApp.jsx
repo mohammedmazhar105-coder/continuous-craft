@@ -156,7 +156,7 @@ function PublicHeader({ path }) {
           </div>
           <button
             aria-label="Account"
-            className="rounded-full p-space-xs text-secondary-fixed transition-colors hover:text-on-secondary"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-full p-space-xs text-secondary-fixed transition-colors hover:text-on-secondary"
             type="button"
           >
             <Icon name="account_circle" className="text-[24px]" />
@@ -657,7 +657,7 @@ function ContractorListCard({ contractor, savedIds = [], onToggleSave, saving = 
           <span className="font-headline-sm text-secondary">{range || 'No packages yet'}</span>
         </div>
         <Link
-          className="flex h-10 items-center justify-center gap-space-xs rounded-lg bg-secondary px-space-md font-label-md text-on-secondary hover:opacity-95"
+          className="flex min-h-11 items-center justify-center gap-space-xs rounded-lg bg-secondary px-space-md font-label-md text-on-secondary hover:opacity-95"
           to={`/contractors/${contractor.id}`}
         >
           <Icon name="visibility" className="text-[18px]" />
@@ -815,7 +815,7 @@ function ContractorsPage() {
                 <Icon name="photo_camera" className="text-[16px]" />
                 Approved photos
               </span>
-              <span className="ml-auto font-label-subscript text-on-surface-variant">
+              <span aria-live="polite" className="ml-auto font-label-subscript text-on-surface-variant">
                 Showing <strong className="text-on-surface">{filtered.length}</strong> approved contractors
               </span>
             </div>
@@ -1173,21 +1173,21 @@ function ContractorPage({ id }) {
           <SaveContractorButton contractorId={id} savedIds={saved.ids} onToggle={saved.toggle} busy={saved.busyId === String(id)} />
           <ErrorNotice error={saved.error} />
           <Link
-            className="inline-flex items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
+            className="inline-flex min-h-11 items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
             to="#packages"
           >
             <Icon name="inventory_2" className="text-[16px]" />
             Packages
           </Link>
           <Link
-            className="inline-flex items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
+            className="inline-flex min-h-11 items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
             to="#photos"
           >
             <Icon name="photo_camera" className="text-[16px]" />
             Photos
           </Link>
           <Link
-            className="inline-flex items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
+            className="inline-flex min-h-11 items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
             to="/contractors"
           >
             <Icon name="arrow_back" className="text-[16px]" />

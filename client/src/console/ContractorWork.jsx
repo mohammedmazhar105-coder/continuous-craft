@@ -58,7 +58,7 @@ function Field({ label, children, hint }) {
     <label className="block">
       <span className="cc-label">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-xs text-ink/50">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-xs text-ink/70">{hint}</span> : null}
     </label>
   );
 }
@@ -74,7 +74,7 @@ function Notice({ error, notice }) {
 
 function EmptyState({ children }) {
   return (
-    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/60">
+    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/70">
       {children}
     </div>
   );
@@ -90,7 +90,7 @@ function StatusBadge({ status }) {
     accepted: 'bg-forest/15 text-forest', cancelled: 'bg-red-100 text-red-800', ready: 'bg-forest/15 text-forest',
   };
   return (
-    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${palette[status] || 'bg-limestone text-ink/60'}`}>
+    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${palette[status] || 'bg-limestone text-ink/70'}`}>
       {String(status || '—').replaceAll('_', ' ')}
     </span>
   );
@@ -174,7 +174,7 @@ function QuoteForm({ value, onChange, onSubmit, busy, editing, packages }) {
         <Field label="Warranty terms"><input className="cc-input" value={value.warranty} onChange={(e) => onChange({ ...value, warranty: e.target.value })} /></Field>
         <Field label="Labour cost (INR)"><input className="cc-input" type="number" min="0" step="0.01" value={value.labourCost} onChange={(e) => onChange({ ...value, labourCost: Number(e.target.value) })} required /></Field>
         <Field label="Material cost (INR)"><input className="cc-input" type="number" min="0" step="0.01" value={value.materialCost} onChange={(e) => onChange({ ...value, materialCost: Number(e.target.value) })} required /></Field>
-        <Field label="Total quotation amount"><input className="cc-input" readOnly value={total} /><span className="mt-1 block text-xs text-ink/50">Calculated as labour + material.</span></Field>
+        <Field label="Total quotation amount"><input className="cc-input" readOnly value={total} /><span className="mt-1 block text-xs text-ink/70">Calculated as labour + material.</span></Field>
         <Field label="Estimated duration"><input className="cc-input" value={value.estimatedDuration} onChange={(e) => onChange({ ...value, estimatedDuration: e.target.value })} placeholder="8 weeks" /></Field>
         <Field label="Valid until"><input className="cc-input" type="date" value={value.validUntil} onChange={(e) => onChange({ ...value, validUntil: e.target.value })} required /></Field>
         <Field label="Exclusions" hint="Comma separated"><input className="cc-input" value={value.exclusions} onChange={(e) => onChange({ ...value, exclusions: e.target.value })} /></Field>
@@ -194,7 +194,7 @@ function QuoteForm({ value, onChange, onSubmit, busy, editing, packages }) {
             </div>
           ))}
         </div>
-        <p className={`mt-2 text-xs ${stagesMatch ? 'text-ink/50' : 'text-red-700'}`}>
+        <p className={`mt-2 text-xs ${stagesMatch ? 'text-ink/70' : 'text-red-700'}`}>
           Stage amounts: {money(stageTotal)} of {money(total)}. {stagesMatch ? 'Amounts match.' : 'Stage amounts must add up to the total quotation amount.'}
         </p>
       </div>
@@ -397,7 +397,7 @@ export default function ContractorWork() {
                   <li key={item.id}>
                     <button className={`w-full rounded-sm border px-3 py-3 text-left ${selectedInvitation?.id === item.id ? 'border-forest bg-forest/5' : 'border-line bg-white hover:border-forest/50'}`} onClick={() => chooseInvitation(item)} type="button">
                       <span className="block text-sm font-semibold">{item.brief?.title || 'Project brief'}</span>
-                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/50"><StatusBadge status={item.status} /> {item.quote ? 'quote saved' : 'not quoted'}</span>
+                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/70"><StatusBadge status={item.status} /> {item.quote ? 'quote saved' : 'not quoted'}</span>
                     </button>
                   </li>
                 ))}
@@ -410,7 +410,7 @@ export default function ContractorWork() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                   <div>
                     <h3 className="font-display text-2xl">{selectedInvitation.brief?.title || 'Project brief'}</h3>
-                    <p className="mt-1 text-xs text-ink/50">Scope version {selectedInvitation.scope?.version || '—'} · {selectedInvitation.scope?.status || '—'}</p>
+                    <p className="mt-1 text-xs text-ink/70">Scope version {selectedInvitation.scope?.version || '—'} · {selectedInvitation.scope?.status || '—'}</p>
                   </div>
                   <StatusBadge status={selectedInvitation.scope?.status} />
                 </div>
@@ -432,7 +432,7 @@ export default function ContractorWork() {
                   </div>
                 ) : <EmptyState>No approved scope is attached to this request.</EmptyState>}
                 {['declined', 'expired'].includes(selectedInvitation.status) ? (
-                  <p className="rounded-sm border border-line bg-white p-4 text-sm text-ink/60">
+                  <p className="rounded-sm border border-line bg-white p-4 text-sm text-ink/70">
                     This quote request is {selectedInvitation.status}. The administrator can replace it if needed.
                   </p>
                 ) : (
@@ -461,7 +461,7 @@ export default function ContractorWork() {
                   <li key={quote.id}>
                     <button className={`w-full rounded-sm border px-3 py-3 text-left ${quoteDetail?.quote?.id === quote.id ? 'border-forest bg-forest/5' : 'border-line bg-white hover:border-forest/50'}`} onClick={() => loadQuoteDetail(quote.id)} type="button">
                       <span className="block text-sm font-semibold">{money(quote.amount)}</span>
-                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/50"><StatusBadge status={quote.approvalStatus} /> {dateOf(quote.submittedAt)}</span>
+                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/70"><StatusBadge status={quote.approvalStatus} /> {dateOf(quote.submittedAt)}</span>
                     </button>
                   </li>
                 ))}
@@ -476,12 +476,12 @@ export default function ContractorWork() {
                   <StatusBadge status={quoteDetail.quote.approvalStatus} />
                 </div>
                 <dl className="grid gap-4 text-sm sm:grid-cols-2">
-                  <div><dt className="text-ink/50">Total</dt><dd>{money(quoteDetail.quote.amount)}</dd></div>
-                  <div><dt className="text-ink/50">Valid until</dt><dd>{dateOf(quoteDetail.quote.validUntil)}</dd></div>
-                  <div><dt className="text-ink/50">Labour</dt><dd>{money(quoteDetail.quote.labourCost)}</dd></div>
-                  <div><dt className="text-ink/50">Materials</dt><dd>{money(quoteDetail.quote.materialCost)}</dd></div>
-                  <div className="sm:col-span-2"><dt className="text-ink/50">Materials</dt><dd>{quoteDetail.quote.materialSpecification || '—'}</dd></div>
-                  <div className="sm:col-span-2"><dt className="text-ink/50">Stages</dt><dd>{asList(quoteDetail.quote.proposedStages).map((stage) => `${stage.name} (${money(stage.amount)})`).join('; ') || '—'}</dd></div>
+                  <div><dt className="text-ink/70">Total</dt><dd>{money(quoteDetail.quote.amount)}</dd></div>
+                  <div><dt className="text-ink/70">Valid until</dt><dd>{dateOf(quoteDetail.quote.validUntil)}</dd></div>
+                  <div><dt className="text-ink/70">Labour</dt><dd>{money(quoteDetail.quote.labourCost)}</dd></div>
+                  <div><dt className="text-ink/70">Materials</dt><dd>{money(quoteDetail.quote.materialCost)}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-ink/70">Materials</dt><dd>{quoteDetail.quote.materialSpecification || '—'}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-ink/70">Stages</dt><dd>{asList(quoteDetail.quote.proposedStages).map((stage) => `${stage.name} (${money(stage.amount)})`).join('; ') || '—'}</dd></div>
                 </dl>
                 <div>
                   <h4 className="font-display text-lg">Clarifications</h4>
@@ -507,7 +507,7 @@ export default function ContractorWork() {
                     {asList(quoteDetail.versions).map((version) => (
                       <li className="rounded-sm border border-line bg-white p-3" key={version.id}>
                         <p className="font-semibold">Version {version.version} · {money(version.snapshot?.amount)} · {dateOf(version.createdAt)}</p>
-                        <p className="mt-1 text-ink/50">{version.note}</p>
+                        <p className="mt-1 text-ink/70">{version.note}</p>
                       </li>
                     ))}
                   </ul>
@@ -528,7 +528,7 @@ export default function ContractorWork() {
                   <li key={item.id}>
                     <button className={`w-full rounded-sm border px-3 py-3 text-left ${selectedAgreement?.id === item.id ? 'border-forest bg-forest/5' : 'border-line bg-white hover:border-forest/50'}`} onClick={() => { setSelectedAgreementId(item.id); setAgreementAction({ mode: '', reason: '', timeline: '', warranty: '' }); }} type="button">
                       <span className="block text-sm font-semibold">Version {item.version} · {money(item.agreedAmount)}</span>
-                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/50"><StatusBadge status={item.status} /></span>
+                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/70"><StatusBadge status={item.status} /></span>
                     </button>
                   </li>
                 ))}
@@ -547,12 +547,12 @@ export default function ContractorWork() {
                   <p className="mt-1 text-xs text-ink/70">Homeowner {Number(selectedAgreement.homeownerFeeRate * 100)}% · Contractor {Number(selectedAgreement.contractorFeeRate * 100)}%. They are not silently collected.</p>
                 </div>
                 <dl className="grid gap-4 text-sm sm:grid-cols-2">
-                  <div><dt className="text-ink/50">Agreed amount</dt><dd>{money(selectedAgreement.agreedAmount)}</dd></div>
-                  <div><dt className="text-ink/50">Timeline</dt><dd>{selectedAgreement.timeline || '—'}</dd></div>
-                  <div className="sm:col-span-2"><dt className="text-ink/50">Payment terms</dt><dd>{selectedAgreement.paymentTerms}</dd></div>
-                  <div className="sm:col-span-2"><dt className="text-ink/50">Warranty</dt><dd>{selectedAgreement.warranty || '—'}</dd></div>
-                  <div><dt className="text-ink/50">Homeowner accepted</dt><dd>{dateOf(selectedAgreement.homeownerAcceptedAt)}</dd></div>
-                  <div><dt className="text-ink/50">Contractor accepted</dt><dd>{dateOf(selectedAgreement.contractorAcceptedAt)}</dd></div>
+                  <div><dt className="text-ink/70">Agreed amount</dt><dd>{money(selectedAgreement.agreedAmount)}</dd></div>
+                  <div><dt className="text-ink/70">Timeline</dt><dd>{selectedAgreement.timeline || '—'}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-ink/70">Payment terms</dt><dd>{selectedAgreement.paymentTerms}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-ink/70">Warranty</dt><dd>{selectedAgreement.warranty || '—'}</dd></div>
+                  <div><dt className="text-ink/70">Homeowner accepted</dt><dd>{dateOf(selectedAgreement.homeownerAcceptedAt)}</dd></div>
+                  <div><dt className="text-ink/70">Contractor accepted</dt><dd>{dateOf(selectedAgreement.contractorAcceptedAt)}</dd></div>
                 </dl>
                 <details className="rounded-sm border border-line bg-white p-4 text-xs">
                   <summary className="cursor-pointer font-semibold">Scope, quotation and stage snapshots</summary>

@@ -66,7 +66,7 @@ export default function AdminProjectsOps() {
                   <tr key={item?.id || index}>
                     <td>
                       <p className="font-semibold">{text(pick(item, ['title', 'reference'], `Project ${shortId(item?.id)}`))}</p>
-                      <p className="text-xs text-ink/50">{shortId(item?.id)} · {money(pick(item, ['agreedAmount', 'amount'], null))}</p>
+                      <p className="text-xs text-ink/70">{shortId(item?.id)} · {money(pick(item, ['agreedAmount', 'amount'], null))}</p>
                     </td>
                     <td>{text(pick(item, ['homeownerName', 'homeowner?.name'], '—'))}</td>
                     <td>{text(pick(item, ['contractorName', 'contractor?.businessName'], '—'))}</td>
@@ -88,10 +88,10 @@ export default function AdminProjectsOps() {
               {agreement ? (
                 <div className="mt-3 space-y-3 text-sm">
                   <dl className="cc-facts">
-                    <div><dt className="text-xs text-ink/50">Version</dt><dd>{text(pick(agreement, ['version'], '—'))}</dd></div>
-                    <div><dt className="text-xs text-ink/50">Status</dt><dd><Badge status={pick(agreement, ['status'], '')} /></dd></div>
-                    <div><dt className="text-xs text-ink/50">Agreed amount</dt><dd>{money(pick(agreement, ['agreedAmount'], null))}</dd></div>
-                    <div><dt className="text-xs text-ink/50">Acceptance</dt><dd>{dateOf(pick(agreement, ['homeownerAcceptedAt'], null))} / {dateOf(pick(agreement, ['contractorAcceptedAt'], null))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Version</dt><dd>{text(pick(agreement, ['version'], '—'))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Status</dt><dd><Badge status={pick(agreement, ['status'], '')} /></dd></div>
+                    <div><dt className="text-xs text-ink/70">Agreed amount</dt><dd>{money(pick(agreement, ['agreedAmount'], null))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Acceptance</dt><dd>{dateOf(pick(agreement, ['homeownerAcceptedAt'], null))} / {dateOf(pick(agreement, ['contractorAcceptedAt'], null))}</dd></div>
                   </dl>
                   <p className="cc-note">Accepted agreements are immutable. Only a new version accepted by both parties can change scope or amount.</p>
                   <DetailsToggle label="View accepted snapshots" value={{
@@ -109,7 +109,7 @@ export default function AdminProjectsOps() {
               <RecordList items={flags} emptyMessage="No intervention flags recorded." render={(flag, index) => (
                 <>
                   <p className="text-sm">{text(pick(flag, ['reason', 'label', 'type'], 'Flag'))}</p>
-                  <p className="mt-1 text-xs text-ink/50">{dateOf(pick(flag, ['createdAt'], null), true)}</p>
+                  <p className="mt-1 text-xs text-ink/70">{dateOf(pick(flag, ['createdAt'], null), true)}</p>
                 </>
               )} />
             </section>
@@ -123,9 +123,9 @@ export default function AdminProjectsOps() {
                   <p className="font-semibold">{text(pick(milestone, ['title', 'name'], `Stage ${milestone.sequence || ''}`))}</p>
                   <Badge status={pick(milestone, ['status'], '')} />
                 </div>
-                <p className="mt-1 text-xs text-ink/60">{money(pick(milestone, ['amount'], null))} · {asList(milestone.proofs).length} proof file(s)</p>
+                <p className="mt-1 text-xs text-ink/70">{money(pick(milestone, ['amount'], null))} · {asList(milestone.proofs).length} proof file(s)</p>
                 {asList(milestone.proofs).map((proof, proofIndex) => (
-                  <p className="mt-1 text-xs text-ink/50" key={proof?.id || proofIndex}>
+                  <p className="mt-1 text-xs text-ink/70" key={proof?.id || proofIndex}>
                     Proof {shortId(proof?.id)} · {text(pick(proof, ['caption'], 'No caption'))} · uploaded {dateOf(pick(proof, ['createdAt'], null), true)} ·{' '}
                     {text(pick(proof, ['approvalStatus', 'status'], '—'))}
                   </p>
@@ -139,7 +139,7 @@ export default function AdminProjectsOps() {
             <RecordList items={history} emptyMessage="No history recorded." render={(entry, index) => (
               <>
                 <p className="text-sm">{text(pick(entry, ['description', 'action', 'title'], 'Status change'))}</p>
-                <p className="mt-1 text-xs text-ink/50">{dateOf(pick(entry, ['createdAt', 'at'], null), true)}</p>
+                <p className="mt-1 text-xs text-ink/70">{dateOf(pick(entry, ['createdAt', 'at'], null), true)}</p>
               </>
             )} />
           </section>

@@ -91,7 +91,7 @@ function Field({ label, children, hint }) {
     <label className="block">
       <span className="cc-label">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-xs text-ink/50">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-xs text-ink/70">{hint}</span> : null}
     </label>
   );
 }
@@ -111,7 +111,7 @@ function Notice({ error, notice }) {
 
 function EmptyState({ children }) {
   return (
-    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/60">
+    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/70">
       {children}
     </div>
   );
@@ -137,7 +137,7 @@ function StatusBadge({ status }) {
     cancelled: 'bg-red-100 text-red-800',
   };
   return (
-    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${palette[status] || 'bg-limestone text-ink/60'}`}>
+    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${palette[status] || 'bg-limestone text-ink/70'}`}>
       {String(status || '—').replaceAll('_', ' ')}
     </span>
   );
@@ -193,7 +193,7 @@ function Auth({ onLogin }) {
       <div className="w-full">
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Continuous Craft</p>
         <h1 className="mt-3 font-display text-4xl text-ink">Homeowner workspace</h1>
-        <p className="mt-2 text-sm text-ink/60">
+        <p className="mt-2 text-sm text-ink/70">
           Submit a project brief, review the documented scope and compare quotes from invited contractors.
         </p>
         <div className="cc-card mt-8 space-y-5 p-6">
@@ -231,7 +231,7 @@ function Auth({ onLogin }) {
             {error ? <p className="text-sm text-red-700">{error}</p> : null}
             <button className="cc-btn-primary w-full" disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'}</button>
           </form>
-          <p className="text-xs text-ink/50">Password-based accounts use the existing local session. No OTP is used.</p>
+          <p className="text-xs text-ink/70">Password-based accounts use the existing local session. No OTP is used.</p>
         </div>
       </div>
     </main>
@@ -272,7 +272,7 @@ function BriefForm({ onSubmit, busy }) {
     <form className="space-y-6" onSubmit={(event) => { event.preventDefault(); submit(false); }}>
       <div>
         <h2 className="font-display text-2xl">New project brief</h2>
-        <p className="mt-1 text-xs text-ink/60">
+        <p className="mt-1 text-xs text-ink/70">
           Continuous Craft checks the scope before inviting 1–3 eligible contractors to quote. Payments are made directly to the contractor by UPI.
         </p>
       </div>
@@ -351,18 +351,18 @@ function BriefDetail({ brief, scopes, photos, onScope, onQuotes, onSubmit, onClo
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <div>
           <h3 className="font-display text-xl">{brief.title}</h3>
-          <p className="mt-1 text-xs text-ink/50">Submitted {dateOf(brief.submittedAt)} · {brief.location}</p>
+          <p className="mt-1 text-xs text-ink/70">Submitted {dateOf(brief.submittedAt)} · {brief.location}</p>
         </div>
         <StatusBadge status={brief.status} />
       </div>
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
-        <div><dt className="text-ink/50">Project type</dt><dd>{labelOf(PROJECT_TYPES, brief.projectType)}</dd></div>
-        <div><dt className="text-ink/50">Preferred package</dt><dd>{labelOf(PACKAGE_LEVELS, brief.preferredPackage)}</dd></div>
-        <div><dt className="text-ink/50">Area</dt><dd>{brief.areaSqft} sq ft · {brief.flatSize} · {brief.bedrooms} bedrooms</dd></div>
-        <div><dt className="text-ink/50">Budget</dt><dd>{money(brief.budgetMin)} – {money(brief.budgetMax)}</dd></div>
-        <div className="sm:col-span-2"><dt className="text-ink/50">Required work</dt><dd>{asList(brief.requiredWork).join(', ') || '—'}</dd></div>
-        <div className="sm:col-span-2"><dt className="text-ink/50">Description</dt><dd>{brief.description || '—'}</dd></div>
-        {brief.additionalRequirements ? <div className="sm:col-span-2"><dt className="text-ink/50">Additional requirements</dt><dd>{brief.additionalRequirements}</dd></div> : null}
+        <div><dt className="text-ink/70">Project type</dt><dd>{labelOf(PROJECT_TYPES, brief.projectType)}</dd></div>
+        <div><dt className="text-ink/70">Preferred package</dt><dd>{labelOf(PACKAGE_LEVELS, brief.preferredPackage)}</dd></div>
+        <div><dt className="text-ink/70">Area</dt><dd>{brief.areaSqft} sq ft · {brief.flatSize} · {brief.bedrooms} bedrooms</dd></div>
+        <div><dt className="text-ink/70">Budget</dt><dd>{money(brief.budgetMin)} – {money(brief.budgetMax)}</dd></div>
+        <div className="sm:col-span-2"><dt className="text-ink/70">Required work</dt><dd>{asList(brief.requiredWork).join(', ') || '—'}</dd></div>
+        <div className="sm:col-span-2"><dt className="text-ink/70">Description</dt><dd>{brief.description || '—'}</dd></div>
+        {brief.additionalRequirements ? <div className="sm:col-span-2"><dt className="text-ink/70">Additional requirements</dt><dd>{brief.additionalRequirements}</dd></div> : null}
       </dl>
 
       <div id="scope-versions">
@@ -377,7 +377,7 @@ function BriefDetail({ brief, scopes, photos, onScope, onQuotes, onSubmit, onClo
                   <p className="text-sm font-semibold">Version {scope.version}</p>
                   <StatusBadge status={scope.status} />
                 </div>
-                <p className="mt-1 text-xs text-ink/50">{scope.contactMethod || '—'} · {dateOf(scope.contactAt)}</p>
+                <p className="mt-1 text-xs text-ink/70">{scope.contactMethod || '—'} · {dateOf(scope.contactAt)}</p>
                 <div className="mt-3 grid gap-3 text-xs sm:grid-cols-2">
                   <p><strong>Included:</strong> {asList(scope.includedWork).join(', ') || '—'}</p>
                   <p><strong>Excluded:</strong> {asList(scope.excludedWork).join(', ') || '—'}</p>
@@ -401,7 +401,7 @@ function BriefDetail({ brief, scopes, photos, onScope, onQuotes, onSubmit, onClo
             {photos.map((photo) => (
               <li className="rounded-sm border border-line bg-white p-3 text-xs" key={photo.id}>
                 <a className="font-semibold text-forest underline" href={photo.viewUrl} rel="noreferrer" target="_blank">{photo.caption || 'Reference photo'}</a>
-                <p className="mt-1 text-ink/50">{dateOf(photo.createdAt)}</p>
+                <p className="mt-1 text-ink/70">{dateOf(photo.createdAt)}</p>
               </li>
             ))}
           </ul>
@@ -418,7 +418,7 @@ function BriefDetail({ brief, scopes, photos, onScope, onQuotes, onSubmit, onClo
   );
 }
 
-function QuoteTable({ quotes, brief, clarification, onClarify, onClarifyMessage, onSelect, onDecline, busy }) {
+export function QuoteTable({ quotes, brief, clarification, onClarify, onClarifyMessage, onSelect, onDecline, busy }) {
   if (quotes.length === 0) return <EmptyState>No approved quotations are available for this brief yet.</EmptyState>;
 
   const rows = [
@@ -440,53 +440,48 @@ function QuoteTable({ quotes, brief, clarification, onClarify, onClarifyMessage,
     ['Valid until', (quote) => dateOf(quote.validUntil)],
   ];
 
+  const detailRows = rows.filter(([heading]) => heading !== 'Contractor');
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[720px] border-collapse text-sm">
-        <thead>
-          <tr>
-            <th className="w-48 border-b border-line p-3 text-left text-xs uppercase tracking-wider text-ink/50">Comparison point</th>
-            {quotes.map((quote) => (
-              <th className="border-b border-line p-3 text-left" key={quote.id}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-semibold">{quote.contractor?.businessName || 'Quotation'}</span>
-                  <StatusBadge status={quote.homeownerDecision} />
+    <div className="grid gap-4 lg:grid-cols-2">
+      {quotes.map((quote) => {
+        const businessName = quote.contractor?.businessName || 'Quotation';
+        return (
+          <article
+            aria-label={`Quotation from ${businessName}`}
+            className="rounded-sm border border-line bg-white p-4"
+            key={quote.id}
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2 border-b border-line pb-3">
+              <h4 className="font-display text-lg">{businessName}</h4>
+              <StatusBadge status={quote.homeownerDecision} />
+            </div>
+            <dl className="mt-3 grid gap-2 text-sm">
+              {detailRows.map(([heading, render]) => (
+                <div className="grid grid-cols-[minmax(0,42%)_minmax(0,1fr)] gap-2" key={`${quote.id}-${heading}`}>
+                  <dt className="text-ink/70">{heading}</dt>
+                  <dd className="min-w-0 break-words">{render(quote)}</dd>
                 </div>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([heading, render]) => (
-            <tr className="border-b border-line/60" key={heading}>
-              <th className="bg-limestone/40 p-3 text-left text-xs font-semibold text-ink/60">{heading}</th>
-              {quotes.map((quote) => <td className="p-3 align-top" key={`${quote.id}-${heading}`}>{render(quote)}</td>)}
-            </tr>
-          ))}
-          <tr>
-            <th className="p-3 text-left text-xs font-semibold text-ink/60">Actions</th>
-            {quotes.map((quote) => (
-              <td className="space-y-2 p-3 align-top" key={`${quote.id}-actions`}>
-                <details className="text-xs text-ink/60">
-                  <summary className="cursor-pointer font-semibold text-forest">View full details</summary>
-                  <pre className="mt-2 max-h-48 overflow-auto rounded bg-limestone/60 p-2 text-[11px]">{JSON.stringify(quote, null, 2)}</pre>
-                </details>
-                <div className="flex flex-wrap gap-2">
-                  <button className="cc-btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => onClarify(quote.id)} type="button">Ask clarification</button>
-                  <button className="cc-btn-ghost px-3 py-1.5 text-xs" disabled={busy || quote.homeownerDecision === 'rejected' || quote.homeownerDecision === 'selected' || (brief?.selectedQuoteId && brief.selectedQuoteId !== quote.id)} onClick={() => onSelect(quote.id)} type="button">Select</button>
-                  <button className="cc-btn-ghost px-3 py-1.5 text-xs" disabled={busy || quote.homeownerDecision === 'rejected' || quote.homeownerDecision === 'selected'} onClick={() => onDecline(quote.id)} type="button">Decline</button>
-                </div>
-                {clarification?.quoteId === quote.id ? (
-                  <div className="space-y-2 rounded-sm border border-line bg-white p-2">
-                    <textarea className="cc-input text-xs" rows="2" placeholder="Your question" value={clarification.message} onChange={(e) => onClarifyMessage(e.target.value)} />
-                    <button className="cc-btn-primary px-3 py-1.5 text-xs" disabled={busy || !clarification.message.trim()} onClick={() => onClarify(quote.id, true)} type="button">Send question</button>
-                  </div>
-                ) : null}
-              </td>
-            ))}
-          </tr>
-        </tbody>
-      </table>
+              ))}
+            </dl>
+            <details className="mt-3 text-xs text-ink/70">
+              <summary className="cursor-pointer font-semibold text-forest">View full details</summary>
+              <pre className="mt-2 max-h-48 overflow-auto rounded bg-limestone/60 p-2 text-[11px]">{JSON.stringify(quote, null, 2)}</pre>
+            </details>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button className="cc-btn-ghost px-3 py-1.5 text-xs" disabled={busy} onClick={() => onClarify(quote.id)} type="button">Ask clarification</button>
+              <button className="cc-btn-ghost px-3 py-1.5 text-xs" disabled={busy || quote.homeownerDecision === 'rejected' || quote.homeownerDecision === 'selected' || (brief?.selectedQuoteId && brief.selectedQuoteId !== quote.id)} onClick={() => onSelect(quote.id)} type="button">Select</button>
+              <button className="cc-btn-ghost px-3 py-1.5 text-xs" disabled={busy || quote.homeownerDecision === 'rejected' || quote.homeownerDecision === 'selected'} onClick={() => onDecline(quote.id)} type="button">Decline</button>
+            </div>
+            {clarification?.quoteId === quote.id ? (
+              <div className="mt-3 space-y-2 rounded-sm border border-line bg-white p-2">
+                <textarea aria-label={`Question for ${businessName}`} className="cc-input text-xs" rows="2" placeholder="Your question" value={clarification.message} onChange={(e) => onClarifyMessage(e.target.value)} />
+                <button className="cc-btn-primary px-3 py-1.5 text-xs" disabled={busy || !clarification.message.trim()} onClick={() => onClarify(quote.id, true)} type="button">Send question</button>
+              </div>
+            ) : null}
+          </article>
+        );
+      })}
     </div>
   );
 }
@@ -500,7 +495,7 @@ function AgreementDetail({ agreement, action, onActionChange, onAccept, onCancel
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
         <div>
           <h3 className="font-display text-xl">Agreement version {agreement.version}</h3>
-          <p className="mt-1 text-xs text-ink/50">Created {dateOf(agreement.createdAt)}</p>
+          <p className="mt-1 text-xs text-ink/70">Created {dateOf(agreement.createdAt)}</p>
         </div>
         <StatusBadge status={agreement.status} />
       </div>
@@ -510,15 +505,15 @@ function AgreementDetail({ agreement, action, onActionChange, onAccept, onCancel
         <p className="mt-2 text-xs text-ink/70">{agreement.feeTerms}</p>
       </div>
       <dl className="grid gap-4 text-sm sm:grid-cols-2">
-        <div><dt className="text-ink/50">Agreed amount</dt><dd>{money(agreement.agreedAmount)}</dd></div>
-        <div><dt className="text-ink/50">Timeline</dt><dd>{agreement.timeline || '—'}</dd></div>
-        <div><dt className="text-ink/50">Warranty</dt><dd>{agreement.warranty || '—'}</dd></div>
-        <div><dt className="text-ink/50">Exclusions</dt><dd>{asList(agreement.exclusions).join(', ') || '—'}</dd></div>
-        <div className="sm:col-span-2"><dt className="text-ink/50">Payment terms</dt><dd>{agreement.paymentTerms}</dd></div>
-        <div className="sm:col-span-2"><dt className="text-ink/50">Cancellation</dt><dd>{agreement.cancellationConditions || '—'}</dd></div>
-        <div className="sm:col-span-2"><dt className="text-ink/50">Issue resolution</dt><dd>{agreement.issueResolution || '—'}</dd></div>
-        <div><dt className="text-ink/50">Homeowner accepted</dt><dd>{dateOf(agreement.homeownerAcceptedAt)}</dd></div>
-        <div><dt className="text-ink/50">Contractor accepted</dt><dd>{dateOf(agreement.contractorAcceptedAt)}</dd></div>
+        <div><dt className="text-ink/70">Agreed amount</dt><dd>{money(agreement.agreedAmount)}</dd></div>
+        <div><dt className="text-ink/70">Timeline</dt><dd>{agreement.timeline || '—'}</dd></div>
+        <div><dt className="text-ink/70">Warranty</dt><dd>{agreement.warranty || '—'}</dd></div>
+        <div><dt className="text-ink/70">Exclusions</dt><dd>{asList(agreement.exclusions).join(', ') || '—'}</dd></div>
+        <div className="sm:col-span-2"><dt className="text-ink/70">Payment terms</dt><dd>{agreement.paymentTerms}</dd></div>
+        <div className="sm:col-span-2"><dt className="text-ink/70">Cancellation</dt><dd>{agreement.cancellationConditions || '—'}</dd></div>
+        <div className="sm:col-span-2"><dt className="text-ink/70">Issue resolution</dt><dd>{agreement.issueResolution || '—'}</dd></div>
+        <div><dt className="text-ink/70">Homeowner accepted</dt><dd>{dateOf(agreement.homeownerAcceptedAt)}</dd></div>
+        <div><dt className="text-ink/70">Contractor accepted</dt><dd>{dateOf(agreement.contractorAcceptedAt)}</dd></div>
       </dl>
       <details className="rounded-sm border border-line bg-white p-4 text-xs">
         <summary className="cursor-pointer font-semibold">Scope, quotation and stage snapshots</summary>
@@ -570,12 +565,12 @@ function AccountPanel({ session }) {
     <section className="mt-8 max-w-xl rounded-sm border border-line bg-white p-6">
       <h2 className="font-display text-xl">Account</h2>
       <dl className="mt-4 grid gap-4 text-sm">
-        <div><dt className="text-ink/50">Name</dt><dd>{session.name || '—'}</dd></div>
-        <div><dt className="text-ink/50">Email</dt><dd>{session.email || '—'}</dd></div>
-        <div><dt className="text-ink/50">Phone</dt><dd>{session.phone || '—'}</dd></div>
-        <div><dt className="text-ink/50">Role</dt><dd>Homeowner</dd></div>
+        <div><dt className="text-ink/70">Name</dt><dd>{session.name || '—'}</dd></div>
+        <div><dt className="text-ink/70">Email</dt><dd>{session.email || '—'}</dd></div>
+        <div><dt className="text-ink/70">Phone</dt><dd>{session.phone || '—'}</dd></div>
+        <div><dt className="text-ink/70">Role</dt><dd>Homeowner</dd></div>
       </dl>
-      <p className="mt-4 text-xs text-ink/50">Your phone number is only shown to you and platform administrators.</p>
+      <p className="mt-4 text-xs text-ink/70">Your phone number is only shown to you and platform administrators.</p>
       <div className="mt-6">
         <ChangePasswordPanel />
       </div>
@@ -795,7 +790,7 @@ export function HomeownerConsole({ session, logout }) {
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Continuous Craft</p>
           <h1 className="mt-2 font-display text-4xl text-ink">Homeowner</h1>
-          <p className="mt-1 text-sm text-ink/60">{session.email} · Direct UPI payments, stage by stage.</p>
+          <p className="mt-1 text-sm text-ink/70">{session.email} · Direct UPI payments, stage by stage.</p>
         </div>
         <button className="cc-btn-ghost" onClick={logout} type="button">Sign out</button>
       </header>
@@ -866,7 +861,7 @@ export function HomeownerConsole({ session, logout }) {
                       type="button"
                     >
                       <span className="block text-sm font-semibold">{item.title || 'Untitled brief'}</span>
-                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/50"><StatusBadge status={item.status} /> v{item.scopeVersion || '—'}</span>
+                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/70"><StatusBadge status={item.status} /> v{item.scopeVersion || '—'}</span>
                     </button>
                   </li>
                 ))}
@@ -893,9 +888,9 @@ export function HomeownerConsole({ session, logout }) {
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="font-display text-2xl">Compare quotations</h2>
-              <p className="mt-1 text-xs text-ink/60">Only approved quotations for one brief are shown. No rankings or invented performance scores.</p>
+              <p className="mt-1 text-xs text-ink/70">Only approved quotations for one brief are shown. No rankings or invented performance scores.</p>
             </div>
-            <select className="cc-input max-w-xs" value={selectedBriefId} onChange={(e) => setSelectedBriefId(e.target.value)}>
+            <select aria-label="Brief for quotation comparison" className="cc-input max-w-xs" value={selectedBriefId} onChange={(e) => setSelectedBriefId(e.target.value)}>
               <option value="">Select a brief</option>
               {briefs.map((item) => <option key={item.id} value={item.id}>{item.title || 'Untitled brief'}</option>)}
             </select>
@@ -939,7 +934,7 @@ export function HomeownerConsole({ session, logout }) {
                       type="button"
                     >
                       <span className="block text-sm font-semibold">Version {item.version}</span>
-                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/50"><StatusBadge status={item.status} /> {money(item.agreedAmount)}</span>
+                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/70"><StatusBadge status={item.status} /> {money(item.agreedAmount)}</span>
                     </button>
                   </li>
                 ))}
@@ -989,7 +984,7 @@ export default function HomeownerApp() {
     setSession(null);
   }
 
-  if (session === undefined) return <main className="p-10 text-sm text-ink/60">Loading…</main>;
+  if (session === undefined) return <main className="p-10 text-sm text-ink/70">Loading…</main>;
   if (!session) return <Auth onLogin={checkSession} />;
   if (session.mustChangePassword) {
     return <ChangePasswordScreen session={session} onChanged={checkSession} logout={logout} />;

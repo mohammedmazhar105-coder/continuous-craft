@@ -95,7 +95,7 @@ export default function AdminSettings() {
         <RecordList items={audit.data?.logs || audit.data} emptyMessage="No setting changes recorded." render={(entry, index) => (
           <>
             <p className="text-sm">{text(pick(entry, ['action', 'event'], 'Change recorded'))} <Badge status={pick(entry, ['targetType'], '')} /></p>
-            <p className="mt-1 text-xs text-ink/50">{dateOf(pick(entry, ['createdAt', 'timestamp', 'at'], null), true)} · {text(pick(entry, ['actorEmail', 'actorId'], '—'))}</p>
+            <p className="mt-1 text-xs text-ink/70">{dateOf(pick(entry, ['createdAt', 'timestamp', 'at'], null), true)} · {text(pick(entry, ['actorEmail', 'actorId'], '—'))}</p>
             {entry?.before ? <pre className="cc-details">{safeJson(entry.before)}</pre> : null}
             {entry?.after ? <pre className="cc-details">{safeJson(entry.after)}</pre> : null}
           </>

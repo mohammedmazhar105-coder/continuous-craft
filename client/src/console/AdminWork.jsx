@@ -44,7 +44,7 @@ function Field({ label, children, hint }) {
     <label className="block">
       <span className="cc-label">{label}</span>
       {children}
-      {hint ? <span className="mt-1 block text-xs text-ink/50">{hint}</span> : null}
+      {hint ? <span className="mt-1 block text-xs text-ink/70">{hint}</span> : null}
     </label>
   );
 }
@@ -60,7 +60,7 @@ function Notice({ error, notice }) {
 
 function EmptyState({ children }) {
   return (
-    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/60">
+    <div className="rounded-sm border border-dashed border-line bg-white/60 px-4 py-10 text-center text-sm text-ink/70">
       {children}
     </div>
   );
@@ -77,7 +77,7 @@ function StatusBadge({ status }) {
     quoted: 'bg-forest/15 text-forest', expired: 'bg-ink/10 text-ink/70',
   };
   return (
-    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${palette[status] || 'bg-limestone text-ink/60'}`}>
+    <span className={`rounded-sm px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${palette[status] || 'bg-limestone text-ink/70'}`}>
       {String(status || '—').replaceAll('_', ' ')}
     </span>
   );
@@ -161,7 +161,7 @@ function ScopeForm({ value, onChange, onSubmit, busy }) {
       <Field label="Scope notes"><textarea className="cc-input" rows="4" value={value.notes} onChange={(e) => onChange({ ...value, notes: e.target.value })} /></Field>
       <div className="flex flex-wrap items-center gap-3">
         <button className="cc-btn-primary" disabled={busy} type="submit">{busy ? 'Saving…' : 'Save new scope version'}</button>
-        <span className="text-xs text-ink/50">Every save creates a new version. Submitted quotations keep the scope they were written against.</span>
+        <span className="text-xs text-ink/70">Every save creates a new version. Submitted quotations keep the scope they were written against.</span>
       </div>
     </form>
   );
@@ -385,7 +385,7 @@ export default function AdminWork() {
                   <li key={item.id}>
                     <button className={`w-full rounded-sm border px-3 py-3 text-left ${selectedBriefId === item.id ? 'border-forest bg-forest/5' : 'border-line bg-white hover:border-forest/50'}`} onClick={() => setSelectedBriefId(item.id)} type="button">
                       <span className="block text-sm font-semibold">{item.title || 'Untitled brief'}</span>
-                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/50"><StatusBadge status={item.status} /> {item.location}</span>
+                      <span className="mt-1 flex items-center gap-2 text-xs text-ink/70"><StatusBadge status={item.status} /> {item.location}</span>
                     </button>
                   </li>
                 ))}
@@ -400,15 +400,15 @@ export default function AdminWork() {
                   <StatusBadge status={brief.status} />
                 </div>
                 <dl className="grid gap-4 text-sm sm:grid-cols-2">
-                  <div><dt className="text-ink/50">Homeowner</dt><dd>{brief.homeownerName} · {brief.homeownerEmail || '—'}</dd></div>
-                  <div><dt className="text-ink/50">Phone</dt><dd>{brief.phone}</dd></div>
-                  <div><dt className="text-ink/50">Location</dt><dd>{brief.location} · {brief.areaSqft} sq ft</dd></div>
-                  <div><dt className="text-ink/50">Budget</dt><dd>{money(brief.budgetMin)} – {money(brief.budgetMax)}</dd></div>
-                  <div><dt className="text-ink/50">Project type</dt><dd>{brief.projectType}</dd></div>
-                  <div><dt className="text-ink/50">Preferred package</dt><dd>{brief.preferredPackage}</dd></div>
-                  <div className="sm:col-span-2"><dt className="text-ink/50">Required work</dt><dd>{asList(brief.requiredWork).join(', ')}</dd></div>
-                  <div className="sm:col-span-2"><dt className="text-ink/50">Description</dt><dd>{brief.description}</dd></div>
-                  {brief.additionalRequirements ? <div className="sm:col-span-2"><dt className="text-ink/50">Additional requirements</dt><dd>{brief.additionalRequirements}</dd></div> : null}
+                  <div><dt className="text-ink/70">Homeowner</dt><dd>{brief.homeownerName} · {brief.homeownerEmail || '—'}</dd></div>
+                  <div><dt className="text-ink/70">Phone</dt><dd>{brief.phone}</dd></div>
+                  <div><dt className="text-ink/70">Location</dt><dd>{brief.location} · {brief.areaSqft} sq ft</dd></div>
+                  <div><dt className="text-ink/70">Budget</dt><dd>{money(brief.budgetMin)} – {money(brief.budgetMax)}</dd></div>
+                  <div><dt className="text-ink/70">Project type</dt><dd>{brief.projectType}</dd></div>
+                  <div><dt className="text-ink/70">Preferred package</dt><dd>{brief.preferredPackage}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-ink/70">Required work</dt><dd>{asList(brief.requiredWork).join(', ')}</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-ink/70">Description</dt><dd>{brief.description}</dd></div>
+                  {brief.additionalRequirements ? <div className="sm:col-span-2"><dt className="text-ink/70">Additional requirements</dt><dd>{brief.additionalRequirements}</dd></div> : null}
                 </dl>
                 {asList(brief.photos).length ? (
                   <div>
@@ -424,7 +424,7 @@ export default function AdminWork() {
                     </ul>
                   </div>
                 ) : null}
-                <p className="text-xs text-ink/50">Contact the homeowner outside the platform when a scope check needs clarification.</p>
+                <p className="text-xs text-ink/70">Contact the homeowner outside the platform when a scope check needs clarification.</p>
               </div>
             ) : <EmptyState>Select a brief to review it.</EmptyState>}
           </div>
@@ -435,13 +435,13 @@ export default function AdminWork() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[280px_1fr]">
           <aside className="cc-card p-4">
             <h2 className="font-display text-xl">Scope versions</h2>
-            <p className="mt-1 text-xs text-ink/50">{brief?.title || 'Select a brief'}</p>
+            <p className="mt-1 text-xs text-ink/70">{brief?.title || 'Select a brief'}</p>
             {scopes.length === 0 ? <div className="mt-4"><EmptyState>No versions yet</EmptyState></div> : (
               <ul className="mt-4 space-y-2">
                 {scopes.map((scope) => (
                   <li className="rounded-sm border border-line bg-white p-3 text-xs" key={scope.id}>
                     <div className="flex items-center justify-between"><strong>Version {scope.version}</strong><StatusBadge status={scope.status} /></div>
-                    <p className="mt-1 text-ink/50">{scope.contactMethod} · {dateOf(scope.contactAt)}</p>
+                    <p className="mt-1 text-ink/70">{scope.contactMethod} · {dateOf(scope.contactAt)}</p>
                   </li>
                 ))}
               </ul>
@@ -457,7 +457,7 @@ export default function AdminWork() {
         <div className="cc-card mt-6 space-y-6 p-6">
           <div>
             <h2 className="font-display text-2xl">Invite contractors</h2>
-            <p className="mt-1 text-xs text-ink/60">Invite 1–3 eligible contractors against one approved scope version. Eligibility is enforced on the server.</p>
+            <p className="mt-1 text-xs text-ink/70">Invite 1–3 eligible contractors against one approved scope version. Eligibility is enforced on the server.</p>
           </div>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Brief"><input className="cc-input" readOnly value={brief?.title || 'Select a brief from Incoming briefs'} /></Field>
@@ -481,7 +481,7 @@ export default function AdminWork() {
                     />
                     <span>
                       <strong>{contractor.businessName}</strong>
-                      <span className="block text-xs text-ink/50">Level {contractor.verificationLevel} · {contractor.status} · approved profile</span>
+                      <span className="block text-xs text-ink/70">Level {contractor.verificationLevel} · {contractor.status} · approved profile</span>
                     </span>
                   </label>
                 ))}
@@ -496,7 +496,7 @@ export default function AdminWork() {
                 {invitations.map((item) => (
                   <li className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm" key={item.id}>
                     <span>{item.contractor?.businessName || 'Contractor'}</span>
-                    <span className="flex items-center gap-2 text-xs text-ink/50">
+                    <span className="flex items-center gap-2 text-xs text-ink/70">
                       <StatusBadge status={item.status} /> scope {scopes.find((scope) => scope.id === item.scopeVersionId)?.version || '—'}
                       {['declined', 'expired'].includes(item.status) ? (
                         <button className="font-semibold text-forest" disabled={busy} onClick={() => setInviteReplacement({ id: item.id, contractorId: '' })} type="button">Replace</button>
@@ -532,14 +532,14 @@ export default function AdminWork() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-2xl">Quote monitoring</h2>
-              <p className="mt-1 text-xs text-ink/60">Approve or reject submitted quotes in the Approvals tab. Homeowners see only approved versions.</p>
+              <p className="mt-1 text-xs text-ink/70">Approve or reject submitted quotes in the Approvals tab. Homeowners see only approved versions.</p>
             </div>
             <button className="cc-btn-ghost" disabled={busy} onClick={loadQuotes} type="button">Refresh</button>
           </div>
           {quotes.length === 0 ? <div className="mt-6"><EmptyState>No quotations submitted</EmptyState></div> : (
             <div className="mt-6 overflow-x-auto">
               <table className="w-full min-w-[760px] text-sm">
-                <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wider text-ink/50">
+                <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wider text-ink/70">
                   <th className="p-3">Brief</th><th className="p-3">Contractor</th><th className="p-3">Amount</th><th className="p-3">Review</th><th className="p-3">Homeowner</th><th className="p-3">History</th>
                 </tr></thead>
                 <tbody>
@@ -567,7 +567,7 @@ export default function AdminWork() {
           {quoteReset.id ? (
             <div className="mt-4 space-y-3 rounded-sm border border-line bg-white p-4">
               <p className="text-sm font-semibold">Return approved quotation for rework</p>
-              <p className="text-xs text-ink/60">The approved snapshot is cleared and the contractor can correct stage numbering and resubmit. Quotations already used in an agreement or project are blocked by the server.</p>
+              <p className="text-xs text-ink/70">The approved snapshot is cleared and the contractor can correct stage numbering and resubmit. Quotations already used in an agreement or project are blocked by the server.</p>
               <Field label="Reason"><input className="cc-input text-xs" value={quoteReset.reason} onChange={(event) => setQuoteReset({ ...quoteReset, reason: event.target.value })} /></Field>
               <div className="flex gap-2">
                 <button className="cc-btn-primary" disabled={busy || !quoteReset.reason.trim()} onClick={resetQuote} type="button">Return for rework</button>
@@ -581,7 +581,7 @@ export default function AdminWork() {
               <ol className="mt-3 space-y-2 text-xs text-ink/70">
                 {quoteHistory.history.map((entry) => (
                   <li className="flex flex-wrap gap-2 border-b border-line pb-2 last:border-0" key={entry.id}>
-                    <span>{dateOf(entry.changedAt)}</span><span>{entry.fromStatus || '—'} → <strong>{entry.toStatus}</strong></span><span className="text-ink/50">{entry.actorEmail}</span>
+                    <span>{dateOf(entry.changedAt)}</span><span>{entry.fromStatus || '—'} → <strong>{entry.toStatus}</strong></span><span className="text-ink/70">{entry.actorEmail}</span>
                   </li>
                 ))}
               </ol>
@@ -601,7 +601,7 @@ export default function AdminWork() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-display text-2xl">Agreement monitoring</h2>
-              <p className="mt-1 text-xs text-ink/60">Accepted agreements are immutable. Amendments create a new version requiring both acceptances.</p>
+              <p className="mt-1 text-xs text-ink/70">Accepted agreements are immutable. Amendments create a new version requiring both acceptances.</p>
             </div>
             <button className="cc-btn-ghost" disabled={busy} onClick={loadAgreements} type="button">Refresh</button>
           </div>
@@ -612,7 +612,7 @@ export default function AdminWork() {
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold">Version {item.version} · {money(item.agreedAmount)}</p>
-                      <p className="mt-1 text-xs text-ink/50">Brief {briefs.find((briefItem) => briefItem.id === item.briefId)?.title || item.briefId} · homeowner accepted {dateOf(item.homeownerAcceptedAt)} · contractor accepted {dateOf(item.contractorAcceptedAt)}</p>
+                      <p className="mt-1 text-xs text-ink/70">Brief {briefs.find((briefItem) => briefItem.id === item.briefId)?.title || item.briefId} · homeowner accepted {dateOf(item.homeownerAcceptedAt)} · contractor accepted {dateOf(item.contractorAcceptedAt)}</p>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
