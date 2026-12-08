@@ -139,4 +139,34 @@ describe('contractor directory on a phone', () => {
     expect(await screen.findByText('Beta Studio')).toBeInTheDocument();
     expect(api.mock.calls.map(([path]) => path).some((path) => path.includes('page=2'))).toBe(true);
   });
+
+  it('never renders a phone number or WhatsApp link on a public contractor profile', async () => {
+    api.mockImplementation(async (path) => {
+      if (path === '/public/contractors/c1') {
+        return {
+          contractor: {
+            id: 'c1',
+            businessName: 'Alpha Interiors',
+            phone: '9876543210',
+            areasServed: ['Indiranagar'],
+            specialities: ['Kitchen'],
+            verificationLevel: 1,
+            yearsWorking: 5,
+            packages: [],
+            photos: [],
+          },
+        };
+      }
+      if (path.endsWith('/packages')) return { packages: [] };
+      if (path.endsWith('/photos')) return { photos: [] };
+      if (path.endsWith('/reviews')) return { reviews: [] };
+      return {};
+    });
+
+    render(<PublicApp path="/contractors/c1" />);
+
+    expect((await screen.findAllByText('Alpha Interiors')).length).toBeGreaterThan(0);
+    expect(document.body.innerHTML).not.toContain('9876543210');
+    expect(document.querySelector('a[href*="wa.me"]')).toBeNull();
+  });
 });

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, apiJson } from '../api.js';
+import WhatsAppButton from '../shared/WhatsAppButton.jsx';
 
 const emptyScope = {
   status: 'under_review',
@@ -410,6 +411,20 @@ export default function AdminWork() {
                   <div className="sm:col-span-2"><dt className="text-ink/70">Description</dt><dd>{brief.description}</dd></div>
                   {brief.additionalRequirements ? <div className="sm:col-span-2"><dt className="text-ink/70">Additional requirements</dt><dd>{brief.additionalRequirements}</dd></div> : null}
                 </dl>
+                {brief.phone ? (
+                  <div className="rounded-sm border border-line bg-white p-4 text-sm">
+                    <p className="font-semibold">Message the homeowner</p>
+                    <p className="mt-1 text-xs text-ink/70">Edit the prefilled text before opening WhatsApp. Nothing is recorded on the platform.</p>
+                    <div className="mt-3">
+                      <WhatsAppButton
+                        editable
+                        label="Message homeowner on WhatsApp"
+                        message={`Hello ${brief.homeownerName || 'there'}, this is Continuous Craft about your brief "${brief.title || 'your project'}".`}
+                        phone={brief.phone}
+                      />
+                    </div>
+                  </div>
+                ) : null}
                 {asList(brief.photos).length ? (
                   <div>
                     <h4 className="text-sm font-semibold">Reference photos</h4>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, apiJson } from '../api.js';
+import { AgreementWhatsApp } from '../shared/WhatsAppButton.jsx';
 
 const emptyLine = { description: '', quantity: 1, unit: '', amount: 0 };
 const emptyStage = { name: '', sequence: 1, amount: 0, description: '' };
@@ -554,6 +555,13 @@ export default function ContractorWork() {
                   <div><dt className="text-ink/70">Homeowner accepted</dt><dd>{dateOf(selectedAgreement.homeownerAcceptedAt)}</dd></div>
                   <div><dt className="text-ink/70">Contractor accepted</dt><dd>{dateOf(selectedAgreement.contractorAcceptedAt)}</dd></div>
                 </dl>
+                {selectedAgreement.homeownerDetails?.phone ? (
+                  <AgreementWhatsApp
+                    details={selectedAgreement.homeownerDetails}
+                    role="homeowner"
+                    version={selectedAgreement.version}
+                  />
+                ) : null}
                 <details className="rounded-sm border border-line bg-white p-4 text-xs">
                   <summary className="cursor-pointer font-semibold">Scope, quotation and stage snapshots</summary>
                   <pre className="mt-3 max-h-80 overflow-auto rounded bg-limestone/60 p-3 text-[11px]">{JSON.stringify({

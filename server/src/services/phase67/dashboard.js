@@ -170,7 +170,8 @@ async function loadProjectDetail(client, projectId, viewerId) {
     where: { id: projectId },
     include: {
       contractor: true,
-      homeowner: { select: { id: true, name: true, email: true, role: true, status: true } },
+      brief: { select: { phone: true } },
+      homeowner: { select: { id: true, name: true, email: true, phone: true, role: true, status: true } },
       milestones: {
         include: {
           proofs: { orderBy: { createdAt: 'asc' } },
@@ -207,6 +208,10 @@ async function loadProjectDetail(client, projectId, viewerId) {
   if (!project) fail('Project not found', 404);
 
   const showUpi = Boolean(viewerId && project.homeownerId === viewerId);
+  // Admins may use click-to-chat from the project record. Homeowners and
+  // contractors still only receive counterparty contact through an accepted
+  // agreement, never from the project detail payload.
+  const showAdminContacts = viewerId === null;
   const payments = [];
   const fees = [];
   for (const milestone of project.milestones) {
@@ -253,12 +258,16 @@ async function loadProjectDetail(client, projectId, viewerId) {
         id: project.contractor.id,
         businessName: project.contractor.businessName,
         verificationLevel: Number(project.contractor.verificationLevel || 0),
+        ...(showAdminContacts ? { phone: project.contractor.phone || '' } : {}),
         ...(showUpi ? { upiId: project.contractor.upiId || '' } : {}),
       },
       homeowner: {
         id: project.homeowner.id,
         name: project.homeowner.name || null,
         email: project.homeowner.email,
+        ...(showAdminContacts
+          ? { phone: project.brief?.phone || project.homeowner.phone || '' }
+          : {}),
       },
     },
     agreement: accepted ? toAgreement(accepted) : null,

@@ -21,6 +21,7 @@ import AdminReviews from './admin/AdminReviews.jsx';
 import { AuditLogsPanel, ReportsPanel } from './admin/AdminAuditReports.jsx';
 import { MessagesPanel, NotificationsPanel } from '../homeowner/MessagesNotifications.jsx';
 import { ChangePasswordPanel, ChangePasswordScreen } from '../shared/ChangePasswordPanel.jsx';
+import WhatsAppButton from '../shared/WhatsAppButton.jsx';
 import {
   adminTabFromPath,
   contractorTabFromPath,
@@ -698,6 +699,20 @@ export function AdminApp({ session, logout, onSessionChanged }) {
                   <Field label="ID proof reference"><input className="cc-input" value={contractorForm.idProofUrl} readOnly /></Field>
                   <Field label="Admin notes"><textarea className="cc-input" rows="3" value={contractorForm.adminNotes} onChange={(e) => setContractorField('adminNotes', e.target.value)} /></Field>
                 </div>
+                {contractorForm.phone ? (
+                  <div className="mt-5 rounded-sm border border-line bg-white p-4">
+                    <p className="text-sm font-semibold">Message this contractor</p>
+                    <p className="mt-1 text-xs text-ink/70">Edit the prefilled text before opening WhatsApp. Nothing is recorded on the platform.</p>
+                    <div className="mt-3">
+                      <WhatsAppButton
+                        editable
+                        label="Message contractor on WhatsApp"
+                        message={`Hello ${contractorForm.businessName || 'there'}, this is Continuous Craft.`}
+                        phone={contractorForm.phone}
+                      />
+                    </div>
+                  </div>
+                ) : null}
               </div>
               <div className="flex flex-wrap gap-3">
                 <button className="cc-btn-primary" type="submit">Submit for approval</button>

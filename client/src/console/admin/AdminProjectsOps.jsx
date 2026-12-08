@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { api } from '../../api.js';
+import WhatsAppButton from '../../shared/WhatsAppButton.jsx';
 import {
   Badge,
   DetailsToggle,
@@ -114,6 +115,48 @@ export default function AdminProjectsOps() {
               )} />
             </section>
           </div>
+
+          <section className="mt-8">
+            <h3 className="font-display text-lg">Contact on WhatsApp</h3>
+            <p className="mt-1 text-xs text-ink/70">
+              Admin-only numbers. Edit the prefilled text before opening WhatsApp; nothing is sent from the platform.
+            </p>
+            <div className="mt-3 grid gap-4 sm:grid-cols-2">
+              {project?.homeowner?.phone ? (
+                <div className="rounded-sm border border-line bg-white p-4">
+                  <p className="text-sm font-semibold">
+                    Homeowner · {text(pick(project.homeowner, ['name'], '—'))}
+                  </p>
+                  <div className="mt-2">
+                    <WhatsAppButton
+                      editable
+                      label="Message homeowner on WhatsApp"
+                      message={`Hello ${project.homeowner.name || 'there'}, this is Continuous Craft about project ${text(pick(project, ['reference', 'title'], shortId(project.id)))}.`}
+                      phone={project.homeowner.phone}
+                    />
+                  </div>
+                </div>
+              ) : null}
+              {project?.contractor?.phone ? (
+                <div className="rounded-sm border border-line bg-white p-4">
+                  <p className="text-sm font-semibold">
+                    Contractor · {text(pick(project.contractor, ['businessName'], '—'))}
+                  </p>
+                  <div className="mt-2">
+                    <WhatsAppButton
+                      editable
+                      label="Message contractor on WhatsApp"
+                      message={`Hello ${project.contractor.businessName || 'there'}, this is Continuous Craft about project ${text(pick(project, ['reference', 'title'], shortId(project.id)))}.`}
+                      phone={project.contractor.phone}
+                    />
+                  </div>
+                </div>
+              ) : null}
+              {!project?.homeowner?.phone && !project?.contractor?.phone ? (
+                <div className="cc-empty">No contact number recorded for this project.</div>
+              ) : null}
+            </div>
+          </section>
 
           <section className="mt-8">
             <h3 className="font-display text-lg">Milestones &amp; proof metadata</h3>

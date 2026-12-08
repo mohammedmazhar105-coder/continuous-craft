@@ -1051,6 +1051,32 @@ describe('Phase 7 project, payment, and issue operations', () => {
     assert.equal(fees.fees[0].projectId, fixture.project.id);
   });
 
+  test('admin project detail exposes click-to-chat numbers while homeowner project detail does not', async () => {
+    const fixture = await projectFixture({ prefix: 'contact' });
+    await prisma.brief.update({
+      where: { id: fixture.brief.id },
+      data: { phone: '9876543210' },
+    });
+
+    const adminDetail = expect(
+      await request(app)
+        .get(`/api/admin/projects/${fixture.project.id}/detail`)
+        .set('Cookie', fixture.admin.cookies),
+      200
+    );
+    assert.equal(adminDetail.project.contractor.phone, fixture.contractor.profile.phone);
+    assert.equal(adminDetail.project.homeowner.phone, '9876543210');
+
+    const homeownerDetail = expect(
+      await request(app)
+        .get(`/api/homeowner/projects/${fixture.project.id}/detail`)
+        .set('Cookie', fixture.homeowner.cookies),
+      200
+    );
+    assert.equal(homeownerDetail.project.contractor.phone, undefined);
+    assert.equal(homeownerDetail.project.homeowner.phone, undefined);
+  });
+
   test('issue decisions require reasons, freeze affected work, and do not mutate money records', async () => {
     const fixture = await projectFixture({
       prefix: 'issue',

@@ -3,6 +3,7 @@ import { api, apiJson, PASSWORD_CHANGE_EVENT } from '../api.js';
 import { HomeownerProjects } from '../phase5/Phase5Panels.jsx';
 import { countOf, useResource } from '../shared/DashboardUI.jsx';
 import { ChangePasswordPanel, ChangePasswordScreen } from '../shared/ChangePasswordPanel.jsx';
+import { AgreementWhatsApp } from '../shared/WhatsAppButton.jsx';
 import { validateEmail, validateIndianMobile } from '../shared/validation.js';
 import HomeownerDashboard from './HomeownerDashboard.jsx';
 import ProjectWorkspace from './ProjectWorkspace.jsx';
@@ -515,6 +516,13 @@ function AgreementDetail({ agreement, action, onActionChange, onAccept, onCancel
         <div><dt className="text-ink/70">Homeowner accepted</dt><dd>{dateOf(agreement.homeownerAcceptedAt)}</dd></div>
         <div><dt className="text-ink/70">Contractor accepted</dt><dd>{dateOf(agreement.contractorAcceptedAt)}</dd></div>
       </dl>
+      {agreement.contractorDetails?.phone ? (
+        <AgreementWhatsApp
+          details={agreement.contractorDetails}
+          role="contractor"
+          version={agreement.version}
+        />
+      ) : null}
       <details className="rounded-sm border border-line bg-white p-4 text-xs">
         <summary className="cursor-pointer font-semibold">Scope, quotation and stage snapshots</summary>
         <pre className="mt-3 max-h-80 overflow-auto rounded bg-limestone/60 p-3 text-[11px]">{JSON.stringify({
