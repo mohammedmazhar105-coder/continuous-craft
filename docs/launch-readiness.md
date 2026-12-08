@@ -2,7 +2,7 @@
 
 **Current gate:** see [Phase 9 gate report](phase9-gate-report.md) for the latest decision: **NOT READY — blockers remain.**
 
-**Date:** 2026-11-27
+**Date:** 2026-12-08
 **Recommendation:** **DO NOT LAUNCH.** All functional gates that can be automated are green, but critical/high dependency advisories, legal/commercial approval, production infrastructure, monitoring, backups/PITR and manual UAT remain open.
 
 This scorecard distinguishes automated evidence from manual/professional evidence. Synthetic tests are not real-world validation, and no manual UAT result has been fabricated.
@@ -13,12 +13,12 @@ This scorecard distinguishes automated evidence from manual/professional evidenc
 |---|---|---|
 | Baseline and recovery backup | PASS | Stage 1: 265 files, 5,451,537 bytes, 0 hash mismatches; DB dump hash `80c0f9...ce684` |
 | Upload isolation regression | PASS | Synthetic upload files removed; public 70/70 and private 45/45 still match Stage 1 backup |
-| Server functional/regression | PASS | Final `npm test`: 120/120 passed, 0 failed, 37 suites in Phase 10A; current Phase 10B gate log is linked from `docs/phase10-security-test-evidence.md` |
-| Client tests and build | PASS | Final `npx vitest run`: 24/24 passed; `npm run build` exit 0 |
+| Server functional/regression | PASS | Final `npm test`: 215/215 passed, 0 failed, 59 suites; current Phase 10B gate log is linked from `docs/phase10-security-test-evidence.md` |
+| Client tests and build | PASS | Final `npx vitest run`: 69/69 passed; `npm run build` exit 0 |
 | Synthetic API journeys | PASS | Homeowner, contractor and admin journeys with isolated fixtures; explicitly not manual UAT |
 | Manual UAT | BLOCKED | Programmes exist in `docs/uat/`; all result fields remain blank for real testers |
 | Local performance harness | PARTIAL | Zero HTTP errors across load/stress/spike/endurance/mobile/upload scenarios; local microbenchmark only, not production capacity proof |
-| OWASP-aligned controls | PASS (implemented) | Headers, CSRF, PostgreSQL-backed login throttle, session revocation, non-elevating bootstrap, role isolation and private serializers; 120/120 Phase 10A security-inclusive suite |
+| OWASP-aligned controls | PASS (implemented) | Headers, CSRF, PostgreSQL-backed login throttle, session revocation, non-elevating bootstrap, role isolation and private serializers; 215/215 security-inclusive suite |
 | Dependency security | PASS (Phase 9) | Server and client audits are 0 vulnerabilities after Phase 9 remediation; see `docs/phase9-gate-report.md` |
 | Database restore test | PASS (isolated) | Real `pg_restore` into temporary PostgreSQL 18 cluster; 29 tables, 1 active admin, migrations up to date; live DB untouched |
 | Backup automation / retention / PITR | BLOCKED | One verified manual dump; no schedule, retention enforcement, PITR or provider DR test |
@@ -31,8 +31,8 @@ This scorecard distinguishes automated evidence from manual/professional evidenc
 
 ## Final verification values
 
-- Server: `123 tests`, `123 pass`, `0 fail`, `37 suites`; evidence: `cc-phase10b-server-final.log`; Prisma schema valid.
-- Client: `7 files`, `24 tests`, exit code `0`; build exit code `0`; evidence: `cc-phase10b-client-tests-final.log` and `cc-phase10b-client-build-final.log`.
+- Server: `215 tests`, `215 pass`, `0 fail`, `59 suites`; evidence: `cc-phase10b-server-final.log`; Prisma schema valid.
+- Client: `15 files`, `69 tests`, exit code `0`; build exit code `0`; evidence: `cc-phase10b-client-tests-final.log` and `cc-phase10b-client-build-final.log`.
 - Final server audit after Phase 9 remediation: `0 vulnerabilities`.
 - Final client audit after Phase 9 remediation: `0 vulnerabilities`.
 - Development DB after all testing: 1 user, 0 in every other checked business model.

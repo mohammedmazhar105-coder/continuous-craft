@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireHomeowner } from '../middleware/auth.js';
+import { sendPrivateFile } from '../services/privateFiles.js';
 import { toFee, toIssue, toMilestone, toPayment, toProject } from '../serializers.js';
 import {
   approveMilestone,
@@ -82,10 +83,11 @@ homeownerWorkRouter.get(
 
 homeownerWorkRouter.get(
   '/milestones/:id/proof/:proofId',
-  route(async (req, res) => {
+  route(async (req, res, next) => {
     if (!isUuid(req.params.id) || !isUuid(req.params.proofId)) return badId(res);
     const proof = await proofForParty(req.user, req.params.id, req.params.proofId);
-    res.set('Content-Type', proof.mimeType);
-    return res.sendFile(proof.storagePath);
+    return sendPrivateFile(res, next, proof, () =>
+      res.status(404).json({ error: 'Proof not found' })
+    );
   })
 );

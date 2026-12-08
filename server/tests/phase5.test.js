@@ -1,6 +1,8 @@
 import test, { beforeEach, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import request from 'supertest';
 import { app } from '../src/app.js';
@@ -394,6 +396,94 @@ describe('Phase 5 milestone proof privacy', () => {
 
     const filename = path.basename(stored.storagePath);
     expect(await request(app).get(`/uploads/${filename}`), 404);
+  });
+
+  test('proof download refuses a path traversal outside the private upload root', async () => {
+    const fixture = await projectFixture({ projectStatus: 'active' });
+    const [milestone] = fixture.milestones;
+    await request(app)
+      .post(`/api/contractor/milestones/${milestone.id}/start`)
+      .set('Cookie', fixture.contractor.cookies)
+      .send({});
+    const uploaded = expect(await uploadProof(fixture, milestone.id, fixture.contractor.cookies), 201);
+    const proofId = uploaded.proof.id;
+
+    const outside = path.join(os.tmpdir(), `cc-outside-proof-${process.pid}.png`);
+    await fs.writeFile(outside, tinyPng);
+    try {
+      const traversal = `${config.privateUploadDir}${path.sep}..${path.sep}${path.basename(outside)}`;
+      await prisma.milestoneProof.update({
+        where: { id: proofId },
+        data: { storagePath: traversal },
+      });
+
+      const response = await request(app)
+        .get(`/api/homeowner/milestones/${milestone.id}/proof/${proofId}`)
+        .set('Cookie', fixture.homeowner.cookies);
+      assert.equal(response.status, 404);
+      assert.equal(response.body.error, 'Proof not found');
+    } finally {
+      await fs.rm(outside, { force: true });
+    }
+  });
+
+  test('proof download rejects a proof owned by another project', async () => {
+    const fixture = await projectFixture({ projectStatus: 'active' });
+    const [milestone] = fixture.milestones;
+    await request(app)
+      .post(`/api/contractor/milestones/${milestone.id}/start`)
+      .set('Cookie', fixture.contractor.cookies)
+      .send({});
+    const uploaded = expect(await uploadProof(fixture, milestone.id, fixture.contractor.cookies), 201);
+
+    const otherOwner = await createHomeowner({ email: 'proof-other-owner@test.local' });
+    const otherBrief = await prisma.brief.create({
+      data: {
+        homeownerId: otherOwner.user.id,
+        title: 'Another project',
+        status: 'closed',
+        submittedAt: now(),
+        closedAt: now(),
+      },
+    });
+    const otherQuote = await prisma.quote.create({
+      data: {
+        briefId: otherBrief.id,
+        contractorId: fixture.contractor.profile.id,
+        amount: 100000,
+        labourCost: 40000,
+        materialCost: 60000,
+        scope: 'Another scope',
+        approvalStatus: 'approved',
+        submittedAt: now(),
+        reviewedAt: now(),
+        approvedSnapshot: { amount: 100000 },
+      },
+    });
+    const otherProject = await prisma.project.create({
+      data: {
+        briefId: otherBrief.id,
+        quoteId: otherQuote.id,
+        contractorId: fixture.contractor.profile.id,
+        homeownerId: otherOwner.user.id,
+        status: 'active',
+      },
+    });
+    const otherMilestone = await prisma.milestone.create({
+      data: {
+        projectId: otherProject.id,
+        title: 'Another stage',
+        sequence: 1,
+        amount: 100000,
+        status: 'in_progress',
+      },
+    });
+
+    const response = await request(app)
+      .get(`/api/homeowner/milestones/${otherMilestone.id}/proof/${uploaded.proof.id}`)
+      .set('Cookie', otherOwner.cookies);
+    assert.equal(response.status, 404);
+    assert.equal(response.body.error, 'Proof not found');
   });
 });
 

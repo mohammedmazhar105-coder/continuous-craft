@@ -3,6 +3,7 @@ import { z } from 'zod';
 import path from 'node:path';
 import { prisma } from '../db.js';
 import { requireContractor } from '../middleware/auth.js';
+import { writeThrottle } from '../middleware/security.js';
 import {
   contractorSelfSchema,
   packageSelfSchema,
@@ -24,6 +25,7 @@ import { udyamCheckReset } from '../services/udyam.js';
 export const contractorRouter = Router();
 
 contractorRouter.use(requireContractor);
+contractorRouter.use(writeThrottle);
 
 const isUuid = (value) => z.string().uuid().safeParse(value).success;
 

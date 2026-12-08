@@ -48,7 +48,7 @@ const directory = [
   },
 ];
 
-function mockDirectory({ pageSize = 12 } = {}) {
+function mockDirectory({ pageSize = 12, rows = directory } = {}) {
   api.mockImplementation(async (path) => {
     const url = new URL(path, 'http://test.local');
     if (url.pathname === '/public/contractors') {
@@ -59,7 +59,7 @@ function mockDirectory({ pageSize = 12 } = {}) {
       const verificationLevel = Number(url.searchParams.get('verificationLevel') || 0);
       const page = Number(url.searchParams.get('page') || 1);
       const requestedPageSize = Number(url.searchParams.get('pageSize') || pageSize);
-      const rows = directory.filter((item) => {
+      const filtered = rows.filter((item) => {
         if (q && !item.businessName.toLowerCase().includes(q)) return false;
         if (area && !item.areasServed.includes(area)) return false;
         if (speciality && !item.specialities.includes(speciality)) return false;
@@ -68,11 +68,11 @@ function mockDirectory({ pageSize = 12 } = {}) {
         return true;
       });
       return {
-        contractors: rows.slice((page - 1) * requestedPageSize, page * requestedPageSize),
+        contractors: filtered.slice((page - 1) * requestedPageSize, page * requestedPageSize),
         page,
         pageSize: requestedPageSize,
-        total: rows.length,
-        totalPages: Math.max(1, Math.ceil(rows.length / requestedPageSize)),
+        total: filtered.length,
+        totalPages: Math.max(1, Math.ceil(filtered.length / requestedPageSize)),
         facets: {
           areas: ['Indiranagar', 'Whitefield'],
           specialities: ['Kitchen', 'Wardrobes'],
@@ -138,6 +138,40 @@ describe('contractor directory on a phone', () => {
 
     expect(await screen.findByText('Beta Studio')).toBeInTheDocument();
     expect(api.mock.calls.map(([path]) => path).some((path) => path.includes('page=2'))).toBe(true);
+  });
+
+  it('renders previews from the list response without per-contractor package or photo requests', async () => {
+    mockDirectory({
+      rows: [
+        {
+          ...directory[0],
+          packages: [
+            { id: 'pkg-1', level: 'standard', amount: 150000, priceBasis: '' },
+          ],
+          photos: [
+            {
+              id: 'photo-1',
+              kind: 'portfolio',
+              url: '/uploads/site.webp',
+              caption: 'Kitchen site',
+            },
+          ],
+        },
+      ],
+    });
+
+    render(<PublicApp path="/contractors" />);
+
+    expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
+    expect(screen.getByText('₹1,50,000')).toBeInTheDocument();
+    const photos = screen.getAllByAltText('Kitchen site');
+    expect(photos.length).toBeGreaterThan(0);
+    expect(photos.every((photo) => photo.getAttribute('src') === '/uploads/site.webp')).toBe(true);
+
+    const previewCalls = api.mock.calls
+      .map(([path]) => path)
+      .filter((path) => /\/public\/contractors\/[^/]+\/(packages|photos)$/.test(path));
+    expect(previewCalls).toEqual([]);
   });
 
   it('never renders a phone number or WhatsApp link on a public contractor profile', async () => {

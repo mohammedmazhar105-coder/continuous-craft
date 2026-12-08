@@ -5,6 +5,7 @@ import path from 'node:path';
 import { prisma } from '../db.js';
 import { APPROVAL_MODELS, APPROVAL_STATUSES } from '../constants.js';
 import { requireAdmin } from '../middleware/auth.js';
+import { writeThrottle } from '../middleware/security.js';
 import {
   contractorCreateSchema,
   contractorUpdateSchema,
@@ -34,6 +35,7 @@ import { udyamCheckReset } from '../services/udyam.js';
 export const adminRouter = Router();
 
 adminRouter.use(requireAdmin);
+adminRouter.use(writeThrottle);
 
 const isUuid = (value) => z.string().uuid().safeParse(value).success;
 

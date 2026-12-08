@@ -1,9 +1,8 @@
-import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
-import { config } from '../config.js';
 import { prisma } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
+import { sendPrivateFile } from '../services/privateFiles.js';
 
 export const briefPhotoRouter = Router();
 
@@ -42,17 +41,7 @@ briefPhotoRouter.get('/:briefId/photos/:photoId/file', requireAuth, async (req, 
 
     if (!allowed) return notFound(res);
 
-    const target = path.resolve(photo.storagePath);
-    const root = path.resolve(config.privateUploadDir);
-    if (target !== root && !target.startsWith(`${root}${path.sep}`)) {
-      return notFound(res);
-    }
-
-    res.set('Cache-Control', 'private, no-store');
-    res.type(photo.mimeType || 'application/octet-stream');
-    return res.sendFile(target, (error) => {
-      if (error && !res.headersSent) next(error);
-    });
+    return sendPrivateFile(res, next, photo, () => notFound(res));
   } catch (error) {
     return next(error);
   }

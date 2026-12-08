@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../db.js';
 import { requireHomeowner } from '../middleware/auth.js';
+import { writeThrottle } from '../middleware/security.js';
 import {
   agreementActionSchema,
   agreementAmendmentSchema,
@@ -32,6 +33,7 @@ import {
 export const homeownerRouter = Router();
 
 homeownerRouter.use(requireHomeowner);
+homeownerRouter.use(writeThrottle);
 
 const isUuid = (value) => z.string().uuid().safeParse(value).success;
 const badId = (res) => res.status(400).json({ error: 'Invalid id' });

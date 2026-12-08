@@ -253,19 +253,11 @@ async function loadContractorsWithDetails(filters = {}) {
   const query = params.toString();
 
   const data = await api(`/public/contractors${query ? `?${query}` : ''}`);
-  const items = await Promise.all(
-    asList(data.contractors).map(async (contractor) => {
-      const [packages, photos] = await Promise.all([
-        api(`/public/contractors/${contractor.id}/packages`).catch(() => ({ packages: [] })),
-        api(`/public/contractors/${contractor.id}/photos`).catch(() => ({ photos: [] })),
-      ]);
-      return {
-        ...contractor,
-        packages: asList(packages.packages),
-        photos: asList(photos.photos),
-      };
-    })
-  );
+  const items = asList(data.contractors).map((contractor) => ({
+    ...contractor,
+    packages: asList(contractor.packages),
+    photos: asList(contractor.photos),
+  }));
 
   return {
     items,

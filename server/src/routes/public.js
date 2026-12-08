@@ -19,6 +19,14 @@ const optionalText = (max) =>
 
 const emptyToUndefined = (value) => (value === '' ? undefined : value);
 
+function toDirectoryContractor(record) {
+  return {
+    ...toPublicContractor(record),
+    packages: (record.previewPackages || []).map(toPublicPackage),
+    photos: (record.previewPhotos || []).map(toPublicPhoto),
+  };
+}
+
 const directoryQuery = z.object({
   q: optionalText(80),
   area: optionalText(80),
@@ -43,7 +51,7 @@ publicRouter.get('/contractors', async (req, res, next) => {
     if (!parsed.success) return res.status(400).json({ error: 'Invalid directory filters' });
     const result = await findPublicContractors(parsed.data);
     return res.json({
-      contractors: result.contractors.map(toPublicContractor),
+      contractors: result.contractors.map(toDirectoryContractor),
       page: result.page,
       pageSize: result.pageSize,
       total: result.total,

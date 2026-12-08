@@ -17,9 +17,22 @@ export const THROTTLE_LIMITS = Object.freeze({
   email: 10,
 });
 
+export const REGISTER_THROTTLE_LIMITS = Object.freeze({
+  ip: 10,
+  email: 5,
+});
+
+export const WRITE_THROTTLE_WINDOW_MS = 60 * 1000;
+export const WRITE_THROTTLE_LIMITS = Object.freeze({
+  ip: 120,
+  account: 60,
+});
+
+export const GENERIC_THROTTLE_MESSAGE = 'Too many requests. Try again later.';
+
 class ThrottleUnavailableError extends Error {
-  constructor() {
-    super('Authentication temporarily unavailable.');
+  constructor(message = 'Authentication temporarily unavailable.') {
+    super(message);
     this.name = 'ThrottleUnavailableError';
     this.status = 503;
   }
@@ -50,12 +63,14 @@ const defaultThrottleStore = {
   // Incrementing inside the same atomic upsert as the block decision prevents
   // parallel requests from all passing the check before any counter is written.
   async check(keys, now) {
-    const blockedUntil = new Date(now.getTime() + THROTTLE_WINDOW_MS);
-    const windowStart = new Date(now.getTime() - THROTTLE_WINDOW_MS);
     let retryAfter = 0;
 
     for (const key of keys) {
-      const limit = THROTTLE_LIMITS[key.scope];
+      const limit = key.limit ?? THROTTLE_LIMITS[key.scope];
+      if (!Number.isFinite(limit)) continue;
+      const windowMs = key.windowMs ?? THROTTLE_WINDOW_MS;
+      const blockedUntil = new Date(now.getTime() + windowMs);
+      const windowStart = new Date(now.getTime() - windowMs);
       const rows = await prisma.$queryRaw`
         INSERT INTO "login_throttles"
           ("scope", "subjectHash", "windowStart", "count", "blockedUntil", "createdAt", "updatedAt")
@@ -110,7 +125,10 @@ const defaultThrottleStore = {
           UPDATE "login_throttles"
           SET
             "count" = "count" - 1,
-            "blockedUntil" = CASE WHEN "count" - 1 <= ${THROTTLE_LIMITS.ip} THEN NULL ELSE "blockedUntil" END,
+            "blockedUntil" = CASE
+              WHEN "count" - 1 <= ${key.limit ?? THROTTLE_LIMITS.ip} THEN NULL
+              ELSE "blockedUntil"
+            END,
             "updatedAt" = ${now}
           WHERE "scope" = ${key.scope} AND "subjectHash" = ${key.hash} AND "count" > 1
         `;
@@ -200,6 +218,85 @@ export async function clearLoginFailures(req) {
 export async function resetLoginThrottle() {
   await throttleStore.reset();
 }
+
+function requestIp(req) {
+  return req.ip || req.socket?.remoteAddress || 'unknown';
+}
+
+function policyKeys(specs) {
+  return specs.map(({ scope, subject, limit, windowMs }) => ({
+    scope,
+    subject,
+    limit,
+    windowMs,
+    hash: hashThrottleSubject(scope, subject),
+  }));
+}
+
+async function throttleDecisionHandler(keys, _req, res, next) {
+  const now = new Date();
+  try {
+    const decision = await throttleStore.check(keys, now);
+    if (!decision.allowed) {
+      res.setHeader('Retry-After', String(decision.retryAfter));
+      return res.status(429).json({ error: GENERIC_THROTTLE_MESSAGE });
+    }
+    maybePrune(now);
+    return next();
+  } catch {
+    return next(new ThrottleUnavailableError('Service temporarily unavailable.'));
+  }
+}
+
+// Registration is unauthenticated, so it gets both a per-IP and per-email
+// limit. Rejected payloads are counted too, before validation runs.
+export function createRegisterThrottle({
+  ipLimit = REGISTER_THROTTLE_LIMITS.ip,
+  emailLimit = REGISTER_THROTTLE_LIMITS.email,
+  windowMs = THROTTLE_WINDOW_MS,
+} = {}) {
+  return function registerThrottle(req, res, next) {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : 'unknown';
+    return throttleDecisionHandler(
+      policyKeys([
+        { scope: 'register_ip', subject: requestIp(req), limit: ipLimit, windowMs },
+        { scope: 'register_email', subject: email, limit: emailLimit, windowMs },
+      ]),
+      req,
+      res,
+      next
+    );
+  };
+}
+
+// Authenticated high-volume writes get a short window and a per-account cap
+// alongside the NAT-aware per-IP cap. Read requests are never counted.
+export function createWriteThrottle({
+  ipLimit = WRITE_THROTTLE_LIMITS.ip,
+  accountLimit = WRITE_THROTTLE_LIMITS.account,
+  windowMs = WRITE_THROTTLE_WINDOW_MS,
+} = {}) {
+  return function writeThrottle(req, res, next) {
+    if (!UNSAFE_METHODS.has(req.method)) return next();
+    return throttleDecisionHandler(
+      policyKeys([
+        { scope: 'write_ip', subject: requestIp(req), limit: ipLimit, windowMs },
+        {
+          scope: 'write_account',
+          subject: req.user?.id || 'anonymous',
+          limit: accountLimit,
+          windowMs,
+        },
+      ]),
+      req,
+      res,
+      next
+    );
+  };
+}
+
+export const registerThrottle = createRegisterThrottle();
+export const writeThrottle = createWriteThrottle();
 
 export function securityHeaders(_req, res, next) {
   res.setHeader('X-Content-Type-Options', 'nosniff');

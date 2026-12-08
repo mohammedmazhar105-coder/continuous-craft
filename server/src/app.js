@@ -25,6 +25,7 @@ import {
   issueCsrfToken,
   loginThrottle,
   privateCacheControl,
+  registerThrottle,
   securityHeaders,
 } from './middleware/security.js';
 import { readSessionJti } from './middleware/auth.js';
@@ -58,6 +59,7 @@ export function createApp() {
   });
 
   app.use('/api/auth/login', loginThrottle);
+  app.use('/api/auth/register', registerThrottle);
   app.use('/api/auth', authRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/admin', adminWorkRouter);

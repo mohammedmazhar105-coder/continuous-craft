@@ -141,6 +141,7 @@ const PUBLIC_CONTRACTOR_WHERE = {
 
 export const PUBLIC_DIRECTORY_DEFAULT_PAGE_SIZE = 12;
 export const PUBLIC_DIRECTORY_MAX_PAGE_SIZE = 24;
+export const PUBLIC_DIRECTORY_PREVIEW_LIMIT = 3;
 
 function directoryFacets(records) {
   const areas = new Set();
@@ -222,8 +223,51 @@ export async function findPublicContractors({
     }),
   ]);
 
+  const contractorIds = records.map((record) => record.id);
+  const [packagePreviews, photoPreviews] = contractorIds.length
+    ? await Promise.all([
+        prisma.package.findMany({
+          where: {
+            contractorId: { in: contractorIds },
+            approvalStatus: { not: 'paused' },
+            approvedSnapshot: { not: null },
+            contractor: PUBLIC_CONTRACTOR_WHERE,
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
+        prisma.portfolioItem.findMany({
+          where: {
+            contractorId: { in: contractorIds },
+            kind: { not: 'id' },
+            approvalStatus: { not: 'paused' },
+            approvedSnapshot: { not: null },
+            contractor: PUBLIC_CONTRACTOR_WHERE,
+          },
+          orderBy: { createdAt: 'desc' },
+        }),
+      ])
+    : [[], []];
+
+  const groupPreviews = (rows, key) => {
+    const grouped = new Map();
+    for (const row of rows) {
+      const list = grouped.get(row[key]) || [];
+      if (list.length < PUBLIC_DIRECTORY_PREVIEW_LIMIT) {
+        list.push(row);
+        grouped.set(row[key], list);
+      }
+    }
+    return grouped;
+  };
+  const packagesByContractor = groupPreviews(packagePreviews, 'contractorId');
+  const photosByContractor = groupPreviews(photoPreviews, 'contractorId');
+
   return {
-    contractors: records,
+    contractors: records.map((record) => ({
+      ...record,
+      previewPackages: packagesByContractor.get(record.id) || [],
+      previewPhotos: photosByContractor.get(record.id) || [],
+    })),
     page: currentPage,
     pageSize: currentPageSize,
     total,

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import { requireAdmin } from '../middleware/auth.js';
+import { sendPrivateFile } from '../services/privateFiles.js';
 import { feeQuerySchema } from '../validation.phase67.js';
 import { toFee, toIssue, toProject } from '../serializers.js';
 import { listAdminFees } from '../services/phase67/admin.js';
@@ -90,10 +91,11 @@ adminProjectsRouter.post(
 
 adminProjectsRouter.get(
   '/milestones/:id/proof/:proofId',
-  route(async (req, res) => {
+  route(async (req, res, next) => {
     if (!isUuid(req.params.id) || !isUuid(req.params.proofId)) return badId(res);
     const proof = await proofForParty(req.user, req.params.id, req.params.proofId);
-    res.set('Content-Type', proof.mimeType);
-    return res.sendFile(proof.storagePath);
+    return sendPrivateFile(res, next, proof, () =>
+      res.status(404).json({ error: 'Proof not found' })
+    );
   })
 );

@@ -9,6 +9,7 @@ import {
   createAdmin,
   packageInput,
   resetDb,
+  tinyPng,
 } from './helpers.js';
 
 beforeEach(async () => {
@@ -131,6 +132,45 @@ describe('public contractor directory search, filters and pagination', () => {
     const pastEnd = await list('?page=99&pageSize=2');
     assert.equal(pastEnd.status, 200);
     assert.deepEqual(pastEnd.body.contractors, []);
+  });
+
+  test('includes small approved package and photo previews in the list response', async () => {
+    const admin = await createAdmin();
+    const id = await createPublicContractor(
+      admin,
+      { businessName: 'Preview Works' },
+      [
+        { level: 'basic', amount: 100000 },
+        { level: 'standard', amount: 200000 },
+        { level: 'premium', amount: 300000 },
+        { level: 'premium', amount: 400000 },
+      ]
+    );
+
+    const uploaded = await request(app)
+      .post(`/api/admin/contractors/${id}/photos`)
+      .set('Cookie', admin.cookies)
+      .field('kind', 'portfolio')
+      .field('caption', 'Approved site')
+      .attach('photo', tinyPng, 'site.png');
+    assert.equal(uploaded.status, 201, uploaded.body.error);
+    await approve('photo', uploaded.body.photo.id, admin);
+
+    const response = await list();
+    assert.equal(response.status, 200);
+    const contractor = response.body.contractors[0];
+    assert.equal(contractor.businessName, 'Preview Works');
+    assert.ok(Array.isArray(contractor.packages));
+    assert.ok(contractor.packages.length > 0);
+    assert.ok(contractor.packages.length <= 3);
+    assert.ok(contractor.packages.every((pkg) => pkg.storagePath === undefined));
+    assert.equal(contractor.photos.length, 1);
+    assert.match(contractor.photos[0].url, /^\/uploads\/[a-f0-9-]+\.webp$/);
+
+    const raw = JSON.stringify(response.body);
+    assert.equal(raw.includes('storagePath'), false);
+    assert.equal(raw.includes('uploadedById'), false);
+    assert.equal(raw.includes('approvalStatus'), false);
   });
 
   test('never returns private contractor fields from a filtered directory or detail route', async () => {
