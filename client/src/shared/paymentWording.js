@@ -11,6 +11,16 @@
   approvedStatus: 'Approved for release',
   staffReviewStatus: 'Needs staff review',
   disputedStatus: 'Disputed / frozen',
+  whatToPayNow: 'Pay this milestone amount to Continuous Craft before work starts.',
+  noFurtherPayment: 'Paid to Continuous Craft is recorded. No further homeowner payment is due for this milestone.',
+  legacyMilestone: 'Legacy milestone record (created before company-collected funding).',
+  noPaymentAction: 'No payment action needed now.',
+  proofAvailable: 'Proof files are available for review below.',
+  noProof: 'No proof uploaded yet.',
+  waitingRelease: 'Approved. Waiting for admin to record release.',
+  notReleased: 'Not released yet.',
+  contractorNetAfterFee: 'Net amount after fee',
+  waitingForFunding: 'Waiting for payment to Continuous Craft',
 };
 
 export function milestoneStatusLabel(status) {

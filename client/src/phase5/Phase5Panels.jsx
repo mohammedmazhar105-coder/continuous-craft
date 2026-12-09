@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, apiJson } from '../api.js';
+import { PAYMENT_WORDING, milestoneStatusLabel } from '../shared/paymentWording.js';
 
 function money(value) {
   const number = Number(value);
-  if (!Number.isFinite(number)) return '—';
+  if (!Number.isFinite(number)) return 'â€”';
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
@@ -13,7 +14,7 @@ function money(value) {
 
 function percent(value) {
   const number = Number(value);
-  if (!Number.isFinite(number)) return '—';
+  if (!Number.isFinite(number)) return 'â€”';
   const pct = number <= 1 ? number * 100 : number;
   const rounded = Math.round(pct * 100) / 100;
   const label = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
@@ -21,9 +22,9 @@ function percent(value) {
 }
 
 function dateOf(value) {
-  if (!value) return '—';
+  if (!value) return 'â€”';
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? 'â€”' : date.toLocaleString();
 }
 
 function Notice({ error, notice }) {
@@ -61,9 +62,10 @@ function StatusBadge({ status }) {
     recorded: 'bg-forest/10 text-forest',
     corrected: 'bg-brass/15 text-brass',
   };
+  const label = milestoneStatusLabel(status);
   return (
     <span className={`rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-wide ${palette[status] || 'bg-ink/5 text-ink/70'}`}>
-      {String(status || '').replaceAll('_', ' ')}
+      {label || String(status || '').replaceAll('_', ' ')}
     </span>
   );
 }
@@ -73,12 +75,12 @@ function FeeDisclosure({ snapshot }) {
   const homeownerZero = Number(snapshot.homeownerFeeRate) === 0;
   return (
     <div className="mt-4 rounded-sm border border-brass/30 bg-brass/5 p-4 text-sm">
-      <p className="font-semibold text-ink">Disclosed direct-UPI terms</p>
+      <p className="font-semibold text-ink">Fee disclosure (from accepted agreement)</p>
       <p className="mt-1 text-ink/70">
         {homeownerZero
           ? `No platform fee applies to the homeowner. Proposed contractor fee ${percent(snapshot.contractorFeeRate)}.`
-          : `Proposed homeowner fee ${percent(snapshot.homeownerFeeRate)} · proposed contractor fee ${percent(snapshot.contractorFeeRate)}.`}{' '}
-        These are proposed terms, not collected automatically.
+          : `Proposed homeowner fee ${percent(snapshot.homeownerFeeRate)} Â· proposed contractor fee ${percent(snapshot.contractorFeeRate)}.`}{' '}
+        {PAYMENT_WORDING.noAutoRelease}
       </p>
       <p className="mt-2 text-xs text-ink/70">{snapshot.paymentTerms || snapshot.feeTerms || ''}</p>
     </div>
@@ -90,7 +92,7 @@ function ProjectTitle({ project }) {
     <div>
       <p className="font-display text-xl">Project {project.id.slice(0, 8)}</p>
       <p className="mt-1 text-xs text-ink/70">
-        {dateOf(project.createdAt)} · contractor {project.contractorId.slice(0, 8)}
+        {dateOf(project.createdAt)} Â· contractor {project.contractorId.slice(0, 8)}
       </p>
     </div>
   );
@@ -108,7 +110,7 @@ function MilestoneListWith({ milestones, render }) {
                 {milestone.sequence}. {milestone.title}
               </p>
               <p className="mt-1 text-xs text-ink/70">
-                {money(milestone.amount)} · {milestone.proofs?.length || 0} proof file(s)
+                {money(milestone.amount)} Â· {milestone.proofs?.length || 0} proof file(s)
               </p>
             </div>
             <StatusBadge status={milestone.status} />
@@ -199,7 +201,7 @@ export function HomeownerProjects() {
                         }
                         type="button"
                       >
-                        View proof · {dateOf(proof.createdAt)}
+                        View proof Â· {dateOf(proof.createdAt)}
                       </button>
                     ))}
                   </div>
@@ -340,6 +342,7 @@ export function HomeownerProjects() {
 export function ContractorProjects() {
   const [projects, setProjects] = useState([]);
   const [issues, setIssues] = useState([]);
+  const [ledgers, setLedgers] = useState({});
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [proofForms, setProofForms] = useState({});
@@ -348,8 +351,14 @@ export function ContractorProjects() {
   const load = useCallback(async () => {
     try {
       const [projectData, issueData] = await Promise.all([api('/contractor/projects'), api('/contractor/issues')]);
-      setProjects(projectData.projects || []);
+      const nextProjects = projectData.projects || [];
+      setProjects(nextProjects);
       setIssues(issueData.issues || []);
+      const entries = await Promise.all(nextProjects.map(async (p) => {
+        try { const d = await api(`/contractor/projects/${p.id}/ledger`); return [p.id, d.entries || []]; }
+        catch { return [p.id, []]; }
+      }));
+      setLedgers(Object.fromEntries(entries));
     } catch (err) {
       setError(err.message);
     }
@@ -386,89 +395,49 @@ export function ContractorProjects() {
             milestones={project.milestones}
             render={(milestone) => {
               const form = proofForms[milestone.id] || { caption: '', file: null };
+              const entries = (ledgers[project.id] || []).filter((e) => e.milestoneId === milestone.id);
+              const release = entries.find((e) => e.type === 'contractor_release');
+              const fee = entries.find((e) => e.type === 'contractor_fee');
+              const funded = entries.find((e) => e.type === 'homeowner_funding');
+              const net = release ? money(release.amount) : (project.feeSnapshot ? money(Number(milestone.amount || 0) * (1 - Number(project.feeSnapshot.contractorFeeRate || 0))) : null);
+              const canStart = milestone.status === 'pending' || milestone.status === 'funded';
               return (
                 <div className="mt-3 space-y-3">
+                  <div className="space-y-1 text-xs text-ink/70">
+                    <p><span className="font-semibold text-ink">Payment status:</span> {funded ? PAYMENT_WORDING.paidToCraft : (milestone.status === 'pending' ? 'Legacy milestone (before company-collected funding)' : PAYMENT_WORDING.awaitingFundingStatus + '.')}</p>
+                    <p><span className="font-semibold text-ink">Release status:</span> {release ? `${PAYMENT_WORDING.releasedToContractor} (${money(release.amount)})` : milestone.status === 'approved' ? 'Approved. Waiting for admin release.' : 'Not released yet.'}</p>
+                    {net ? <p><span className="font-semibold text-ink">Net amount after fee:</span> {net}{fee ? ` (fee ${money(fee.amount)})` : project.feeSnapshot ? ` (fee ${percent(project.feeSnapshot.contractorFeeRate)} of milestone amount)` : ''}.</p> : null}
+                  </div>
                   {milestone.proofs?.length ? (
                     <div className="flex flex-wrap gap-2">
                       {milestone.proofs.map((proof) => (
-                        <button
-                          key={proof.id}
-                          className="cc-btn-ghost text-xs"
-                          onClick={() =>
-                            run(
-                              () => openProof(`/api/contractor/milestones/${milestone.id}/proof/${proof.id}`),
-                              ''
-                            )
-                          }
-                          type="button"
-                        >
-                          View proof · {dateOf(proof.createdAt)}
+                        <button key={proof.id} className="cc-btn-ghost text-xs" onClick={() => run(() => openProof(`/api/contractor/milestones/${milestone.id}/proof/${proof.id}`), '')} type="button">
+                          View proof {dateOf(proof.createdAt)}
                         </button>
                       ))}
                     </div>
                   ) : null}
-                  {milestone.status === 'pending' ? (
-                    <button
-                      className="cc-btn-primary text-xs"
-                      onClick={() =>
-                        run(
-                          () => apiJson(`/contractor/milestones/${milestone.id}/start`, 'POST', { reason: 'Work started' }),
-                          'Milestone marked in progress.'
-                        )
-                      }
-                      type="button"
-                    >
-                      Start milestone
+                  {['pending', 'awaiting_payment', 'funded'].includes(milestone.status) ? (
+                    <button className="cc-btn-primary text-xs" disabled={!canStart} onClick={() => run(() => apiJson(`/contractor/milestones/${milestone.id}/start`, 'POST', { reason: 'Work started' }), 'Milestone marked in progress.')} type="button">
+                      {milestone.status === 'awaiting_payment' ? 'Waiting for payment to Continuous Craft' : 'Start milestone'}
                     </button>
                   ) : null}
-                  {['in_progress', 'submitted'].includes(milestone.status) ? (
-                    <form
-                      className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        if (!form.file) {
-                          setError('Choose a proof image first.');
-                          return;
-                        }
-                        const data = new FormData();
-                        data.append('photo', form.file);
-                        data.append('caption', form.caption);
-                        run(
-                          () => api(`/contractor/milestones/${milestone.id}/proof`, { method: 'POST', body: data }),
-                          'Private stage proof uploaded.'
-                        );
-                      }}
-                    >
-                      <input
-                        aria-label={`Proof caption for ${milestone.title || 'stage'}`}
-                        className="cc-input w-full text-xs"
-                        placeholder="Proof caption"
-                        value={form.caption}
-                        onChange={(event) => setProofForms({ ...proofForms, [milestone.id]: { ...form, caption: event.target.value } })}
-                      />
-                      <input
-                        aria-label={`Proof image for ${milestone.title || 'stage'}`}
-                        className="w-full text-xs"
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        onChange={(event) =>
-                          setProofForms({ ...proofForms, [milestone.id]: { ...form, file: event.target.files?.[0] || null } })
-                        }
-                      />
+                  {['in_progress', 'submitted', 'completed_pending_approval'].includes(milestone.status) ? (
+                    <form className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" onSubmit={(event) => {
+                      event.preventDefault();
+                      if (!form.file) { setError('Choose a proof image first.'); return; }
+                      const data = new FormData();
+                      data.append('photo', form.file);
+                      data.append('caption', form.caption);
+                      run(() => api(`/contractor/milestones/${milestone.id}/proof`, { method: 'POST', body: data }), 'Private stage proof uploaded.');
+                    }}>
+                      <input aria-label={`Proof caption for ${milestone.title || 'stage'}`} className="cc-input w-full text-xs" placeholder="Proof caption" value={form.caption} onChange={(event) => setProofForms({ ...proofForms, [milestone.id]: { ...form, caption: event.target.value } })} />
+                      <input aria-label={`Proof image for ${milestone.title || 'stage'}`} className="w-full text-xs" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setProofForms({ ...proofForms, [milestone.id]: { ...form, file: event.target.files?.[0] || null } })} />
                       <button className="cc-btn-ghost text-xs" type="submit">Upload proof</button>
                     </form>
                   ) : null}
                   {milestone.status === 'in_progress' ? (
-                    <button
-                      className="cc-btn-primary text-xs"
-                      onClick={() =>
-                        run(
-                          () => apiJson(`/contractor/milestones/${milestone.id}/submit`, 'POST', { reason: 'Proof submitted' }),
-                          'Milestone submitted for homeowner approval.'
-                        )
-                      }
-                      type="button"
-                    >
+                    <button className="cc-btn-primary text-xs" onClick={() => run(() => apiJson(`/contractor/milestones/${milestone.id}/submit`, 'POST', { reason: 'Proof submitted' }), 'Milestone submitted for homeowner approval.')} type="button">
                       Submit for approval
                     </button>
                   ) : null}
@@ -674,9 +643,9 @@ export function AdminProjects() {
               <div key={fee.id} className="rounded-sm border border-line p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="text-sm">
-                    <p className="font-semibold">{fee.payerRole} fee · {money(fee.amount)}</p>
+                    <p className="font-semibold">{fee.payerRole} fee Â· {money(fee.amount)}</p>
                     <p className="mt-1 text-xs text-ink/70">
-                      Rate {percent(fee.rate)} · created {dateOf(fee.createdAt)}
+                      Rate {percent(fee.rate)} Â· created {dateOf(fee.createdAt)}
                     </p>
                   </div>
                   <StatusBadge status={fee.status} />

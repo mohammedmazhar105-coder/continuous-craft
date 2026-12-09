@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+﻿import { useCallback, useEffect, useState } from 'react';
 import { api, apiJson } from '../api.js';
 import {
   Badge,
@@ -17,6 +17,7 @@ import {
   text,
   useResource,
 } from '../shared/DashboardUI.jsx';
+import { PAYMENT_WORDING, milestoneStatusLabel } from '../shared/paymentWording.js';
 
 export const TRACKER_STAGES = [
   'Planned',
@@ -33,7 +34,7 @@ function reference(project) {
 }
 
 function contractorName(project) {
-  return text(pick(project, ['contractorName', 'businessName'], pick(project?.contractor, ['businessName', 'name'], '—')));
+  return text(pick(project, ['contractorName', 'businessName'], pick(project?.contractor, ['businessName', 'name'], '?"')));
 }
 
 function statusOf(milestone) {
@@ -51,10 +52,10 @@ function reachedStages(detail) {
   const issues = asList(detail?.issues);
   return {
     Planned: Boolean(project.id),
-    'In progress': milestones.some((item) => ['in_progress', 'submitted', 'approved', 'paid'].includes(statusOf(item))),
+    'In progress': milestones.some((item) => ['in_progress', 'submitted', 'completed_pending_approval', 'approved', 'released', 'paid'].includes(statusOf(item))),
     'Proof uploaded': milestones.some(hasProof),
-    Approved: milestones.some((item) => ['approved', 'paid'].includes(statusOf(item))),
-    Paid: payments.length > 0 || milestones.some((item) => statusOf(item) === 'paid'),
+    Approved: milestones.some((item) => ['approved', 'released', 'paid'].includes(statusOf(item))),
+    Paid: payments.length > 0 || milestones.some((item) => ['released', 'paid', 'funded'].includes(statusOf(item))),
     'Issue raised': issues.length > 0 || Boolean(pick(project, ['issueCount'], 0)),
     Cancelled: pick(project, ['status'], '') === 'cancelled',
   };
@@ -74,16 +75,28 @@ function Tracker({ detail }) {
     <div className="cc-timeline" aria-label="Project tracker">
       {TRACKER_STAGES.map((stage) => (
         <span className="cc-stage" data-reached={Boolean(reached[stage])} data-stage={stage} key={stage}>
-          {stage} · {reached[stage] ? 'recorded' : 'not recorded'}
+          {stage}  {reached[stage] ? 'recorded' : 'not recorded'}
         </span>
       ))}
     </div>
   );
 }
 
-function MilestoneCard({ milestone, project, feeSnapshot, busy, onAction }) {
+function latestByType(entries, type) {
+  return asList(entries).find((entry) => entry?.type === type) || null;
+}
+
+function MilestoneCard({ milestone, project, feeSnapshot, ledgerEntries, busy, onAction }) {
   const status = statusOf(milestone);
-  const [payment, setPayment] = useState(null);
+  const [issueOpen, setIssueOpen] = useState(false);
+  const [issue, setIssue] = useState({ title: '', description: '' });
+  const funding = latestByType(ledgerEntries, 'homeowner_funding');
+  const release = latestByType(ledgerEntries, 'contractor_release');
+  const fee = latestByType(ledgerEntries, 'contractor_fee');
+  const refund = latestByType(ledgerEntries, 'homeowner_refund');
+  const netToContractor = release
+    ? money(release.amount)
+    : (feeSnapshot ? money(Number(milestone.amount || 0) * (1 - Number(pick(feeSnapshot, ['contractorFeeRate'], 0)))) : null);
 
   return (
     <li className="cc-record">
@@ -91,93 +104,57 @@ function MilestoneCard({ milestone, project, feeSnapshot, busy, onAction }) {
         <div>
           <p className="font-semibold">{text(pick(milestone, ['title', 'name'], 'Milestone'))}</p>
           <p className="mt-1 text-xs text-ink/70">
-            Stage {text(pick(milestone, ['sequence'], '—'))} · {money(pick(milestone, ['amount'], null))} ·{' '}
+            Stage {text(pick(milestone, ['sequence'], '?"'))}  {money(pick(milestone, ['amount'], null))} {' '}
             {asList(milestone.proofs).length} proof file(s)
           </p>
         </div>
-        <Badge status={status} />
+        <Badge status={status}>{milestoneStatusLabel(status)}</Badge>
       </div>
+
+      <div className="mt-3 space-y-1 text-xs text-ink/70">
+        <p><span className="font-semibold text-ink">What to pay / when:</span> {status === 'awaiting_payment' ? `${PAYMENT_WORDING.paidToCraft}. ${PAYMENT_WORDING.whatToPayNow}` : status === 'funded' || funding ? PAYMENT_WORDING.noFurtherPayment : status === 'pending' ? PAYMENT_WORDING.legacyMilestone : PAYMENT_WORDING.noPaymentAction}</p>
+        <p><span className="font-semibold text-ink">Proof:</span> {asList(milestone.proofs).length ? PAYMENT_WORDING.proofAvailable : PAYMENT_WORDING.noProof}</p>
+        <p><span className="font-semibold text-ink">Release status:</span> {release ? `${PAYMENT_WORDING.releasedToContractor} (${money(release.amount)}).` : refund ? `${PAYMENT_WORDING.refundedToHomeowner} (${money(refund.amount)}).` : status === 'approved' ? PAYMENT_WORDING.waitingRelease : status === 'released' ? PAYMENT_WORDING.releasedToContractor : status === 'refunded' ? PAYMENT_WORDING.refundedToHomeowner : PAYMENT_WORDING.notReleased}</p>
+        {netToContractor ? <p><span className="font-semibold text-ink">{PAYMENT_WORDING.contractorNetAfterFee}:</span> {netToContractor}{fee ? ` (fee ${money(fee.amount)})` : ''}.</p> : null}
+        {milestone?.approvalDueAt && status === 'completed_pending_approval' ? <p><span className="font-semibold text-ink">Approval window:</span> Admin review due {dateOf(milestone.approvalDueAt, true)} if no action is taken.</p> : null}
+      </div>
+
       {milestone?.notes ? <p className="mt-2 text-xs text-ink/70">Progress note: {text(milestone.notes)}</p> : null}
       {milestone?.proofNotes ? <p className="mt-1 text-xs text-ink/70">Proof note: {text(milestone.proofNotes)}</p> : null}
       {asList(milestone.proofs).length ? (
         <ul className="mt-3 flex flex-wrap gap-2">
           {asList(milestone.proofs).map((proof, index) => (
             <li key={proof?.id || index}>
-              <button
-                className="cc-btn-ghost text-xs"
-                disabled={busy}
-                onClick={() => onAction(() => openProof(milestone.id, proof.id), '')}
-                type="button"
-              >
-                Review proof · {dateOf(pick(proof, ['createdAt'], null), true)} {proof?.caption ? `· ${text(proof.caption)}` : ''}
+              <button className="cc-btn-ghost text-xs" disabled={busy} onClick={() => onAction(() => openProof(milestone.id, proof.id), '')} type="button">
+                Review proof  {dateOf(pick(proof, ['createdAt'], null), true)} {proof?.caption ? ` ${text(proof.caption)}` : ''}
               </button>
             </li>
           ))}
         </ul>
       ) : null}
-      {status === 'submitted' ? (
-        <button
-          className="cc-btn-primary mt-3 text-xs"
-          disabled={busy}
-          onClick={() =>
-            onAction(
-              () => apiJson(`/homeowner/milestones/${milestone.id}/approve`, 'POST', { reason: 'Homeowner accepted the completed stage' }),
-              'Milestone approved. A direct UPI payment reference can now be recorded.'
-            )
-          }
-          type="button"
-        >
-          Approve milestone
-        </button>
+
+      {['submitted', 'completed_pending_approval'].includes(status) ? (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <button className="cc-btn-primary text-xs" disabled={busy} onClick={() => onAction(() => apiJson(`/homeowner/milestones/${milestone.id}/approve`, 'POST', { reason: 'Homeowner approved the completed stage' }), 'Milestone approved. Release is recorded by admin after the fee is applied.')} type="button">Approve milestone</button>
+          <button className="cc-btn-ghost text-xs" disabled={busy} onClick={() => setIssueOpen((v) => !v)} type="button">Raise issue</button>
+        </div>
       ) : null}
-      {status === 'approved' ? (
-        payment?.milestoneId === milestone.id ? (
-          <form
-            className="mt-3 space-y-3 rounded-sm border border-outline-variant bg-surface-container-lowest p-4"
-            onSubmit={(event) => {
-              event.preventDefault();
-              onAction(
-                () =>
-                  apiJson(`/homeowner/milestones/${milestone.id}/payment`, 'POST', {
-                    amount: Number(payment.amount),
-                    upiRef: payment.upiRef,
-                    feeAcknowledged: payment.feeAcknowledged,
-                  }),
-                'Direct UPI reference recorded. No money was transferred by Continuous Craft.'
-              ).then((ok) => { if (ok) setPayment(null); });
-            }}
-          >
-            <p className="text-sm font-semibold">Record direct UPI payment</p>
-            <Field label="Amount">
-              <input className="cc-input" min="0" step="0.01" type="number" value={payment.amount}
-                onChange={(event) => setPayment({ ...payment, amount: event.target.value })} />
-            </Field>
-            <Field label="UPI reference">
-              <input className="cc-input" value={payment.upiRef}
-                onChange={(event) => setPayment({ ...payment, upiRef: event.target.value })} />
-            </Field>
-            <label className="flex items-start gap-2 text-xs text-ink/70">
-              <input type="checkbox" checked={payment.feeAcknowledged}
-                onChange={(event) => setPayment({ ...payment, feeAcknowledged: event.target.checked })} />
-              <span>
-                {Number(pick(feeSnapshot, ['homeownerFeeRate'], NaN)) === 0 ? (
-                  <>No platform fee applies to the homeowner. I acknowledge the disclosed contractor proposed fee ({percent(pick(feeSnapshot, ['contractorFeeRate'], null))}). Proposed fee, nothing is collected automatically. This records a reference only.</>
-                ) : (
-                  <>I acknowledge the disclosed homeowner ({percent(pick(feeSnapshot, ['homeownerFeeRate'], null))}) and contractor ({percent(pick(feeSnapshot, ['contractorFeeRate'], null))}) proposed fees. Proposed fee, nothing is collected automatically. This records a reference only.</>
-                )}
-              </span>
-            </label>
-            <div className="flex gap-2">
-              <button className="cc-btn-primary text-xs" disabled={busy} type="submit">Record payment</button>
-              <button className="cc-btn-ghost text-xs" onClick={() => setPayment(null)} type="button">Cancel</button>
-            </div>
-          </form>
-        ) : (
-          <button className="cc-btn-primary mt-3 text-xs" onClick={() => setPayment({ milestoneId: milestone.id, amount: String(milestone.amount ?? ''), upiRef: '', feeAcknowledged: false })} type="button">
-            Record UPI payment
-          </button>
-        )
+
+      {issueOpen ? (
+        <form className="mt-3 space-y-3 rounded-sm border border-outline-variant bg-surface-container-lowest p-4" onSubmit={(event) => {
+          event.preventDefault();
+          onAction(() => apiJson(`/homeowner/projects/${project.id}/issues`, 'POST', { title: issue.title, description: issue.description, milestoneId: milestone.id }), 'Issue recorded. The milestone is frozen while it is reviewed.').then((ok) => { if (ok) { setIssue({ title: '', description: '' }); setIssueOpen(false); } });
+        }}>
+          <p className="text-sm font-semibold">Raise an issue for this milestone</p>
+          <Field label="Issue title"><input className="cc-input" value={issue.title} onChange={(e) => setIssue({ ...issue, title: e.target.value })} required /></Field>
+          <Field label="What is wrong?"><textarea className="cc-input" rows="3" value={issue.description} onChange={(e) => setIssue({ ...issue, description: e.target.value })} required /></Field>
+          <p className="cc-note">Raising an issue freezes this milestone until an admin records a decision.</p>
+          <div className="flex gap-2"><button className="cc-btn-primary text-xs" disabled={busy} type="submit">Submit issue</button><button className="cc-btn-ghost text-xs" type="button" onClick={() => setIssueOpen(false)}>Cancel</button></div>
+        </form>
       ) : null}
+
+      {status === 'approved' && !release ? <p className="cc-note mt-3">Approved. {PAYMENT_WORDING.noAutoRelease}</p> : null}
+      {status === 'awaiting_payment' ? <p className="cc-note mt-3">{PAYMENT_WORDING.paidToCraftHelp}</p> : null}
       {project?.id ? <p className="mt-2 text-xs text-ink/70">Project {reference(project)}</p> : null}
     </li>
   );
@@ -192,7 +169,6 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
   const [issueForm, setIssueForm] = useState({ title: '', description: '', milestoneId: '' });
   const [statusFilter, setStatusFilter] = useState('all');
   const [search, setSearch] = useState('');
-  const [copyNotice, setCopyNotice] = useState('');
 
   useEffect(() => {
     if (projectId) setSelected(projectId);
@@ -201,6 +177,9 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
   const projectsResource = useResource(useCallback(() => api('/homeowner/projects'), []));
   const detailResource = useResource(
     useCallback(() => (selected ? api(`/homeowner/projects/${selected}/detail`) : Promise.resolve(null)), [selected])
+  );
+  const ledgerResource = useResource(
+    useCallback(() => (selected ? api(`/homeowner/projects/${selected}/ledger`) : Promise.resolve({ entries: [] })), [selected])
   );
 
   const projects = asList(projectsResource.data?.projects || projectsResource.data);
@@ -220,7 +199,8 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
   const history = asList(detail.history);
   const agreement = detail.agreement || null;
   const project = detail.project || null;
-  const remaining = milestones.filter((item) => !['paid', 'approved'].includes(statusOf(item)));
+  const ledgerEntries = asList(ledgerResource.data?.entries || ledgerResource.data);
+  const remaining = milestones.filter((item) => !['paid', 'approved', 'released', 'refunded', 'partially_settled'].includes(statusOf(item)));
 
   async function run(action, success) {
     setBusy(true);
@@ -229,7 +209,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
     try {
       await action();
       if (success) setNotice(success);
-      await Promise.all([projectsResource.reload(), detailResource.reload()]);
+      await Promise.all([projectsResource.reload(), detailResource.reload(), ledgerResource.reload()]);
       return true;
     } catch (err) {
       setError(err.message || 'Request failed.');
@@ -244,26 +224,12 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
     if (onSelectProject) onSelectProject(id);
   }
 
-  async function copyContractorUpi() {
-    const upi = project?.contractor?.upiId;
-    if (!upi) return;
-    try {
-      await navigator.clipboard.writeText(upi);
-      setCopyNotice('UPI ID copied.');
-    } catch {
-      setCopyNotice('Copy failed. Select the UPI ID and copy it manually.');
-    }
-  }
-
   return (
     <div className="mt-8 space-y-6">
       <Notice error={error} notice={notice} />
-
       <Panel title="My projects" description="Accepted projects from the existing homeowner project record." loading={projectsResource.loading} error={projectsResource.error} empty={projects.length === 0} emptyMessage="No accepted projects yet.">
         <div className="cc-toolbar">
-          <Field label="Search">
-            <input className="cc-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Reference or contractor" />
-          </Field>
+          <Field label="Search"><input className="cc-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Reference or contractor" /></Field>
           <Field label="Status">
             <select className="cc-input" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
               <option value="all">All statuses</option>
@@ -278,23 +244,13 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
           <ul className="mt-4 space-y-3">
             {filtered.map((item, index) => (
               <li key={item?.id || index}>
-                <button
-                  className={`w-full rounded-sm border p-4 text-left ${selected === item?.id ? 'border-secondary bg-secondary-container/30' : 'border-outline-variant bg-surface-container-lowest'}`}
-                  onClick={() => choose(item.id)}
-                  type="button"
-                >
+                <button className={`w-full rounded-sm border p-4 text-left ${selected === item?.id ? 'border-secondary bg-secondary-container/30' : 'border-outline-variant bg-surface-container-lowest'}`} onClick={() => choose(item.id)} type="button">
                   <span className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-semibold">{text(pick(item, ['title', 'briefTitle'], reference(item)))}</span>
                     <Badge status={pick(item, ['status'], '')} />
                   </span>
-                  <span className="mt-2 block text-xs text-ink/70">
-                    Ref {reference(item)} · {contractorName(item)} · agreed {money(pick(item, ['agreedAmount', 'amount'], null))}
-                  </span>
-                  <span className="mt-1 block text-xs text-ink/70">
-                    Progress {text(pick(item, ['progress', 'progressPercent'], '—'))} · next milestone{' '}
-                    {text(pick(item, ['nextMilestone', 'nextMilestoneTitle'], pick(item?.nextMilestone, ['title'], '—')))} · payment{' '}
-                    {text(pick(item, ['paymentStatus'], '—'))}
-                  </span>
+                  <span className="mt-2 block text-xs text-ink/70">Ref {reference(item)}  {contractorName(item)}  agreed {money(pick(item, ['agreedAmount', 'amount'], null))}</span>
+                  <span className="mt-1 block text-xs text-ink/70">Progress {text(pick(item, ['progress', 'progressPercent'], '?"'))}  next milestone {text(pick(item, ['nextMilestone', 'nextMilestoneTitle'], pick(item?.nextMilestone, ['title'], '?"')))}  payment {text(pick(item, ['paymentStatus'], '?"'))}</span>
                   <span className="mt-1 block text-xs text-ink/70">Last activity {dateOf(pick(item, ['lastActivityAt', 'updatedAt'], null), true)}</span>
                 </button>
               </li>
@@ -306,64 +262,33 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
       {!selected ? <div className="cc-empty">Select a project to open its tracker and detail record.</div> : null}
 
       {selected ? (
-        <Panel
-          title={project ? `Project ${reference(project)}` : 'Project detail'}
-          description="Timeline derived from recorded milestones, payments, issues and agreement state."
-          loading={detailResource.loading}
-          error={detailResource.error}
-        >
+        <Panel title={project ? `Project ${reference(project)}` : 'Project detail'} description="Timeline derived from recorded milestones, payments, issues and agreement state." loading={detailResource.loading} error={detailResource.error}>
           <Tracker detail={detail} />
-
-          {project?.contractor?.upiId ? (
-            <section className="mt-6 rounded-sm border border-outline-variant bg-surface-container-lowest p-4" aria-label="Contractor UPI ID">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-display text-lg">Contractor UPI ID</h3>
-                  <p className="mt-1 break-all font-mono text-sm">{project.contractor.upiId}</p>
-                </div>
-                <button className="cc-btn-ghost text-xs" onClick={copyContractorUpi} type="button">
-                  Copy UPI ID
-                </button>
-              </div>
-              {copyNotice ? <p className="mt-2 text-xs text-forest">{copyNotice}</p> : null}
-              <p className="cc-note mt-3">
-                You pay the contractor directly. Continuous Craft does not handle your money.
-              </p>
-            </section>
-          ) : null}
-
           <div className="mt-6 grid gap-6 lg:grid-cols-2">
             <section>
               <h3 className="font-display text-lg">Accepted scope &amp; agreement</h3>
               {agreement ? (
                 <div className="mt-3 space-y-3 text-sm">
                   <dl className="cc-facts">
-                    <div><dt className="text-xs text-ink/70">Version</dt><dd>{text(pick(agreement, ['version'], '—'))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Version</dt><dd>{text(pick(agreement, ['version'], '?"'))}</dd></div>
                     <div><dt className="text-xs text-ink/70">Status</dt><dd><Badge status={pick(agreement, ['status'], '')} /></dd></div>
                     <div><dt className="text-xs text-ink/70">Agreed amount</dt><dd>{money(pick(agreement, ['agreedAmount'], null))}</dd></div>
-                    <div><dt className="text-xs text-ink/70">Timeline</dt><dd>{text(pick(agreement, ['timeline'], '—'))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Timeline</dt><dd>{text(pick(agreement, ['timeline'], '?"'))}</dd></div>
                   </dl>
-                  <p className="text-xs text-ink/70">Included scope: {text(pick(agreement, ['scopeSummary', 'includedWork'], '—'))}</p>
-                  <p className="text-xs text-ink/70">Exclusions: {text(pick(agreement, ['exclusions'], '—'))}</p>
-                  {pick(agreement, ['status'], '') === 'accepted' ? (
-                    <p className="cc-note">Accepted agreements are immutable here. Any change requires a new version accepted by both parties.</p>
-                  ) : null}
-                  <DetailsToggle label="View agreement snapshots" value={{
-                    scope: agreement.scopeSnapshot,
-                    quote: agreement.quoteSnapshot,
-                    stages: agreement.stageSnapshot,
-                  }} />
+                  <p className="text-xs text-ink/70">Included scope: {text(pick(agreement, ['scopeSummary', 'includedWork'], '?"'))}</p>
+                  <p className="text-xs text-ink/70">Exclusions: {text(pick(agreement, ['exclusions'], '?"'))}</p>
+                  {pick(agreement, ['status'], '') === 'accepted' ? <p className="cc-note">Accepted agreements are immutable here. Any change requires a new version accepted by both parties.</p> : null}
+                  <DetailsToggle label="View agreement snapshots" value={{ scope: agreement.scopeSnapshot, quote: agreement.quoteSnapshot, stages: agreement.stageSnapshot }} />
                 </div>
               ) : <div className="cc-empty mt-3">No agreement is recorded for this project.</div>}
             </section>
-
             <section>
               <h3 className="font-display text-lg">Handover &amp; remaining stages</h3>
               <div className="mt-3 space-y-3 text-sm">
-                <p>Handover status: {text(pick(project, ['handoverStatus', 'handoverState'], '—'))}</p>
+                <p>Handover status: {text(pick(project, ['handoverStatus', 'handoverState'], '?"'))}</p>
                 <p>Handover recorded: {dateOf(pick(project, ['handoverAt', 'completedAt'], null), true)}</p>
                 <p>Remaining stages: {remaining.length ? remaining.map((item) => text(pick(item, ['title', 'name'], `Stage ${item.sequence || ''}`))).join(', ') : 'None recorded'}</p>
-                <p>Fee snapshot: {text(pick(detail, ['feeSnapshot', 'fees'], '—'))}</p>
+                <p>Payment model: {PAYMENT_WORDING.paidToCraft}. {PAYMENT_WORDING.noAutoRelease}</p>
               </div>
               <div className="mt-3"><ProposedFeesNotice homeownerFeeRate={pick(detail?.feeSnapshot || agreement, ['homeownerFeeRate'], undefined)} contractorFeeRate={pick(detail?.feeSnapshot || agreement, ['contractorFeeRate'], undefined)} /></div>
             </section>
@@ -374,8 +299,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
             {milestones.length === 0 ? <div className="cc-empty mt-3">No milestones have been created yet.</div> : (
               <ul className="mt-3 space-y-3">
                 {milestones.map((milestone, index) => (
-                  <MilestoneCard key={milestone?.id || index} milestone={milestone} project={project}
-                    feeSnapshot={detail.feeSnapshot || agreement?.feeSnapshot} busy={busy} onAction={run} />
+                  <MilestoneCard key={milestone?.id || index} milestone={milestone} project={project} feeSnapshot={detail.feeSnapshot || agreement} ledgerEntries={ledgerEntries.filter((e) => e.milestoneId === milestone.id)} busy={busy} onAction={run} />
                 ))}
               </ul>
             )}
@@ -384,34 +308,33 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
           <div className="mt-8 grid gap-6 lg:grid-cols-2">
             <section>
               <h3 className="font-display text-lg">Payment records</h3>
-              {payments.length === 0 ? <div className="cc-empty mt-3">No payment records yet.</div> : (
+              {ledgerEntries.length === 0 && payments.length === 0 ? <div className="cc-empty mt-3">No payment records yet.</div> : (
                 <ul className="mt-3 space-y-3">
+                  {ledgerEntries.map((entry) => (
+                    <li className="cc-record" key={entry.id}>
+                      <p className="font-semibold">{text(entry.type.replaceAll('_', ' '))}  {money(entry.amount)}</p>
+                      <p className="mt-1 text-xs text-ink/70">Reference {text(entry.reference || '?"')}  recorded {dateOf(entry.createdAt, true)}</p>
+                      {entry.note ? <p className="mt-1 text-xs text-ink/70">{text(entry.note)}</p> : null}
+                    </li>
+                  ))}
                   {payments.map((payment, index) => (
-                    <li className="cc-record" key={payment?.id || index}>
-                      <p className="font-semibold">{money(pick(payment, ['amount'], null))} · UPI {text(pick(payment, ['upiRef', 'upiReference'], '—'))}</p>
-                      <p className="mt-1 text-xs text-ink/70">Stage {text(pick(payment, ['milestoneId'], '—'))} · recorded {dateOf(pick(payment, ['createdAt'], null), true)}</p>
-                      <p className="mt-1 text-xs text-ink/70">Homeowner record: <Badge status={pick(payment, ['status'], '')} /></p>
-                      <p className="mt-1 text-xs text-ink/70">
-                        Contractor confirmation:{' '}
-                        {payment?.confirmation
-                          ? `${text(pick(payment.confirmation, ['status'], 'recorded'))}${payment.confirmation.note ? ` · ${text(payment.confirmation.note)}` : ''}`
-                          : 'Not confirmed by contractor'}
-                      </p>
+                    <li className="cc-record" key={payment?.id || `legacy-${index}`}>
+                      <p className="font-semibold">Legacy record  {money(pick(payment, ['amount'], null))}  UPI {text(pick(payment, ['upiRef', 'upiReference'], '?"'))}</p>
+                      <p className="mt-1 text-xs text-ink/70">Recorded {dateOf(pick(payment, ['createdAt'], null), true)}  {text(pick(payment, ['status'], ''))}</p>
                     </li>
                   ))}
                 </ul>
               )}
             </section>
-
             <section>
               <h3 className="font-display text-lg">Fee records</h3>
               {fees.length === 0 ? <div className="cc-empty mt-3">No fee records yet.</div> : (
                 <ul className="mt-3 space-y-3">
-                  {fees.map((fee, index) => (
-                    <li className="cc-record" key={fee?.id || index}>
-                      <p className="font-semibold">{text(pick(fee, ['payerRole'], 'Fee'))} · {money(pick(fee, ['amount'], null))}</p>
-                      <p className="mt-1 text-xs text-ink/70">Status <Badge status={pick(fee, ['status'], '')} /> · {text(pick(fee, ['feeType', 'kind'], 'Recorded fee'))}</p>
-                      {fee?.correctsId ? <p className="mt-1 text-xs text-brass">Corrects fee {shortId(fee.correctsId)}</p> : null}
+                  {fees.map((feeEntry, index) => (
+                    <li className="cc-record" key={feeEntry?.id || index}>
+                      <p className="font-semibold">{text(pick(feeEntry, ['payerRole'], 'Fee'))}  {money(pick(feeEntry, ['amount'], null))}</p>
+                      <p className="mt-1 text-xs text-ink/70">Status <Badge status={pick(feeEntry, ['status'], '')} />  {text(pick(feeEntry, ['feeType', 'kind'], 'Recorded fee'))}</p>
+                      {feeEntry?.correctsId ? <p className="mt-1 text-xs text-brass">Corrects fee {shortId(feeEntry.correctsId)}</p> : null}
                     </li>
                   ))}
                 </ul>
@@ -430,95 +353,42 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                         <p className="font-semibold">{text(pick(issue, ['title'], 'Issue'))}</p>
                         <Badge status={pick(issue, ['status'], '')} />
                       </div>
-                      <p className="mt-1 text-xs text-ink/70">{text(pick(issue, ['description'], '—'))}</p>
+                      <p className="mt-1 text-xs text-ink/70">{text(pick(issue, ['description'], '?"'))}</p>
                       {issue?.resolution ? <p className="mt-1 text-xs text-forest">Resolution: {text(issue.resolution)}</p> : null}
                       {issue?.frozenMilestoneState ? <p className="mt-1 text-xs text-ink/70">Frozen milestone state: {text(issue.frozenMilestoneState)}</p> : null}
                     </li>
                   ))}
                 </ul>
               )}
-              <form
-                className="mt-4 space-y-3 rounded-sm border border-outline-variant p-4"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  if (!issueForm.title.trim() || !issueForm.description.trim()) {
-                    setError('Add a title and description before raising an issue.');
-                    return;
-                  }
-                  run(
-                    () => apiJson(`/homeowner/projects/${selected}/issues`, 'POST', {
-                      title: issueForm.title.trim(),
-                      description: issueForm.description.trim(),
-                      ...(issueForm.milestoneId ? { milestoneId: issueForm.milestoneId } : {}),
-                    }),
-                    'Issue recorded for Continuous Craft review.'
-                  ).then((ok) => { if (ok) setIssueForm({ title: '', description: '', milestoneId: '' }); });
-                }}
-              >
-                <p className="text-sm font-semibold">Raise a project issue</p>
-                <Field label="Title"><input className="cc-input" value={issueForm.title} onChange={(event) => setIssueForm({ ...issueForm, title: event.target.value })} /></Field>
-                <Field label="Description"><textarea className="cc-input" rows="2" value={issueForm.description} onChange={(event) => setIssueForm({ ...issueForm, description: event.target.value })} /></Field>
+              <form className="mt-4 space-y-3 rounded-sm border border-outline-variant bg-surface-container-lowest p-4" onSubmit={(event) => {
+                event.preventDefault();
+                run(() => apiJson(`/homeowner/projects/${project.id}/issues`, 'POST', { ...issueForm, milestoneId: issueForm.milestoneId || undefined }), 'Issue recorded. The affected stage is frozen until reviewed.').then((ok) => { if (ok) setIssueForm({ title: '', description: '', milestoneId: '' }); });
+              }}>
+                <p className="text-sm font-semibold">Raise an issue</p>
+                <Field label="Title"><input className="cc-input" value={issueForm.title} onChange={(event) => setIssueForm({ ...issueForm, title: event.target.value })} required /></Field>
                 <Field label="Milestone (optional)">
                   <select className="cc-input" value={issueForm.milestoneId} onChange={(event) => setIssueForm({ ...issueForm, milestoneId: event.target.value })}>
                     <option value="">Project-level issue</option>
-                    {milestones.map((milestone, index) => (
-                      <option key={milestone?.id || index} value={milestone?.id || ''}>{text(pick(milestone, ['title', 'name'], 'Milestone'))}</option>
-                    ))}
+                    {milestones.map((milestone) => <option key={milestone.id} value={milestone.id}>{text(milestone.title)} (Stage {milestone.sequence})</option>)}
                   </select>
                 </Field>
-                <button className="cc-btn-ghost" disabled={busy} type="submit">Raise issue</button>
+                <Field label="Description"><textarea className="cc-input" rows="3" value={issueForm.description} onChange={(event) => setIssueForm({ ...issueForm, description: event.target.value })} required /></Field>
+                <button className="cc-btn-primary text-xs" disabled={busy} type="submit">Raise issue</button>
               </form>
             </section>
-
-            <div className="space-y-6">
-              <section>
-                <h3 className="font-display text-lg">History &amp; progress notes</h3>
-                <DataState loading={false} error="" empty={history.length === 0} emptyMessage="No history recorded.">
-                  <ol className="mt-3 space-y-2">
-                    {history.map((entry, index) => (
-                      <li className="cc-record" key={entry?.id || index}>
-                        <p className="text-sm">
-                          {entry?.toStatus
-                            ? `${entry.fromStatus ? `${text(entry.fromStatus)} → ` : ''}${text(entry.toStatus)}`
-                            : text(pick(entry, ['description', 'action', 'title'], 'Status change'))}
-                        </p>
-                        <p className="mt-1 text-xs text-ink/70">
-                          {entry?.actorName ? `${text(entry.actorName)}${entry?.actorRole ? ` · ${text(entry.actorRole)}` : ''} · ` : ''}
-                          {dateOf(pick(entry, ['changedAt', 'createdAt', 'at'], null), true)}
-                          {entry?.reason ? ` · ${text(entry.reason)}` : entry?.note ? ` · ${text(entry.note)}` : ''}
-                        </p>
-                      </li>
-                    ))}
-                  </ol>
-                </DataState>
-              </section>
-              <section>
-                <h3 className="font-display text-lg">Reviews</h3>
-                {reviews.length === 0 ? <div className="cc-empty mt-3">No reviews recorded for this project.</div> : (
-                  <ul className="mt-3 space-y-2">
-                    {reviews.map((review, index) => (
-                      <li className="cc-record" key={review?.id || index}>
-                        <p className="text-sm">Rating {text(pick(review, ['rating'], '—'))} · moderation <Badge status={pick(review, ['moderationStatus', 'status'], '')} /></p>
-                        <p className="mt-1 text-xs text-ink/70">{text(pick(review, ['comment'], '—'))}</p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-              <section>
-                <h3 className="font-display text-lg">Message threads</h3>
-                {threads.length === 0 ? <div className="cc-empty mt-3">No threads linked to this project.</div> : (
-                  <ul className="mt-3 space-y-2">
-                    {threads.map((thread, index) => (
-                      <li className="cc-record" key={thread?.id || index}>
-                        <p className="text-sm">{text(pick(thread, ['subject', 'title'], 'Project thread'))}</p>
-                        <p className="mt-1 text-xs text-ink/70">Thread {shortId(thread?.id)}</p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </section>
-            </div>
+            <section>
+              <h3 className="font-display text-lg">Status history</h3>
+              {history.length === 0 ? <div className="cc-empty mt-3">No status history recorded.</div> : (
+                <ul className="mt-3 space-y-2 text-xs text-ink/70">
+                  {history.slice(0, 12).map((item, index) => (
+                    <li key={item?.id || index} className="border-b border-outline-variant pb-2">{dateOf(item.createdAt, true)}  {text(item.fromStatus || 'start')} {'->'} {text(item.toStatus)} {item.note ? ` ${text(item.note)}` : ''}</li>
+                  ))}
+                </ul>
+              )}
+              <h3 className="mt-6 font-display text-lg">Messages &amp; reviews</h3>
+              <p className="mt-2 text-xs text-ink/70">Message threads: {threads.length}. Reviews: {reviews.length}.</p>
+              <DetailsToggle label="View threads and reviews" value={{ threads, reviews }} />
+            </section>
           </div>
         </Panel>
       ) : null}
