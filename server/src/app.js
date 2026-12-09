@@ -1,4 +1,4 @@
-import express from 'express';
+﻿import express from 'express';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
 import { ZodError, z } from 'zod';
@@ -13,6 +13,8 @@ import { contractorWorkRouter } from './routes/contractorWork.js';
 import { adminProjectsRouter } from './routes/adminProjects.js';
 import { adminPaymentsRouter } from './routes/adminPayments.js';
 import { contractorProjectsRouter } from './routes/contractorProjects.js';
+import { contractorTermsRouter } from './routes/contractorTerms.js';
+import { homeownerAgreementPdfRouter } from './routes/homeownerAgreementPdf.js';
 import { homeownerWorkRouter } from './routes/homeownerWork.js';
 import { publicRouter } from './routes/public.js';
 import { homeownerPhase67Router } from './routes/homeownerPhase67.js';
@@ -69,8 +71,10 @@ export function createApp() {
   app.use('/api/contractor', contractorRouter);
   app.use('/api/contractor', contractorWorkRouter);
   app.use('/api/contractor', contractorProjectsRouter);
+  app.use('/api/contractor', contractorTermsRouter);
   app.use('/api/homeowner', homeownerRouter);
   app.use('/api/homeowner', homeownerWorkRouter);
+  app.use('/api/homeowner', homeownerAgreementPdfRouter);
   app.use('/api/public', publicRouter);
   app.use('/api/homeowner', homeownerPhase67Router);
   app.use('/api/contractor', contractorPhase67Router);

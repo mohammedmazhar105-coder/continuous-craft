@@ -847,6 +847,7 @@ export function AdminApp({ session, logout, onSessionChanged }) {
 }
 
 function ContractorApp({ session, logout, onSessionChanged }) {
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const initialPath = typeof window === 'undefined' ? '' : window.location.pathname;
   const [tab, setTab] = useState(() => contractorTabFromPath(initialPath));
   const [selectedThreadId, setSelectedThreadId] = useState(() => messageIdFromPath(initialPath));
@@ -888,7 +889,8 @@ function ContractorApp({ session, logout, onSessionChanged }) {
     }
   }, []);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { api('/contractor/platform-terms').then((s)=>setTermsAccepted(Boolean(s.accepted))).catch(()=>{}); }, []);
+  useEffect(() => { if (termsAccepted) load(); }, [load, termsAccepted]);
 
   function navigate(destination) {
     const path = String(destination || '');
@@ -980,6 +982,7 @@ function ContractorApp({ session, logout, onSessionChanged }) {
     }
   }
 
+  if (!termsAccepted) return <ContractorPlatformTermsGate onAccepted={() => setTermsAccepted(true)} />;
   return (
     <main className="mx-auto w-full max-w-5xl px-6 py-10">
       <Header session={session} logout={logout} label="Contractor" />

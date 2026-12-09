@@ -1,0 +1,103 @@
+﻿import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import { app } from '../src/app.js';
+import { prisma } from '../src/db.js';
+import { createAdmin, createHomeowner, resetDb } from './helpers.js';
+import { CONTRACTOR_PLATFORM_TERMS_VERSION } from '../src/services/contractorTerms.js';
+import bcrypt from 'bcryptjs';
+
+test.beforeEach(resetDb);
+
+test('homeowner can download accepted agreement PDF and contractor can accept platform terms once', async () => {
+  const admin = await createAdmin({ email: 'admin-terms@test.local' });
+  const homeowner = await createHomeowner({ email: 'ho-terms@test.local' });
+
+  const contractorEmail = 'co-terms@test.local';
+  const contractorPassword = 'TestPassword123!';
+  const contractorUser = await prisma.user.create({
+    data: { email: contractorEmail, passwordHash: await bcrypt.hash(contractorPassword, 12), role: 'contractor', status: 'active', name: 'Builder' },
+  });
+  const contractorProfile = await prisma.contractorProfile.create({
+    data: {
+      userId: contractorUser.id,
+      businessName: 'Builder Co',
+      areasServed: ['Chennai'],
+      specialities: ['Kitchen'],
+      yearsWorking: 3,
+      teamSize: 2,
+      verificationLevel: 2,
+      status: 'active',
+      approvalStatus: 'approved',
+      references: [],
+    },
+  });
+
+  const contractorLogin = await request(app).post('/api/auth/login').send({ email: contractorEmail, password: contractorPassword });
+  assert.equal(contractorLogin.status, 200);
+  const contractorCookies = contractorLogin.headers['set-cookie'];
+
+  const before = await request(app).get('/api/contractor/platform-terms').set('Cookie', contractorCookies);
+  assert.equal(before.status, 200);
+  assert.equal(before.body.accepted, false);
+  assert.equal(before.body.version, CONTRACTOR_PLATFORM_TERMS_VERSION);
+
+  const accept = await request(app).post('/api/contractor/platform-terms/accept').set('Cookie', contractorCookies).send({});
+  assert.equal(accept.status, 200);
+  assert.equal(accept.body.accepted, true);
+  assert.equal(accept.body.acceptedVersion, CONTRACTOR_PLATFORM_TERMS_VERSION);
+  assert.ok(accept.body.acceptedAt);
+
+  const after = await request(app).get('/api/contractor/platform-terms').set('Cookie', contractorCookies);
+  assert.equal(after.body.accepted, true);
+  assert.equal(after.body.acceptedAt, accept.body.acceptedAt);
+
+  const accept2 = await request(app).post('/api/contractor/platform-terms/accept').set('Cookie', contractorCookies).send({});
+  assert.equal(accept2.status, 200);
+  assert.equal(accept2.body.acceptedAt, accept.body.acceptedAt);
+
+  const brief = await prisma.brief.create({ data: { homeownerId: homeowner.user.id, title: 'Test brief', status: 'open', budgetMin: 0, budgetMax: 1000 } });
+  const quote = await prisma.quote.create({ data: { briefId: brief.id, contractorId: contractorProfile.id, approvalStatus: 'approved', amount: 1000, labourCost: 500, materialCost: 500, scope: 's', lineItems: [], proposedStages: [{name:'Stage 1',amount:1000,sequence:1}], exclusions: [], validUntil: new Date('2030-01-01') } });
+  const agreement = await prisma.agreement.create({
+    data: {
+      briefId: brief.id,
+      quoteId: quote.id,
+      homeownerId: homeowner.user.id,
+      contractorId: contractorUser.id,
+      status: 'accepted',
+      version: 1,
+      agreedAmount: 1000,
+      timeline: '2 weeks',
+      scopeSnapshot: { includedWork: ['Kitchen'] },
+      stageSnapshot: [{ name: 'Stage 1', amount: 1000, sequence: 1 }],
+      homeownerFeeRate: 0,
+      contractorFeeRate: 0.1,
+      feeTerms: 'No platform fee applies to the homeowner.',
+      paymentTerms: 'Paid to Continuous Craft.',
+      cancellationConditions: 'Test',
+      issueResolution: 'Test',
+      homeownerAcceptedAt: new Date(),
+      contractorAcceptedAt: new Date(),
+      acceptedAt: new Date(),
+    },
+  });
+
+  const pdf = await request(app)
+    .get(`/api/homeowner/agreements/${agreement.id}/pdf`)
+    .set('Cookie', homeowner.cookies)
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+  assert.equal(pdf.status, 200);
+  assert.match(String(pdf.headers['content-type']), /application\/pdf/);
+  assert.ok(Buffer.isBuffer(pdf.body));
+  assert.equal(pdf.body.slice(0, 4).toString(), '%PDF');
+  assert.ok(pdf.body.length > 200);
+
+  const other = await createHomeowner({ email: 'other-ho@test.local' });
+  const forbidden = await request(app).get(`/api/homeowner/agreements/${agreement.id}/pdf`).set('Cookie', other.cookies);
+  assert.equal(forbidden.status, 404);
+});

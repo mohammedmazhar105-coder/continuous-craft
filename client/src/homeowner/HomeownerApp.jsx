@@ -498,7 +498,10 @@ function AgreementDetail({ agreement, action, onActionChange, onAccept, onCancel
           <h3 className="font-display text-xl">Agreement version {agreement.version}</h3>
           <p className="mt-1 text-xs text-ink/70">Created {dateOf(agreement.createdAt)}</p>
         </div>
-        <StatusBadge status={agreement.status} />
+        <div className="flex items-center gap-2">
+          <StatusBadge status={agreement.status} />
+          <a className="cc-btn-ghost px-3 py-1.5 text-xs" href={`/api/homeowner/agreements/${agreement.id}/pdf`} rel="noreferrer" target="_blank">Download PDF</a>
+        </div>
       </div>
       <div className="rounded-sm border border-brass/30 bg-brass/5 p-4 text-sm">
         <p className="font-semibold">Fees are proposed business terms</p>
