@@ -1,4 +1,4 @@
-﻿import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+﻿import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, apiJson } from '../../api.js';
 import AdminOverview from './AdminOverview.jsx';
@@ -94,6 +94,82 @@ describe('AdminFinance', () => {
     fireEvent.change(screen.getByLabelText('Fee payer role filter'), { target: { value: 'contractor' } });
     await waitFor(() => expect(api).toHaveBeenCalledWith('/admin/fees?payerRole=contractor'));
     expect(screen.getByText(/Legacy payment rows are append-only records/)).toBeInTheDocument();
+  });
+
+  it('handles funding, review/dispute decisions, release/refund, cancellation preview and settlement while keeping legacy records readable', async () => {
+    api.mockImplementation(async (path) => {
+      if (path === '/admin/payments/queues') return {
+        awaitingFunding: [{ milestoneId: 'm-fund', title: 'Foundation', sequence: 1, amount: 1000, status: 'awaiting_payment', projectId: 'p1', homeownerName: 'Asha', contractorName: 'Build Co', updatedAt: '2026-12-09T00:00:00Z' }],
+        needsStaffReview: [{ milestoneId: 'm-review', title: 'Framing', sequence: 2, amount: 2000, status: 'needs_staff_review', projectId: 'p1', homeownerName: 'Asha', contractorName: 'Build Co', updatedAt: '2026-12-09T00:00:00Z', approvalDueAt: '2026-12-12T00:00:00Z' }],
+        disputed: [{ milestoneId: 'm-dispute', title: 'Paint', sequence: 3, amount: 500, status: 'disputed', projectId: 'p1', homeownerName: 'Asha', contractorName: 'Build Co', updatedAt: '2026-12-09T00:00:00Z' }],
+        releases: [{ milestoneId: 'm-release', title: 'Handover', sequence: 4, amount: 1000, status: 'approved', projectId: 'p1', homeownerName: 'Asha', contractorName: 'Build Co', contractorFeeRate: 0.1, updatedAt: '2026-12-09T00:00:00Z' }],
+        settlements: [{ milestoneId: 'm-settle', title: 'Cancelled stage', sequence: 5, amount: 800, status: 'funded', projectId: 'p2', homeownerName: 'Asha', contractorName: 'Build Co', updatedAt: '2026-12-09T00:00:00Z' }],
+      };
+      if (path.startsWith('/admin/payments')) return { payments: [{ id: 'pay-legacy', amount: 5000, upiRef: 'UPI-LEGACY', status: 'recorded', confirmation: null, projectId: 'p-old', createdAt: '2026-01-01T00:00:00Z' }] };
+      if (path.startsWith('/admin/fees')) return { fees: [{ id: 'fee-legacy', payerRole: 'contractor', amount: 500, status: 'proposed', projectId: 'p-old', createdAt: '2026-01-01T00:00:00Z' }] };
+      return {};
+    });
+    apiJson.mockImplementation(async (path) => {
+      if (path.includes('/cancellation/preview')) {
+        return {
+          rows: [{ milestoneId: 'm-settle', title: 'Cancelled stage', funded: 800, completed: 200, fee: 20, contractorPayout: 180, homeownerRefund: 600 }],
+          totals: { funded: 800, completed: 200, fee: 20, contractorPayout: 180, homeownerRefund: 600 },
+        };
+      }
+      return { ok: true };
+    });
+
+    render(<AdminFinance />);
+
+    expect(await screen.findByText('UPI-LEGACY')).toBeInTheDocument();
+    expect(screen.getByText(/Not confirmed by contractor/)).toBeInTheDocument();
+    expect(screen.getByText(/Legacy payment rows are append-only records/)).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Fund amount m-fund'), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText('Fund reference m-fund'), { target: { value: 'BANK-1' } });
+    fireEvent.change(screen.getByLabelText('Fund note m-fund'), { target: { value: 'received' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm paid to Continuous Craft' }));
+    await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/milestones/m-fund/fund', 'POST', { amount: 1000, reference: 'BANK-1', note: 'received' }));
+
+    fireEvent.change(screen.getByLabelText('Decision m-review'), { target: { value: 'partial' } });
+    fireEvent.change(screen.getByLabelText('Completed work m-review'), { target: { value: '1200' } });
+    fireEvent.change(screen.getByLabelText('Decision reference m-review'), { target: { value: 'REV-1' } });
+    fireEvent.change(screen.getByLabelText('Decision reason m-review'), { target: { value: 'Only part completed per scope.' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Record decision' })[0]);
+    await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/milestones/m-review/decision', 'POST', { decision: 'partial', reason: 'Only part completed per scope.', reference: 'REV-1', note: '', completedWorkValue: 1200 }));
+
+    fireEvent.change(screen.getByLabelText('Dispute decision m-dispute'), { target: { value: 'redo' } });
+    fireEvent.change(screen.getByLabelText('Dispute reference m-dispute'), { target: { value: 'DIS-1' } });
+    fireEvent.change(screen.getByLabelText('Dispute reason m-dispute'), { target: { value: 'Photos do not match scope.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record dispute decision' }));
+    await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/milestones/m-dispute/decision', 'POST', { decision: 'redo', reason: 'Photos do not match scope.', reference: 'DIS-1', note: '' }));
+
+    fireEvent.change(screen.getByLabelText('Release amount m-release'), { target: { value: '900' } });
+    fireEvent.change(screen.getByLabelText('Release reference m-release'), { target: { value: 'REL-1' } });
+    fireEvent.change(screen.getByLabelText('Release note m-release'), { target: { value: 'net payout' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record release' }));
+    await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/milestones/m-release/release', 'POST', { amount: 900, reference: 'REL-1', note: 'net payout' }));
+
+    fireEvent.change(screen.getByLabelText('Refund amount m-release'), { target: { value: '1000' } });
+    fireEvent.change(screen.getByLabelText('Refund reference m-release'), { target: { value: 'REF-1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record full refund' }));
+    await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/milestones/m-release/refund', 'POST', { amount: 1000, reference: 'REF-1', note: '' }));
+
+    fireEvent.change(screen.getByLabelText('Completed work value m-settle'), { target: { value: '200' } });
+    fireEvent.change(screen.getByLabelText('Settlement reference m-settle'), { target: { value: 'CAN-1' } });
+    fireEvent.change(screen.getByLabelText('Settlement reason m-settle'), { target: { value: 'Project cancelled after partial work.' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview split' }));
+    await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/projects/p2/cancellation/preview', 'POST', { milestones: [{ milestoneId: 'm-settle', completedWorkValue: 200 }] }));
+
+    expect(await screen.findByText('Preview before saving')).toBeInTheDocument();
+    expect(screen.getByText((content) => content.toLowerCase().includes('refunded to homeowner') && content.includes('600'))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm and record settlement' }));
+    await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/projects/p2/cancellation/settle', 'POST', {
+      reason: 'Project cancelled after partial work.',
+      reference: 'CAN-1',
+      note: '',
+      milestones: [{ milestoneId: 'm-settle', completedWorkValue: 200 }],
+    }));
   });
 });
 
