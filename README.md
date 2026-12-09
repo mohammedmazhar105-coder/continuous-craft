@@ -25,19 +25,19 @@ React/Vite client and Node/Express API for a milestone-based interior marketplac
 - Homeowners compare quotes side by side, ask questions, and select or decline one. Only one quote per brief can be selected.
 - Selecting a quote generates a written agreement containing snapshots of the scope, quote, package and stage plan. Statuses: `draft`, `awaiting_homeowner`, `awaiting_contractor`, `accepted`, `cancelled`.
 - The project and its milestones are created only when **both** parties accept. Accepted agreements are immutable (application logic plus a PostgreSQL trigger). Amendments create a new version that requires both acceptances again.
-- Proposed fees are 5% for homeowners and 10% for contractors. They are explicitly described as proposed business terms, not legally approved charges, and are never silently collected.
-- Payments are direct UPI, stage by stage. Continuous Craft does not hold, pool or intermediate funds.
+- Platform fee rates live in one shared setting. The current defaults are 0% for homeowners and 10% for contractors; every accepted agreement snapshots both rates. Homeowner-facing fee text is hidden while the homeowner rate is 0.
+- Milestone payments are collected by Continuous Craft and recorded by an admin. There is no payment gateway, no automatic money movement and no escrow provider; see **Payments wording** below.
 - Multi-record changes use Prisma transactions; sensitive actions write audit and status-history entries.
 
-### Phase 5 — project delivery, proof, issues and direct UPI recording
+### Phase 5 — project delivery, proof, issues and company-collected funding
 
 - Accepting an agreement creates the project and milestones. The homeowner, contractor and admin consoles now expose project delivery views.
-- Milestones move `pending → in_progress → submitted → approved → paid`. Contractors start and submit stages; homeowners approve submitted stages only after at least one private proof file exists.
+- Milestone states: `awaiting_payment`, `funded`, `in_progress`, `completed_pending_approval`, `needs_staff_review`, `disputed`, `approved`, `released`, `refunded`, `partially_settled`. Work cannot start until an admin records the homeowner's payment to Continuous Craft as `funded`.
+- Contractors start and submit stages with private proof. After submission the homeowner has 3 days to approve or raise an issue. When the window expires the milestone moves to `needs_staff_review`; the system never auto-approves.
 - Contractor proof images are uploaded as private WebP files, are never stored in the public `/uploads` directory and are delivered only through role-authorized project-party endpoints. DTOs never expose storage paths or public proof URLs.
-- Either project party can raise an issue against a project or milestone. Only an admin can change issue status, and resolutions require written notes; transitions are audited.
-- Direct UPI recording is a homeowner-only, explicit action. It checks that the milestone is `approved` and that the amount equals the milestone amount. The homeowner must acknowledge the disclosed fee terms before submission; the server reads the 5%/10% rates from the accepted agreement snapshot rather than hardcoding them.
-- Payment, milestone status and both fee rows are written in one transaction. `Payment.status` remains separate from `Milestone.status`. Duplicate UPI references return 409 and roll back the milestone change.
-- Fees are append-only. Admin corrections add a new `corrected` row linked by `correctsId` and never update or delete the original.
+- Either project party can raise an issue against a project or milestone. Only an admin can change issue status, and resolutions require written notes; transitions are audited. An open issue freezes the affected milestone.
+- Only an admin records money events: funding received, release to the contractor (amount minus the snapshotted contractor fee), refund, or cancellation settlement. The homeowner and contractor see the resulting status and ledger; they never record or confirm payments themselves.
+- Funding, release, fee and refund entries are append-only in `payment_ledger_entries`. Amount, reference and timestamps are recorded once and are never updated or deleted. Legacy `Payment`/`Fee` rows from the earlier direct-UPI flow stay readable and are not rewritten.
 
 ### Phase 6 — Customer Dashboard
 
@@ -46,17 +46,17 @@ React/Vite client and Node/Express API for a milestone-based interior marketplac
 - The project tracker reuses Phase 5 workflow APIs for proof review, milestone approval, issue creation/resolution, payment records and remaining stages. It does not duplicate or bypass milestone rules.
 - Homeowners can save and unsave publicly eligible contractors, review saved quotation information where available, compare approved quotes and inspect agreement history. Competing contractor quotes remain private.
 - In-app messages and notifications support project-related threads, history, read/unread state, notification links and basic notification preferences. No email, SMS or WhatsApp delivery is configured or claimed.
-- Payment views show the stage amount, UPI reference, homeowner-recorded status, contractor acknowledgement when present, payment history, fee information and append-only corrections. Payments remain direct UPI; there is no escrow, pooling or automatic settlement.
+- Payment views show the milestone status, amount, what the homeowner must pay and when, the recorded funding reference, proof review, approval or issue state, release/refund status and the contractor's net amount after the snapshotted fee.
 - Eligible homeowners can submit one rating and written review per completed project. Reviews start `pending`, may be edited only while `pending` or `rejected`, and only `published` reviews appear publicly.
 - Support uses the existing issue infrastructure: project-related requests, issue status visibility, support history and guidance for contacting the Continuous Craft team.
 
 ### Phase 7 — Admin Dashboard
 
-- The admin operations overview is derived from real records: users by role, pending contractor verification, active projects, projects needing attention, open issues, pending milestone approvals, payment records and outstanding proposed fees.
+- The admin operations overview is derived from real records: users by role, pending contractor verification, active projects, projects needing attention, open issues, pending milestone approvals, funding/release queues and fee snapshots.
 - Contractor verification supports a queue, profile and document review, L1/L2/L3 decisions, checklists, notes, history, and account pause/restore. Private identity data is restricted to authorized admin views.
 - User management supports search, role/status filters, account detail, activity counts and audited suspend/restore actions. Role changes are deliberately not exposed as a privileged shortcut.
 - Project management supports search/status filters, homeowner and contractor associations, accepted agreement inspection, milestones, proof metadata, history and intervention flags. Accepted agreements remain immutable and amendments follow the existing process.
-- Payment and fee management supports UPI reference search, confirmation status, fee records, append-only corrections, per-project snapshots and reports. Reports distinguish proposed agreement amounts, recorded fee amounts and confirmed-collected amounts; recorded fees are never presented as collected revenue.
+- Finance management supports the awaiting-payment queue, staff-review queue, dispute decisions, release/refund queue, cancellation split preview and settlement, ledger history and per-project fee snapshots. Legacy direct-UPI records remain readable. Reports distinguish agreement amounts, recorded money events and confirmed-collected amounts; recorded fees are never presented as collected revenue.
 - Issue management shows the project, milestone, raiser, contractor proof, relevant scope/evidence, status, assigned admin and decision history. Authorized decisions (`fix_recheck`, `part_payment`, `cancel_stage`) require a reason. An open or in-progress issue freezes the affected milestone until resolution.
 - Administrative settings cover supported operational rules only, with allowlisted keys and audited before/after values. Proposed fee defaults are display-only and never rewrite an existing agreement or fee record. Environment configuration is never exposed.
 - Audit logs expose actor, action, target, timestamp and safe before/after data with filters. Audit and status-history tables are append-only at the database level.
@@ -66,7 +66,7 @@ React/Vite client and Node/Express API for a milestone-based interior marketplac
 
 ![Continuous Craft system architecture](.archify/architecture-continuous-craft-20261125-121158/system-architecture.svg)
 
-![Phase 5 milestone and direct-UPI lifecycle](.archify/lifecycle-milestone-payment-20261125-122034/milestone-lifecycle.svg)
+![Phase 5 milestone and payment lifecycle](.archify/lifecycle-milestone-payment-20261125-122034/milestone-lifecycle.svg)
 
 The [interactive architecture diagram](.archify/architecture-continuous-craft-20261125-121158/system-architecture.html), [architecture source evidence](.archify/architecture-continuous-craft-20261125-121158/source-evidence.md), [interactive lifecycle diagram](.archify/lifecycle-milestone-payment-20261125-122034/milestone-lifecycle.html) and [lifecycle source evidence](.archify/lifecycle-milestone-payment-20261125-122034/source-evidence.md) show the frontend, backend, database, API/auth boundaries, Phase 4/5 workflows, milestone/payment states, integrations, module dependencies and the no-`.git` verification limitation.
 
@@ -88,7 +88,7 @@ Both launchers use `%~dp0`, so they work from any location, including a Desktop 
 ```bash
 cd server
 cp .env.example .env
-# edit .env: set DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+# edit .env: set DATABASE_URL, JWT_SECRET, RATE_LIMIT_HMAC_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 npm install
 npm run prisma:generate
 npm run migrate:deploy
@@ -117,12 +117,12 @@ The Vite dev server proxies `/api` and `/uploads` to the Express server.
 
 Routes:
 
-- `/` — home overview, approved contractor preview and direct UPI payment flow.
+- `/` — home overview, approved contractor preview and company-collected milestone payment flow.
 - `/contractors` — public approved contractor directory with DB-derived area, speciality and name filters.
 - `/contractors/:id` — public approved contractor profile with published packages and photos.
-- `/homeowner` — homeowner workspace: registration/sign-in, brief submission, private photos, scope versions, quote comparison, clarifications, agreements, **Projects** (milestone approval, fee disclosure, UPI recording, issues), plus **Dashboard**, project detail/tracker, saved contractors, messages, notifications, reviews, payments/fees and support.
-- `/admin` — console: Contractors, Packages, Photos, Approvals, **Briefs & quotes**, **Projects & issues**, plus **Overview**, verification, user management, project management, payments/fees, issue decisions, settings, audit logs and reports.
-- `/contractor` — console: Profile, Packages, Photos, **Quotes & agreements**, **Projects**, and payment acknowledgements for recorded direct UPI references.
+- `/homeowner` — homeowner workspace: registration/sign-in, brief submission, private photos, scope versions, quote comparison, clarifications, agreements, **Projects** (milestone status, funding, proof, approval/issue, release/refund and net amount), plus **Dashboard**, project detail/tracker, saved contractors, messages, notifications, reviews, payments/fees, agreement PDF download and support.
+- `/admin` — console: Contractors, Packages, Photos, Approvals, **Briefs & quotes**, **Projects & issues**, **Finance** (awaiting payment, staff review, disputes, release/refund, cancellation split), plus **Overview**, verification, user management, project management, issue decisions, settings, audit logs and reports.
+- `/contractor` — console: Profile, Packages, Photos, **Quotes & agreements**, **Projects**, one-time platform terms acceptance, and read-only payment records with release status.
 
 `/contractors` (plural) stays public; `/contractor` (singular) is the authenticated contractor console.
 
@@ -139,21 +139,23 @@ The client pins Rollup to its WebAssembly build (`npm:@rollup/wasm-node`) becaus
 7. At `/homeowner`, open **Quotes**, compare the approved quotes, optionally ask a clarification, and select one. This creates an agreement in `awaiting_homeowner`.
 8. The homeowner accepts; the agreement moves to `awaiting_contractor`. The contractor accepts from **Quotes & agreements → Agreements**. Only then are the project and milestones created.
 9. Either party can propose an amendment. A new version is created and must be accepted by both parties. Accepted versions cannot be edited or cancelled.
-10. At `/contractor → Projects`, start the first milestone, upload a private proof image and submit it for approval.
-11. At `/homeowner → Projects`, view the proof, approve the submitted milestone and record the direct UPI reference after acknowledging the disclosed proposed fees. The platform does not transfer money.
-12. Either party can raise an issue from its Projects tab. At `/admin → Projects & issues`, review the issue queue, record a written resolution and adjust project status if needed.
-13. The admin fee ledger shows the append-only homeowner/contractor fee rows and allows an audited correction that adds a new row.
+10. At `/admin → Finance`, record the homeowner's payment to Continuous Craft for the first milestone (amount and reference). The milestone becomes `funded`; work cannot start before this.
+11. At `/contractor → Projects`, start the funded milestone, upload a private proof image and submit it for approval.
+12. At `/homeowner → Projects`, view the proof and approve, or raise an issue within 3 days. After 3 days the milestone moves to `needs_staff_review` for an admin decision; it is never auto-approved.
+13. At `/admin → Finance`, release the milestone to the contractor. The release equals the milestone amount minus the contractor fee snapshotted in the accepted agreement. Refunds and cancellation settlements are also recorded here.
+14. Either party can raise an issue from its Projects tab. At `/admin → Projects & issues`, review the issue queue, record a written resolution and adjust project status if needed; the affected milestone is frozen until then.
+15. The ledger is append-only: funding, release, fee and refund entries are visible per project, and legacy direct-UPI records remain readable.
 
 ## API surface
 
 - Homeowner: `POST /api/auth/register`; `GET|POST /api/homeowner/briefs`; `POST /api/homeowner/briefs/:id/submit|close|photos`; `GET /api/homeowner/briefs/:id/scopes|photos|quotes`; `GET /api/homeowner/quotes/:id|versions`; `POST /api/homeowner/quotes/:id/clarifications|select|reject`; `GET /api/homeowner/agreements`; `POST /api/homeowner/agreements/:id/accept|cancel|amend`.
 - Admin: `GET /api/admin/briefs`; `POST /api/admin/briefs/:id/scopes|invitations`; `GET /api/admin/quotes`; `GET /api/admin/quotes/:id/history`; `GET /api/admin/agreements`; `POST /api/admin/agreements/:id/cancel|amend`. Quote review uses the existing `POST /api/admin/approvals/quote/:id` route.
 - Contractor: `GET /api/contractor/invitations`; `POST /api/contractor/invitations/:id/quote`; `GET|PUT /api/contractor/quotes/:id`; `GET /api/contractor/quotes/:id/history`; `POST /api/contractor/clarifications/:id/respond`; `GET /api/contractor/agreements`; `POST /api/contractor/agreements/:id/accept|cancel|amend`.
-- Phase 5 homeowner: `GET /api/homeowner/projects|issues`; `GET /api/homeowner/projects/:id`; `POST /api/homeowner/milestones/:id/approve|payment`; `POST /api/homeowner/projects/:id/issues`; `GET /api/homeowner/milestones/:id/proof/:proofId`.
+- Phase 5 homeowner: `GET /api/homeowner/projects|issues`; `GET /api/homeowner/projects/:id`; `GET /api/homeowner/projects/:id/ledger`; `POST /api/homeowner/milestones/:id/approve`; `POST /api/homeowner/projects/:id/issues`; `GET /api/homeowner/milestones/:id/proof/:proofId`.
 - Phase 5 contractor: `GET /api/contractor/projects|issues`; `GET /api/contractor/projects/:id`; `POST /api/contractor/milestones/:id/start|submit|proof`; `POST /api/contractor/projects/:id/issues`; `GET /api/contractor/milestones/:id/proof/:proofId`.
-- Phase 5 admin: `GET /api/admin/projects|issues|fees`; `GET /api/admin/projects/:id`; `POST /api/admin/projects/:id/status`; `POST /api/admin/issues/:id/resolve`; `POST /api/admin/fees/:id/correct`; `GET /api/admin/milestones/:id/proof/:proofId`.
+- Phase 5 admin: `GET /api/admin/projects|issues|fees`; `GET /api/admin/projects/:id`; `POST /api/admin/projects/:id/status`; `POST /api/admin/issues/:id/resolve`; `POST /api/admin/fees/:id/correct`; `GET /api/admin/milestones/:id/proof/:proofId`; `GET /api/admin/payments/queues`; `GET /api/admin/projects/:id/ledger`; `POST /api/admin/milestones/:id/fund|release|refund|decision`; `POST /api/admin/projects/:id/cancellation/preview|settle`.
 - Phase 6 homeowner: `GET /api/homeowner/dashboard`; `GET /api/homeowner/projects/:id/detail`; `GET /api/homeowner/payments|fees`; `GET|POST|DELETE /api/homeowner/saved-contractors/:contractorId`; `GET|POST /api/homeowner/messages`; `GET|POST /api/homeowner/messages/:threadId`; `POST /api/homeowner/messages/:threadId/read`; `GET /api/homeowner/notifications`; `POST /api/homeowner/notifications/:id/read`; `POST /api/homeowner/notifications/read-all`; `GET|PUT /api/homeowner/notifications/preferences`; `GET /api/homeowner/reviews/eligible`; `GET|POST /api/homeowner/reviews`; `PUT /api/homeowner/reviews/:id`.
-- Phase 6 public/contractor: `GET /api/public/contractors/:id/reviews`; `GET /api/contractor/payments`; `POST /api/contractor/payments/:id/confirm`.
+- Phase 6 public/contractor: `GET /api/public/contractors/:id/reviews`; `GET /api/contractor/payments` (read-only; legacy direct-UPI rows remain readable).
 - Phase 7 admin: `GET /api/admin/dashboard`; `GET /api/admin/users`; `GET /api/admin/users/:id`; `POST /api/admin/users/:id/status`; `GET /api/admin/verification/contractors`; `POST /api/admin/verification/contractors/:id`; `GET /api/admin/verification/:contractorId/history`; `GET /api/admin/projects/:id/detail`; `GET /api/admin/payments`; `GET /api/admin/fees`; `POST /api/admin/issues/:id/assign`; `POST /api/admin/issues/:id/decision`; `GET|PUT /api/admin/settings`; `GET /api/admin/audit-logs`; `GET /api/admin/reports`.
 
 ## Permissions and data rules
@@ -163,16 +165,16 @@ The client pins Rollup to its WebAssembly build (`npm:@rollup/wasm-node`) becaus
 - All Phase 4 inputs are validated server-side with Zod. Multi-record changes are wrapped in transactions; status history and audit logs record sensitive actions.
 - A brief can have only one selected quote. A quote invitation produces one quote. Submitted quote versions and accepted agreements are append-only.
 - Public visibility requires an approved snapshot, contractor `status = active` and `verificationLevel >= 1`. Paused items are hidden.
-- `Payment.upiRef` is unique; one UPI payment cannot be recorded twice. Payment and fee records are append-only, enforced by database triggers. Corrections are new rows with `correctsId`, never updates or deletes.
-- Marking a milestone paid, creating the payment and creating fee entries happen in one Prisma `$transaction`. `Payment.status` is separate from `Milestone.status`.
-- Phase 5 project reads are owner-scoped; other homeowners/contractors receive 404 rather than a distinguishable authorization response. Only the assigned contractor can start or submit a milestone, only the homeowner can approve and record UPI payment, and only an admin can resolve issues, change project status or correct fees.
-- A milestone cannot be approved without proof and cannot be recorded paid unless it is `approved`. The payment amount must equal the milestone amount. The server requires an explicit fee acknowledgement and uses the accepted agreement's fee snapshot.
+- Legacy `Payment.upiRef` values stay unique and legacy payment/fee rows stay append-only. The company-collected flow writes append-only `payment_ledger_entries`: funding, release, fee, refund and settlement events are new rows, never updates or deletes.
+- Funding, release, refund and cancellation settlement each run in one Prisma `$transaction` with the matching milestone status change. Duplicate funding or release attempts are rejected.
+- Phase 5 project reads are owner-scoped; other homeowners/contractors receive 404 rather than a distinguishable authorization response. Only the assigned contractor can start or submit a funded milestone, only the homeowner can approve or raise an issue, and only an admin can fund, release, refund, settle, resolve issues, change project status or correct fees.
+- A milestone cannot start, be submitted or be approved without recorded funding. Approval still requires proof. After submission the homeowner has 3 days; expiry moves the milestone to `needs_staff_review`, never to `approved`. Release equals the milestone amount minus the contractor fee snapshotted in the accepted agreement.
 - Milestone proof is stored in `private-uploads`, has no public URL, and is served only through authorized project-party download routes. Proof DTOs omit storage paths.
 - JWT identity is revalidated against the user record on every authenticated request; suspending an account invalidates existing sessions. Admin routes require an active admin token, and admin actions that can affect money, identity documents or account status are audited.
 - Phase 6 reads are owner- or participant-scoped: another homeowner's project, payment, fee, notification, message thread or review is not visible. Public reviews expose only `published` rows and derived counts.
-- Contractor payment confirmation records acknowledgement of a direct UPI reference. It never updates the append-only Payment/Fee records, moves money, or enables escrow.
-- An open or in-progress issue freezes the affected milestone: approval and UPI recording are rejected until an admin records a resolution/decision.
-- Audit logs and status history are append-only through database triggers. Reports distinguish proposed agreement amounts, recorded fee amounts and confirmed-collected amounts; published fee totals are never represented as verified revenue without contractor confirmation.
+- Contractor payment views are read-only. They never update the append-only ledger or legacy records, move money, or enable escrow.
+- An open or in-progress issue freezes the affected milestone: submission, approval and release are rejected until an admin records a resolution/decision.
+- Audit logs and status history are append-only through database triggers. Reports distinguish agreement amounts, recorded money events and confirmed-collected amounts; fee totals are never represented as verified revenue without confirmation.
 
 ## Tests
 
@@ -185,7 +187,7 @@ cd client && npm run build      # production build
 cd client && npm test -- --run  # client component tests, when the test framework is installed
 ```
 
-The server test runner starts a temporary embedded PostgreSQL cluster, applies the real migrations with `prisma migrate deploy`, regenerates the Prisma client, then runs the Node test files serially. No Docker daemon or separately installed PostgreSQL server is required. The Phase 4 suite covers permissions, brief isolation, scope versioning, invitations, quote versioning and privacy, clarifications, quote selection, agreement immutability and amendment rules. The Phase 5 suite covers project isolation, milestone transitions, private proof delivery, issue ownership and admin resolution, fee acknowledgement, agreement-snapshot fee calculation, duplicate UPI rejection, append-only corrections and audit/history records. The Phase 6/7 suite covers homeowner isolation, admin/contractor permissions, suspension, saved contractors, messaging, notifications, review eligibility/moderation, payment confirmation, issue decisions and milestone freeze, fee-report distinctions, audit protection and private-data exposure. The functional-state regression suite covers public empty/invalid/missing states, login validation, unauthenticated and wrong-role denials, and homeowner empty-state data. The upload-isolation suite verifies that tests write only to temporary upload directories. The isolated E2E journey suite exercises synthetic homeowner, contractor and admin workflows through the real API; it is not real-world or manual UAT evidence and all fixtures are created and removed inside the test database.
+The server test runner starts a temporary embedded PostgreSQL cluster, applies the real migrations with `prisma migrate deploy`, regenerates the Prisma client, then runs the Node test files serially. No Docker daemon or separately installed PostgreSQL server is required. The Phase 4 suite covers permissions, brief isolation, scope versioning, invitations, quote versioning and privacy, clarifications, quote selection, agreement immutability and amendment rules. The Phase 5 suite covers project isolation, milestone transitions, blocked-before-funding, private proof delivery, issue ownership and admin resolution, the 3-day review deadline, funding/release with the agreement fee snapshot, duplicate funding/release rejection, ledger append-only rules and audit/history records. The Phase 6/7 suite covers homeowner isolation, admin/contractor permissions, suspension, saved contractors, messaging, notifications, review eligibility/moderation, issue decisions and milestone freeze, fee-report distinctions, audit protection and private-data exposure. The functional-state regression suite covers public empty/invalid/missing states, login validation, unauthenticated and wrong-role denials, and homeowner empty-state data. The upload-isolation suite verifies that tests write only to temporary upload directories. The isolated E2E journey suite exercises synthetic homeowner, contractor and admin workflows through the real API; it is not real-world or manual UAT evidence and all fixtures are created and removed inside the test database.
 
 `npm run perf` starts its own temporary embedded PostgreSQL cluster, applies migrations, seeds synthetic records, and measures API latency, throughput, HTTP errors, process CPU/memory and representative database query times. It refuses to run unless the resolved `DATABASE_URL` matches its temporary database. Results are local microbenchmark evidence only: they are not k6 results, not production/staging measurements, and not a substitute for capacity planning on deployment infrastructure.
 
@@ -204,11 +206,11 @@ The Phase 6/7 migration is `20261125140000_phase67`. It only adds tables, column
 ## Limitations
 
 - Authentication is password-based with local JWT cookies; there is no OTP or external identity provider.
-- There is no payment gateway and no platform-held balance. Fees are proposed terms only; nothing is collected automatically.
-- Notifications are internal to the application only. No email, SMS, WhatsApp, push provider or OTP login is configured. Real-world commercial and legal validation of the proposed 5%/10% fee terms is still required before they can be treated as approved charges.
+- There is no payment gateway, escrow provider or payout API. Money movement is manual: an admin records funding received, release to the contractor, refunds and cancellation settlements in the append-only ledger. Webhooks, automatic reconciliation, contractor KYC and tax invoicing are not implemented.
+- Notifications are internal to the application only. No email, SMS, WhatsApp, push provider or OTP login is configured. Fee defaults are 0% for homeowners and 10% for contractors, both configurable in one shared setting and snapshotted per accepted agreement. Commercial and legal validation is still required before any fee can be treated as an approved charge.
 - Uploaded files use the local filesystem; configure a persistent volume for any real deployment.
-- Local commits exist in this repository; no push, publish, remote setup or deployment has been performed as part of this work.
+- This repository is source code only. No deployment, production infrastructure or payment provider has been configured or enabled.
 
 ## Payments wording
 
-Payments are direct UPI, stage by stage. Continuous Craft is not a payment intermediary and does not hold funds. The homeowner records a UPI reference only after the proposed fees are disclosed and explicitly acknowledged; the application never collects money automatically.
+Milestone payments are collected by Continuous Craft and recorded by an admin; there is no payment gateway connected to the application. The homeowner pays the next unpaid milestone, an admin records the funding, and release to the contractor equals the milestone amount minus the contractor fee snapshotted in the accepted agreement. The homeowner and contractor can see status, amounts, proof, approval or issue state, release/refund state and the contractor's net amount, but they cannot record money themselves. An issue freezes the milestone; expiry of the 3-day approval window sends it to staff review and never auto-approves it. Legacy direct-UPI records remain readable.

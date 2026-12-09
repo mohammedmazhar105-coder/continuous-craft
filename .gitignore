@@ -1,16 +1,62 @@
+# Dependencies and build output
 node_modules/
 dist/
+build/
 client/dist/
 server/dist/
+client/build/
+server/build/
+
+# Test coverage and reports
+coverage/
+.nyc_output/
+
+# Environment files (keep the example)
 .env
 .env.*
 !.env.example
+
+# Local uploads
 server/uploads/*
 !server/uploads/.gitkeep
 server/private-uploads/*
 !server/private-uploads/.gitkeep
+
+# Local temporary files and test artifacts
 server/.tmp/
 server/test-results/
 .vitest/
 *.log
+server-test-*.log
+client-test-*.log
+
+# Local databases, dumps and backups
+*.db
+*.sqlite
+*.sqlite3
+*.sqlite-*
+*.dump
+*.bak
+*.backup
+*.sql.gz
+pgdata/
+backups/
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# OS and editor files
 .DS_Store
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
