@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+﻿import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api, apiJson } from '../../api.js';
 import AdminOverview from './AdminOverview.jsx';
@@ -73,13 +73,18 @@ describe('AdminUsers', () => {
 });
 
 describe('AdminFinance', () => {
-  it('filters payments by UPI reference and fees by payer role', async () => {
+  it('shows company-collected queues and legacy payment records', async () => {
     api.mockImplementation(async (path) => {
+      if (path === '/admin/payments/queues') return {
+        awaitingFunding: [{ milestoneId: 'm1', title: 'Stage 1', sequence: 1, amount: 1000, status: 'awaiting_payment', projectId: 'p1', homeownerName: 'Asha', contractorName: 'Build Co', updatedAt: '2026-12-09T00:00:00Z' }],
+        needsStaffReview: [], disputed: [], releases: [], settlements: [],
+      };
       if (path.startsWith('/admin/payments')) return { payments: [{ id: 'p1', amount: 5000, upiRef: 'UPI-9', status: 'recorded', confirmation: null }] };
       if (path.startsWith('/admin/fees')) return { fees: [{ id: 'f1', payerRole: 'contractor', amount: 500, status: 'proposed' }] };
       return {};
     });
     render(<AdminFinance />);
+    expect(await screen.findByLabelText('Fund amount m1')).toBeInTheDocument();
     expect(await screen.findByText('UPI-9')).toBeInTheDocument();
     expect(screen.getByText(/Not confirmed by contractor/)).toBeInTheDocument();
 
@@ -88,7 +93,7 @@ describe('AdminFinance', () => {
 
     fireEvent.change(screen.getByLabelText('Fee payer role filter'), { target: { value: 'contractor' } });
     await waitFor(() => expect(api).toHaveBeenCalledWith('/admin/fees?payerRole=contractor'));
-    expect(screen.getByText(/Proposed fees come from each accepted agreement snapshot/)).toBeInTheDocument();
+    expect(screen.getByText(/Legacy payment rows are append-only records/)).toBeInTheDocument();
   });
 });
 
