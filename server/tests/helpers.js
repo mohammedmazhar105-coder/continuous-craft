@@ -9,7 +9,14 @@ export async function resetDb() {
   await resetLoginThrottle();
   // Append-only triggers must be lifted only for test teardown. Production
   // code can never disable them.
-  const immutable = ['fees', 'payments', 'agreements', 'audit_logs', 'status_history'];
+  const immutable = [
+    'fees',
+    'payments',
+    'payment_ledger_entries',
+    'agreements',
+    'audit_logs',
+    'status_history',
+  ];
   for (const table of immutable) {
     await prisma.$executeRawUnsafe(`ALTER TABLE "${table}" DISABLE TRIGGER ALL`);
   }
@@ -29,6 +36,7 @@ export async function resetDb() {
     await prisma.review.deleteMany();
     await prisma.fee.deleteMany();
     await prisma.payment.deleteMany();
+    await prisma.paymentLedgerEntry.deleteMany();
     await prisma.milestone.deleteMany();
     await prisma.agreement.deleteMany();
     await prisma.quoteClarification.deleteMany();
