@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireContractor } from '../middleware/auth.js';
 import { sendPrivateFile } from '../services/privateFiles.js';
-import { toIssue, toMilestone, toMilestoneProof, toProject } from '../serializers.js';
+import { toIssue, toLedgerEntry, toMilestone, toMilestoneProof, toProject } from '../serializers.js';
 import {
   getProjectFor,
   listIssuesFor,
@@ -13,6 +13,7 @@ import {
   submitMilestone,
   submitMilestoneProof,
 } from '../services/projectWork.js';
+import { listProjectLedger } from '../services/paymentFlow.js';
 import { uploadMiddleware } from '../services/upload.js';
 
 export const contractorProjectsRouter = Router();
@@ -40,6 +41,15 @@ contractorProjectsRouter.get(
     if (!isUuid(req.params.id)) return badId(res);
     const project = await getProjectFor(req.user, req.params.id);
     return res.json({ project: toProject(project) });
+  })
+);
+
+contractorProjectsRouter.get(
+  '/projects/:id/ledger',
+  route(async (req, res) => {
+    if (!isUuid(req.params.id)) return badId(res);
+    const entries = await listProjectLedger(req.user, req.params.id);
+    return res.json({ entries: entries.map(toLedgerEntry) });
   })
 );
 

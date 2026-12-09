@@ -16,6 +16,7 @@ import {
 import { fail } from '../workflow.js';
 import { assertActiveActor, findOwnProject } from './access.js';
 import { unreadNotificationCount } from './notifications.js';
+import { applyProjectDeadlines } from '../paymentFlow.js';
 
 const quoteInclude = {
   brief: true,
@@ -166,7 +167,7 @@ export async function homeownerDashboard(actor) {
 }
 
 async function loadProjectDetail(client, projectId, viewerId) {
-  const project = await client.project.findUnique({
+  let project = await client.project.findUnique({
     where: { id: projectId },
     include: {
       contractor: true,
@@ -206,6 +207,50 @@ async function loadProjectDetail(client, projectId, viewerId) {
     },
   });
   if (!project) fail('Project not found', 404);
+  if (project.milestones.some((milestone) => milestone.status === 'completed_pending_approval')) {
+    const changed = await applyProjectDeadlines([project]);
+    if (changed) {
+      project = await client.project.findUnique({
+        where: { id: projectId },
+        include: {
+          contractor: true,
+          brief: { select: { phone: true } },
+          homeowner: { select: { id: true, name: true, email: true, phone: true, role: true, status: true } },
+          milestones: {
+            include: {
+              proofs: { orderBy: { createdAt: 'asc' } },
+              payments: {
+                include: { fees: true, confirmations: { orderBy: { createdAt: 'desc' } } },
+                orderBy: { createdAt: 'desc' },
+              },
+            },
+            orderBy: { sequence: 'asc' },
+          },
+          issues: {
+            include: {
+              raisedBy: { select: { id: true, name: true, email: true } },
+              assignedAdmin: { select: { id: true, name: true, email: true } },
+              resolvedBy: { select: { id: true, name: true, email: true } },
+            },
+            orderBy: { createdAt: 'desc' },
+          },
+          reviews: {
+            include: { homeowner: { select: { id: true, name: true, email: true } } },
+            orderBy: { createdAt: 'desc' },
+          },
+          agreements: { where: { status: 'accepted' }, orderBy: { version: 'desc' }, take: 1 },
+          threads: {
+            include: {
+              homeowner: { select: { id: true, name: true, email: true } },
+              contractor: { include: { contractorProfile: true } },
+              messages: { orderBy: { createdAt: 'asc' } },
+            },
+            orderBy: { updatedAt: 'desc' },
+          },
+        },
+      });
+    }
+  }
 
   const showUpi = Boolean(viewerId && project.homeownerId === viewerId);
   // Admins may use click-to-chat from the project record. Homeowners and

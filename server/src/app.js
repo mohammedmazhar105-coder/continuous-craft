@@ -11,6 +11,7 @@ import { homeownerRouter } from './routes/homeowner.js';
 import { adminWorkRouter } from './routes/adminWork.js';
 import { contractorWorkRouter } from './routes/contractorWork.js';
 import { adminProjectsRouter } from './routes/adminProjects.js';
+import { adminPaymentsRouter } from './routes/adminPayments.js';
 import { contractorProjectsRouter } from './routes/contractorProjects.js';
 import { homeownerWorkRouter } from './routes/homeownerWork.js';
 import { publicRouter } from './routes/public.js';
@@ -64,6 +65,7 @@ export function createApp() {
   app.use('/api/admin', adminRouter);
   app.use('/api/admin', adminWorkRouter);
   app.use('/api/admin', adminProjectsRouter);
+  app.use('/api/admin', adminPaymentsRouter);
   app.use('/api/contractor', contractorRouter);
   app.use('/api/contractor', contractorWorkRouter);
   app.use('/api/contractor', contractorProjectsRouter);

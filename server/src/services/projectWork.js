@@ -13,6 +13,8 @@ import { writeHistory } from './approval.js';
 import { fail, findContractorProfile } from './workflow.js';
 import { assertNoActiveIssue } from './phase67/access.js';
 import { adminRecipientIds, notifyUsers } from './phase67/notifications.js';
+import { applyApprovalDeadline } from './paymentFlow.js';
+import { TERMINAL_MILESTONE_STATUSES } from './paymentConfig.js';
 import { saveUploadAndCommit } from './upload.js';
 
 const projectInclude = {
@@ -147,7 +149,17 @@ export async function startMilestone(actor, milestoneId, input) {
     const milestone = await tx.milestone.findUnique({ where: { id: milestoneId }, include: milestoneInclude });
     if (!milestone) fail('Milestone not found', 404);
     assertParty(actor, milestone.project);
-    if (milestone.status !== 'pending') fail('Only a pending milestone can be started', 409);
+
+    // New company-collected flow: work starts only after admin confirms funding.
+    // Legacy rows created before the flow keep the old "pending + active project" rule.
+    if (milestone.status === 'awaiting_payment') {
+      fail('This milestone cannot start until it has been funded (paid to Continuous Craft)', 409);
+    }
+    const legacyStart = milestone.status === 'pending';
+    const fundedStart = milestone.status === 'funded';
+    if (!legacyStart && !fundedStart) {
+      fail('This milestone is not ready to start', 409);
+    }
     if (milestone.project.status !== 'active') {
       fail('Milestones can only be started while the project is active', 409);
     }
@@ -155,11 +167,11 @@ export async function startMilestone(actor, milestoneId, input) {
       where: {
         projectId: milestone.projectId,
         sequence: { lt: milestone.sequence },
-        status: { notIn: ['approved', 'paid'] },
+        status: { notIn: [...TERMINAL_MILESTONE_STATUSES, 'approved', 'paid'] },
       },
     });
     if (unfinishedEarlier > 0) {
-      fail('All earlier milestones must be approved or paid before starting this milestone', 409);
+      fail('All earlier milestones must be settled before starting this milestone', 409);
     }
 
     await tx.milestone.update({ where: { id: milestoneId }, data: { status: 'in_progress' } });
@@ -176,7 +188,7 @@ export async function startMilestone(actor, milestoneId, input) {
       action: 'milestone.started',
       targetType: 'milestone',
       targetId: milestoneId,
-      before: { status: milestone.status },
+      before: { status: milestone.status, flow: fundedStart ? 'company_collected' : 'legacy' },
       after: { status: 'in_progress' },
     });
     return tx.milestone.findUnique({ where: { id: milestoneId }, include: milestoneInclude });
@@ -193,12 +205,22 @@ export async function submitMilestone(actor, milestoneId, input) {
     if (milestone.status !== 'in_progress') fail('Only an in-progress milestone can be submitted', 409);
     if (!milestone.proofs.length) fail('Upload stage proof before submitting', 409);
 
-    await tx.milestone.update({ where: { id: milestoneId }, data: { status: 'submitted' } });
+    // New flow uses completed_pending_approval + 3-day homeowner window.
+    // Legacy pre-flow milestones keep "submitted" for compatibility until Part 8.
+    const nextStatus = milestone.fundedAt ? 'completed_pending_approval' : 'submitted';
+    const now = new Date();
+    await tx.milestone.update({
+      where: { id: milestoneId },
+      data: {
+        status: nextStatus,
+        ...(nextStatus === 'completed_pending_approval' ? { completionSubmittedAt: now } : {}),
+      },
+    });
     await writeHistory(tx, {
       entityType: 'milestone',
       entityId: milestoneId,
       from: milestone.status,
-      to: 'submitted',
+      to: nextStatus,
       actor,
       reason,
     });
@@ -208,7 +230,7 @@ export async function submitMilestone(actor, milestoneId, input) {
       targetType: 'milestone',
       targetId: milestoneId,
       before: { status: milestone.status },
-      after: { status: 'submitted' },
+      after: { status: nextStatus, completionSubmittedAt: now.toISOString() },
     });
     await notifyUsers(tx, [milestone.project.homeownerId], {
       type: 'milestone_submitted',
@@ -228,8 +250,8 @@ export async function submitMilestoneProof(actor, milestoneId, file, input) {
   const { caption } = milestoneProofUploadSchema.parse(input || {});
   const milestone = await findMilestone(milestoneId);
   assertParty(actor, milestone.project);
-  if (!['in_progress', 'submitted'].includes(milestone.status)) {
-    fail('Proof can only be added while work is in progress or submitted', 409);
+  if (!['in_progress', 'submitted', 'completed_pending_approval'].includes(milestone.status)) {
+    fail('Proof can only be added while work is in progress or awaiting approval', 409);
   }
 
   return saveUploadAndCommit(file, { isPrivate: true }, (saved) =>
@@ -260,14 +282,25 @@ export async function approveMilestone(actor, milestoneId, input) {
   await assertRole(actor, 'homeowner');
   const { reason } = milestoneActionSchema.parse(input || {});
   return prisma.$transaction(async (tx) => {
-    const milestone = await tx.milestone.findUnique({ where: { id: milestoneId }, include: milestoneInclude });
+    const milestone = await applyApprovalDeadline(
+      tx,
+      await tx.milestone.findUnique({ where: { id: milestoneId }, include: milestoneInclude })
+    );
     if (!milestone) fail('Milestone not found', 404);
     assertParty(actor, milestone.project);
-    if (milestone.status !== 'submitted') fail('Only a submitted milestone can be approved', 409);
+    if (['disputed', 'needs_staff_review'].includes(milestone.status)) {
+      fail('This milestone is frozen pending staff review', 409);
+    }
+    if (!['submitted', 'completed_pending_approval'].includes(milestone.status)) {
+      fail('Only a submitted milestone can be approved', 409);
+    }
     if (!milestone.proofs.length) fail('Cannot approve a milestone without proof', 409);
     await assertNoActiveIssue(tx, milestone.project.id, milestoneId, 'approval');
 
-    await tx.milestone.update({ where: { id: milestoneId }, data: { status: 'approved' } });
+    await tx.milestone.update({
+      where: { id: milestoneId },
+      data: { status: 'approved', approvedAt: new Date() },
+    });
     await writeHistory(tx, {
       entityType: 'milestone',
       entityId: milestoneId,
@@ -307,8 +340,9 @@ export async function raiseIssue(actor, projectId, input) {
   assertParty(actor, project);
 
   return prisma.$transaction(async (tx) => {
+    let milestone = null;
     if (data.milestoneId) {
-      const milestone = await tx.milestone.findFirst({
+      milestone = await tx.milestone.findFirst({
         where: { id: data.milestoneId, projectId },
       });
       if (!milestone) fail('Milestone not found', 404);
@@ -335,8 +369,31 @@ export async function raiseIssue(actor, projectId, input) {
       action: 'issue.raised',
       targetType: 'issue',
       targetId: issue.id,
-      after: { projectId, title: data.title },
+      after: { projectId, milestoneId: data.milestoneId || null, title: data.title },
     });
+
+    // Company-collected flow: raising an issue freezes the affected milestone.
+    const freezeStatuses = ['funded', 'in_progress', 'completed_pending_approval', 'needs_staff_review'];
+    if (milestone && freezeStatuses.includes(milestone.status)) {
+      await tx.milestone.update({ where: { id: milestone.id }, data: { status: 'disputed' } });
+      await writeHistory(tx, {
+        entityType: 'milestone',
+        entityId: milestone.id,
+        from: milestone.status,
+        to: 'disputed',
+        actor,
+        reason: `Issue raised: ${data.title}`,
+      });
+      await recordAudit(tx, {
+        actor,
+        action: 'milestone.disputed',
+        targetType: 'milestone',
+        targetId: milestone.id,
+        before: { status: milestone.status },
+        after: { status: 'disputed', issueId: issue.id },
+      });
+    }
+
     const counterparty =
       actor.role === 'homeowner' ? project.contractor?.userId : project.homeownerId;
     await notifyUsers(

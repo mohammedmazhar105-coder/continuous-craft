@@ -4,6 +4,7 @@ import {
   PACKAGE_PUBLIC_FIELDS,
   PHOTO_PUBLIC_FIELDS,
 } from './constants.js';
+import { approvalDeadline } from './services/paymentConfig.js';
 
 function pick(source, fields) {
   return Object.fromEntries(fields.map((field) => [field, source?.[field] ?? null]));
@@ -609,9 +610,18 @@ export function toMilestone(record) {
     status: record.status,
     dueDate: iso(record.dueDate),
     paidAt: iso(record.paidAt),
+    fundedAt: iso(record.fundedAt),
+    completionSubmittedAt: iso(record.completionSubmittedAt),
+    approvalDueAt: iso(approvalDeadline(record.completionSubmittedAt)),
+    approvedAt: iso(record.approvedAt),
+    releasedAt: iso(record.releasedAt),
+    settledAt: iso(record.settledAt),
     createdAt: iso(record.createdAt),
     updatedAt: iso(record.updatedAt),
     ...(Array.isArray(record.proofs) ? { proofs: record.proofs.map(toMilestoneProof) } : {}),
+    ...(Array.isArray(record.ledgerEntries)
+      ? { ledgerEntries: record.ledgerEntries.map(toLedgerEntry) }
+      : {}),
   };
 }
 
@@ -659,6 +669,21 @@ export function toIssue(record) {
     resolvedAt: iso(record.resolvedAt),
     createdAt: iso(record.createdAt),
     updatedAt: iso(record.updatedAt),
+  };
+}
+
+export function toLedgerEntry(record) {
+  return {
+    id: record.id,
+    projectId: record.projectId,
+    milestoneId: record.milestoneId || null,
+    type: record.type,
+    amount: amount(record.amount),
+    reference: record.reference || '',
+    note: record.note || '',
+    provider: record.provider,
+    recordedById: record.recordedById,
+    createdAt: iso(record.createdAt),
   };
 }
 

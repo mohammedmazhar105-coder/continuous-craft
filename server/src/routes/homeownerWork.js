@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireHomeowner } from '../middleware/auth.js';
 import { sendPrivateFile } from '../services/privateFiles.js';
-import { toFee, toIssue, toMilestone, toPayment, toProject } from '../serializers.js';
+import { toFee, toIssue, toLedgerEntry, toMilestone, toPayment, toProject } from '../serializers.js';
 import {
   approveMilestone,
   getProjectFor,
@@ -12,6 +12,7 @@ import {
   raiseIssue,
   recordUpiPayment,
 } from '../services/projectWork.js';
+import { listProjectLedger } from '../services/paymentFlow.js';
 
 export const homeownerWorkRouter = Router();
 
@@ -38,6 +39,15 @@ homeownerWorkRouter.get(
     if (!isUuid(req.params.id)) return badId(res);
     const project = await getProjectFor(req.user, req.params.id);
     return res.json({ project: toProject(project) });
+  })
+);
+
+homeownerWorkRouter.get(
+  '/projects/:id/ledger',
+  route(async (req, res) => {
+    if (!isUuid(req.params.id)) return badId(res);
+    const entries = await listProjectLedger(req.user, req.params.id);
+    return res.json({ entries: entries.map(toLedgerEntry) });
   })
 );
 

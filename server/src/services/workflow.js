@@ -740,6 +740,7 @@ export async function acceptAgreement(agreementId, actor, role, profile = null) 
               description: stage.description || '',
               sequence: Number(stage.sequence) || index + 1,
               amount: Number(stage.amount || 0),
+              status: 'awaiting_payment',
             },
           });
         }
