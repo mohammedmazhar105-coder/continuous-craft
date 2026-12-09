@@ -84,7 +84,8 @@ describe('AdminFinance', () => {
       return {};
     });
     render(<AdminFinance />);
-    expect(await screen.findByLabelText('Fund amount m1')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Confirm paid to Continuous Craft' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Awaiting payment confirmation' })).toBeInTheDocument();
     expect(await screen.findByText('UPI-9')).toBeInTheDocument();
     expect(screen.getByText(/Not confirmed by contractor/)).toBeInTheDocument();
 
