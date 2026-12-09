@@ -706,18 +706,16 @@ describe('quote selection and agreements', () => {
       where: { projectId: project.id },
       orderBy: { sequence: 'asc' },
     });
-    await prisma.milestone.update({ where: { id: milestone.id }, data: { status: 'approved' } });
-    const recorded = expect(
-      await request(app)
-        .post(`/api/homeowner/milestones/${milestone.id}/payment`)
-        .set('Cookie', homeowner.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-AMENDED-TERMS', feeAcknowledged: true }),
-      201
-    );
-    assert.deepEqual(
-      recorded.fees.map((fee) => Number(fee.rate)).sort((left, right) => left - right),
-      [0.08, 0.15]
-    );
+    await prisma.milestone.update({ where: { id: milestone.id }, data: { status: 'awaiting_payment' } });
+    expect(await request(app).post(`/api/admin/milestones/${milestone.id}/fund`).set('Cookie', admin.cookies).send({ amount: 150000, reference: 'FUND-AMEND', note: 'ok' }), 201);
+    expect(await request(app).post(`/api/contractor/milestones/${milestone.id}/start`).set('Cookie', contractor.cookies).send({ reason: 'start' }), 200);
+    await prisma.milestoneProof.create({ data: { milestoneId: milestone.id, uploadedById: contractor.id, storagePath: 'private/t.png', mimeType: 'image/png', size: 1, caption: 'p' } });
+    expect(await request(app).post(`/api/contractor/milestones/${milestone.id}/submit`).set('Cookie', contractor.cookies).send({ reason: 'done' }), 200);
+    expect(await request(app).post(`/api/homeowner/milestones/${milestone.id}/approve`).set('Cookie', homeowner.cookies).send({ reason: 'ok' }), 200);
+    const released = expect(await request(app).post(`/api/admin/milestones/${milestone.id}/release`).set('Cookie', admin.cookies).send({ amount: 127500, reference: 'REL-AMEND' }), 201).milestone;
+    assert.equal(released.status, 'released');
+    const fee = await prisma.paymentLedgerEntry.findFirst({ where: { milestoneId: milestone.id, type: 'contractor_fee' } });
+    assert.equal(Number(fee.amount), 22500); // 15% snapshot rate
   });
 
   test('other homeowners cannot view quotes or agreements', async () => {

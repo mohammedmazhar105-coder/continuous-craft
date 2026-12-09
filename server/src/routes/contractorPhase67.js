@@ -7,9 +7,8 @@ import {
   notificationPreferencesSchema,
   notificationQuerySchema,
   paginationMeta,
-  paymentConfirmationSchema,
 } from '../validation.phase67.js';
-import { confirmPayment, contractorPayments } from '../services/phase67/payments.js';
+import { contractorPayments } from '../services/phase67/payments.js';
 import {
   getThread,
   listThreads,
@@ -40,14 +39,7 @@ contractorPhase67Router.get(
   route(async (req, res) => res.json({ payments: await contractorPayments(req.user) }))
 );
 
-contractorPhase67Router.post(
-  '/payments/:id/confirm',
-  route(async (req, res) => {
-    if (!isUuid(req.params.id)) return res.status(400).json({ error: 'Invalid id' });
-    const input = paymentConfirmationSchema.parse(req.body || {});
-    return res.json(await confirmPayment(req.user, req.params.id, input));
-  })
-);
+// Direct-UPI contractor confirmation retired (Part 8). Admin records company-collected money events.
 
 contractorPhase67Router.get(
   '/messages',

@@ -136,7 +136,7 @@ export function HomeownerProjects() {
   const [issues, setIssues] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [payment, setPayment] = useState(null);
+  // payment recording removed (company-collected flow; admin records funding)
   const [issue, setIssue] = useState({ projectId: '', milestoneId: '', title: '', description: '' });
 
   const load = useCallback(async () => {
@@ -168,11 +168,7 @@ export function HomeownerProjects() {
     }
   }
 
-  function startPayment(milestone) {
-    setPayment({ milestoneId: milestone.id, amount: String(milestone.amount), upiRef: '', feeAcknowledged: false });
-  }
-
-  return (
+    return (
     <section className="mt-8 space-y-8">
       <Notice error={error} notice={notice} />
       {projects.length === 0 ? <EmptyState>No accepted projects yet. Projects appear after both parties accept an agreement.</EmptyState> : null}
@@ -206,13 +202,13 @@ export function HomeownerProjects() {
                     ))}
                   </div>
                 ) : null}
-                {milestone.status === 'submitted' ? (
+                {['submitted','completed_pending_approval'].includes(milestone.status) ? (
                   <button
                     className="cc-btn-primary text-xs"
                     onClick={() =>
                       run(
-                        () => apiJson(`/homeowner/milestones/${milestone.id}/approve`, 'POST', { reason: 'Homeowner accepted the completed stage' }),
-                        'Milestone approved. You can now record the direct UPI payment.'
+                        () => apiJson(`/homeowner/milestones/${milestone.id}/approve`, 'POST', { reason: 'Homeowner approved the completed stage' }),
+                        'Milestone approved. Release is recorded by admin after the fee is applied.'
                       )
                     }
                     type="button"
@@ -220,68 +216,8 @@ export function HomeownerProjects() {
                     Approve milestone
                   </button>
                 ) : null}
-                {milestone.status === 'approved' ? (
-                  payment?.milestoneId === milestone.id ? (
-                    <form
-                      className="space-y-3 rounded-sm border border-line bg-white p-4"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        run(
-                          () =>
-                            apiJson(`/homeowner/milestones/${milestone.id}/payment`, 'POST', {
-                              amount: Number(payment.amount),
-                              upiRef: payment.upiRef,
-                              feeAcknowledged: payment.feeAcknowledged,
-                            }),
-                          'Direct UPI reference recorded. Fees were calculated from the accepted agreement snapshot.'
-                        );
-                      }}
-                    >
-                      <p className="text-sm font-semibold">Record direct UPI payment</p>
-                      <label className="block text-xs text-ink/70">
-                        Amount
-                        <input
-                          className="cc-input mt-1 w-full"
-                          type="number"
-                          min="0"
-                          step="0.01"
-                          value={payment.amount}
-                          onChange={(event) => setPayment({ ...payment, amount: event.target.value })}
-                        />
-                      </label>
-                      <label className="block text-xs text-ink/70">
-                        UPI reference
-                        <input
-                          className="cc-input mt-1 w-full"
-                          value={payment.upiRef}
-                          onChange={(event) => setPayment({ ...payment, upiRef: event.target.value })}
-                        />
-                      </label>
-                      <label className="flex items-start gap-2 text-xs text-ink/70">
-                        <input
-                          type="checkbox"
-                          checked={payment.feeAcknowledged}
-                          onChange={(event) => setPayment({ ...payment, feeAcknowledged: event.target.checked })}
-                        />
-                        <span>
-                          {Number(project.feeSnapshot?.homeownerFeeRate) === 0 ? (
-                            <>No platform fee applies to the homeowner. I confirm the disclosed contractor proposed fee ({percent(project.feeSnapshot?.contractorFeeRate)}). Proposed fee, nothing is collected automatically. This action records a reference only; it does not transfer money.</>
-                          ) : (
-                            <>I confirm the disclosed homeowner ({percent(project.feeSnapshot?.homeownerFeeRate)}) and contractor ({percent(project.feeSnapshot?.contractorFeeRate)}) proposed fees. Proposed fee, nothing is collected automatically. This action records a reference only; it does not transfer money.</>
-                          )}
-                        </span>
-                      </label>
-                      <div className="flex gap-2">
-                        <button className="cc-btn-primary text-xs" type="submit">Record payment</button>
-                        <button className="cc-btn-ghost text-xs" onClick={() => setPayment(null)} type="button">Cancel</button>
-                      </div>
-                    </form>
-                  ) : (
-                    <button className="cc-btn-primary text-xs" onClick={() => startPayment(milestone)} type="button">
-                      Record UPI payment
-                    </button>
-                  )
-                ) : null}
+                {milestone.status === 'approved' ? <p className="cc-note mt-2">Approved. {PAYMENT_WORDING.noAutoRelease}</p> : null}
+                {milestone.status === 'awaiting_payment' ? <p className="cc-note mt-2">{PAYMENT_WORDING.paidToCraftHelp}</p> : null}
               </div>
             )}
           />
@@ -400,7 +336,7 @@ export function ContractorProjects() {
               const fee = entries.find((e) => e.type === 'contractor_fee');
               const funded = entries.find((e) => e.type === 'homeowner_funding');
               const net = release ? money(release.amount) : (project.feeSnapshot ? money(Number(milestone.amount || 0) * (1 - Number(project.feeSnapshot.contractorFeeRate || 0))) : null);
-              const canStart = milestone.status === 'pending' || milestone.status === 'funded';
+              const canStart = milestone.status === 'funded';
               return (
                 <div className="mt-3 space-y-3">
                   <div className="space-y-1 text-xs text-ink/70">
@@ -419,7 +355,7 @@ export function ContractorProjects() {
                   ) : null}
                   {['pending', 'awaiting_payment', 'funded'].includes(milestone.status) ? (
                     <button className="cc-btn-primary text-xs" disabled={!canStart} onClick={() => run(() => apiJson(`/contractor/milestones/${milestone.id}/start`, 'POST', { reason: 'Work started' }), 'Milestone marked in progress.')} type="button">
-                      {milestone.status === 'awaiting_payment' ? 'Waiting for payment to Continuous Craft' : 'Start milestone'}
+                      {milestone.status === 'awaiting_payment' ? 'Waiting for payment to Continuous Craft' : milestone.status === 'pending' ? 'Legacy milestone (funding not recorded)' : 'Start milestone'}
                     </button>
                   ) : null}
                   {['in_progress', 'submitted', 'completed_pending_approval'].includes(milestone.status) ? (

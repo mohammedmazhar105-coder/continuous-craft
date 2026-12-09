@@ -231,8 +231,8 @@ export function ProposedFeesNotice({ detail, homeownerFeeRate, contractorFeeRate
     <div className="cc-fee-notice" role="note">
       <p className="font-semibold">Proposed fee terms only</p>
       <p className="mt-1 text-xs text-ink/70">
-        {rateText} Subject to commercial and CA validation. Payments are made directly to the contractor by UPI.
-        Continuous Craft does not handle money (no escrow) and nothing is settled automatically.
+        {rateText} Subject to commercial and CA validation. Milestones are paid to Continuous Craft and released to the contractor by admin record.
+        Nothing is released or refunded automatically.
       </p>
       {detail ? <p className="mt-2 text-xs text-ink/70">{detail}</p> : null}
     </div>

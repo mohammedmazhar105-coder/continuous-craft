@@ -39,7 +39,7 @@ export default function AdminOverview({ onNavigate }) {
           ))}
         </div>
         <p className="cc-note mt-6">
-          Proposed fees are commercial terms subject to validation. Payment records are references to direct UPI transfers,
+          Proposed fees are commercial terms subject to validation. Payment records are references to recorded money events,
           not funds collected by Continuous Craft.
         </p>
       </Panel>

@@ -181,7 +181,7 @@ function Header({ session, logout, label }) {
         <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Continuous Craft</p>
         <h1 className="mt-2 font-display text-4xl text-ink">{label}</h1>
         <p className="mt-1 text-sm text-ink/70">
-          {session.email} · Direct UPI payments, stage by stage.
+          {session.email} · Milestone payments are paid to Continuous Craft and released by admin record.
         </p>
       </div>
       <button className="cc-btn-ghost" onClick={logout} type="button">Sign out</button>

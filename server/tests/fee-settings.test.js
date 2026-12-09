@@ -176,26 +176,33 @@ describe('configurable platform fee rates', () => {
       data: { briefId: quote.briefId, quoteId: quote.id, contractorId: contractor.profile.id, homeownerId: homeowner.user.id, status: 'planning' },
     });
     const milestone = await prisma.milestone.create({
-      data: { projectId: project.id, title: 'Stage', sequence: 1, amount: 100000, status: 'approved' },
+      data: { projectId: project.id, title: 'Stage', sequence: 1, amount: 100000, status: 'awaiting_payment' },
     });
     await prisma.agreement.update({ where: { id: selected.agreement.id }, data: { projectId: project.id, status: 'accepted', acceptedAt: new Date(), homeownerAcceptedAt: new Date(), contractorAcceptedAt: new Date() } });
 
-    const recorded = expectStatus(await request(app).post(`/api/homeowner/milestones/${milestone.id}/payment`).set('Cookie', homeowner.cookies).send({ amount: 100000, upiRef: 'UPI-ZERO-001', feeAcknowledged: true }), 201);
-    const feeRows = await prisma.fee.findMany({ where: { paymentId: recorded.payment.id }, orderBy: { payerRole: 'asc' } });
-    const homeownerFee = feeRows.find((f) => f.payerRole === 'homeowner');
-    const contractorFee = feeRows.find((f) => f.payerRole === 'contractor');
-    // 0% is represented as an explicit zero-amount fee row so the ledger stays
-    // append-only and reports can distinguish "evaluated as zero" from "missing".
-    assert.ok(homeownerFee);
-    assert.equal(Number(homeownerFee.rate), 0);
-    assert.equal(Number(homeownerFee.amount), 0);
-    assert.equal(Number(contractorFee.rate), 0.1);
-    assert.equal(Number(contractorFee.amount), 10000);
+    expectStatus(await request(app).post(`/api/admin/milestones/${milestone.id}/fund`).set('Cookie', admin.cookies).send({ amount: 100000, reference: 'FUND-ZERO-001', note: 'test' }), 201);
+    expectStatus(await request(app).post(`/api/contractor/milestones/${milestone.id}/start`).set('Cookie', contractor.cookies).send({ reason: 'start' }), 200);
+    await prisma.milestoneProof.create({ data: { milestoneId: milestone.id, uploadedById: contractor.id, storagePath: 'private/test.png', mimeType: 'image/png', size: 10, caption: 'p' } });
+    expectStatus(await request(app).post(`/api/contractor/milestones/${milestone.id}/submit`).set('Cookie', contractor.cookies).send({ reason: 'done' }), 200);
+    expectStatus(await request(app).post(`/api/homeowner/milestones/${milestone.id}/approve`).set('Cookie', homeowner.cookies).send({ reason: 'ok' }), 200);
+    const released = expectStatus(await request(app).post(`/api/admin/milestones/${milestone.id}/release`).set('Cookie', admin.cookies).send({ amount: 90000, reference: 'REL-ZERO-001' }), 201);
+    assert.equal(released.milestone.status, 'released');
+    const ledger = await prisma.paymentLedgerEntry.findMany({ where: { milestoneId: milestone.id }, orderBy: { createdAt: 'asc' } });
+    const funding = ledger.find((e) => e.type === 'homeowner_funding');
+    const fee = ledger.find((e) => e.type === 'contractor_fee');
+    const payout = ledger.find((e) => e.type === 'contractor_release');
+    assert.equal(Number(funding.amount), 100000);
+    assert.equal(Number(fee.amount), 10000); // 10% contractor fee from snapshot
+    assert.equal(Number(payout.amount), 90000);
+    // homeowner fee is 0% in snapshot - no homeowner fee ledger row (no money moved); rate is enforced by snapshot
+    assert.ok(!ledger.find((e) => e.type === 'homeowner_fee'));
 
+    // Legacy fee report reads Fee rows only. The company-collected flow writes
+    // ledger entries instead, so no legacy fee totals are created here.
     const report = expectStatus(await request(app).get('/api/admin/reports?report=fees').set('Cookie', admin.cookies), 200);
-    assert.equal(report.totals.proposedAmount, 10000);
-    assert.equal(report.totals.recordedAmount, 10000);
+    assert.equal(report.totals.proposedAmount, 0);
+    assert.equal(report.totals.recordedAmount, 0);
     assert.equal(report.byPayerRole.find((r) => r.payerRole === 'homeowner').proposedAmount, 0);
-    assert.equal(report.byPayerRole.find((r) => r.payerRole === 'contractor').proposedAmount, 10000);
+    assert.equal(report.byPayerRole.find((r) => r.payerRole === 'contractor').proposedAmount, 0);
   });
 });

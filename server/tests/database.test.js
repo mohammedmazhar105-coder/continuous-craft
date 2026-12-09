@@ -1,7 +1,8 @@
 import test, { beforeEach, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { prisma } from '../src/db.js';
-import { correctFee, recordUpiPayment } from '../src/services/projectWork.js';
+import { correctFee } from '../src/services/projectWork.js';
+import { fundMilestone } from '../src/services/paymentFlow.js';
 import { createAdmin, resetDb } from './helpers.js';
 
 beforeEach(async () => {
@@ -76,76 +77,57 @@ async function seedMilestone() {
   return { admin, contractor, contractorUser, homeowner, brief, quote, project, milestone };
 }
 
-async function recordPayment(fixture, input) {
-  const result = await recordUpiPayment(fixture.homeowner, {
-    milestoneId: fixture.milestone.id,
+async function recordFunding(fixture, input) {
+  const result = await fundMilestone(fixture.admin.user, fixture.milestone.id, {
     amount: 50000,
-    upiRef: input.upiRef,
-    feeAcknowledged: true,
+    reference: input.upiRef,
+    note: 'test funding',
   });
-  return { ...result.payment, fees: result.fees };
+  return result;
 }
 
 describe('payment workflow', () => {
-  test('marking a stage paid creates the payment and both fee entries atomically', async () => {
+  test('admin funding records a homeowner funding ledger entry and marks milestone funded', async () => {
     const fixture = await seedMilestone();
-    const payment = await recordPayment(fixture, { upiRef: 'UPI-UNIQUE-001' });
-
-    assert.equal(payment.status, 'received');
-    assert.equal(payment.fees.length, 2);
-    assert.deepEqual(
-      payment.fees.map((fee) => fee.payerRole).sort(),
-      ['contractor', 'homeowner']
-    );
-    assert.equal(Number(payment.fees.find((fee) => fee.payerRole === 'homeowner').amount), 2500);
-    assert.equal(Number(payment.fees.find((fee) => fee.payerRole === 'contractor').amount), 5000);
+    // make milestone awaiting_payment for new flow
+    await prisma.milestone.update({ where: { id: fixture.milestone.id }, data: { status: 'awaiting_payment' } });
+    const result = await recordFunding(fixture, { upiRef: 'UPI-UNIQUE-001' });
 
     const updated = await prisma.milestone.findUnique({ where: { id: fixture.milestone.id } });
-    assert.equal(updated.status, 'paid');
-    assert.notEqual(payment.status, updated.status, 'payment status must remain separate from milestone status');
+    assert.equal(updated.status, 'funded');
+    const ledger = await prisma.paymentLedgerEntry.findMany({ where: { milestoneId: fixture.milestone.id, type: 'homeowner_funding' } });
+    assert.equal(ledger.length, 1);
+    assert.equal(Number(ledger[0].amount), 50000);
+    assert.equal(ledger[0].reference, 'UPI-UNIQUE-001');
   });
 
-  test('a duplicate UPI reference is rejected and rolls back the milestone change', async () => {
+  test('duplicate funding for same milestone is rejected (no duplicate ledger entry)', async () => {
     const fixture = await seedMilestone();
-    await recordPayment(fixture, { upiRef: 'UPI-DUP' });
-
-    const otherMilestone = await prisma.milestone.create({
-      data: {
-        projectId: fixture.milestone.projectId,
-        title: 'Stage 2',
-        sequence: 2,
-        amount: 50000,
-        status: 'approved',
-      },
-    });
+    await prisma.milestone.update({ where: { id: fixture.milestone.id }, data: { status: 'awaiting_payment' } });
+    await recordFunding(fixture, { upiRef: 'UPI-DUP' });
 
     await assert.rejects(
-      recordUpiPayment(fixture.homeowner, {
-        milestoneId: otherMilestone.id,
-        amount: 50000,
-        upiRef: 'UPI-DUP',
-        feeAcknowledged: true,
-      }),
-      (error) => error.code === 'P2002'
+      fundMilestone(fixture.admin.user, fixture.milestone.id, { amount: 50000, reference: 'UPI-DUP', note: 'again' })
     );
 
-    const unchanged = await prisma.milestone.findUnique({ where: { id: otherMilestone.id } });
-    assert.equal(unchanged.status, 'approved');
-    assert.equal(await prisma.payment.count(), 1);
-    assert.equal(await prisma.fee.count(), 2);
+    const ledger = await prisma.paymentLedgerEntry.findMany({ where: { milestoneId: fixture.milestone.id, type: 'homeowner_funding' } });
+    assert.equal(ledger.length, 1);
   });
 
-  test('payment and fee records cannot be updated or deleted', async () => {
+  test('ledger and fee records cannot be updated or deleted', async () => {
     const fixture = await seedMilestone();
-    const payment = await recordPayment(fixture, { upiRef: 'UPI-IMMUTABLE' });
-    const fee = payment.fees[0];
+    await prisma.milestone.update({ where: { id: fixture.milestone.id }, data: { status: 'awaiting_payment' } });
+    await recordFunding(fixture, { upiRef: 'UPI-IMMUTABLE' });
+    const ledger = await prisma.paymentLedgerEntry.findFirst({ where: { milestoneId: fixture.milestone.id, type: 'homeowner_funding' } });
+    const legacyPayment = await prisma.payment.create({ data: { milestoneId: fixture.milestone.id, amount: 1000, upiRef: 'LEGACY-IMMUTABLE', status: 'received' } });
+    const fee = await prisma.fee.create({ data: { paymentId: legacyPayment.id, payerRole: 'homeowner', rate: 0.05, amount: 2500, status: 'recorded' } });
 
     await assert.rejects(
-      prisma.$executeRawUnsafe('UPDATE payments SET amount = 1 WHERE id = $1', payment.id),
+      prisma.$executeRawUnsafe('UPDATE payment_ledger_entries SET amount = 1 WHERE id = $1', ledger.id),
       /append-only/
     );
     await assert.rejects(
-      prisma.$executeRawUnsafe('DELETE FROM payments WHERE id = $1', payment.id),
+      prisma.$executeRawUnsafe('DELETE FROM payment_ledger_entries WHERE id = $1', ledger.id),
       /append-only/
     );
     await assert.rejects(
@@ -160,8 +142,11 @@ describe('payment workflow', () => {
 
   test('a fee correction is a new row and leaves the original untouched', async () => {
     const fixture = await seedMilestone();
-    const payment = await recordPayment(fixture, { upiRef: 'UPI-CORRECTION' });
-    const original = payment.fees.find((fee) => fee.payerRole === 'homeowner');
+    // create a legacy fee row directly for correction test (legacy rows remain readable/correctable by admin)
+    const legacyPayment = await prisma.payment.create({ data: { milestoneId: fixture.milestone.id, amount: 1000, upiRef: 'LEGACY-CORRECTION', status: 'received' } });
+    const original = await prisma.fee.create({
+      data: { paymentId: legacyPayment.id, payerRole: 'homeowner', rate: 0.05, amount: 2500, status: 'recorded' },
+    });
 
     const correction = await correctFee(fixture.admin.user, original.id, {
       amount: 2000,
@@ -171,7 +156,7 @@ describe('payment workflow', () => {
     assert.equal(correction.status, 'corrected');
     assert.equal(correction.correctsId, original.id);
     assert.equal(Number((await prisma.fee.findUnique({ where: { id: original.id } })).amount), 2500);
-    assert.equal(await prisma.fee.count(), 3);
+    assert.equal(await prisma.fee.count(), 2);
   });
 });
 

@@ -150,15 +150,12 @@ export async function startMilestone(actor, milestoneId, input) {
     if (!milestone) fail('Milestone not found', 404);
     assertParty(actor, milestone.project);
 
-    // New company-collected flow: work starts only after admin confirms funding.
-    // Legacy rows created before the flow keep the old "pending + active project" rule.
-    if (milestone.status === 'awaiting_payment') {
-      fail('This milestone cannot start until it has been funded (paid to Continuous Craft)', 409);
-    }
-    const legacyStart = milestone.status === 'pending';
-    const fundedStart = milestone.status === 'funded';
-    if (!legacyStart && !fundedStart) {
-      fail('This milestone is not ready to start', 409);
+    // Company-collected flow: work starts only after admin confirms funding.
+    if (milestone.status !== 'funded' || !milestone.fundedAt) {
+      if (milestone.status === 'awaiting_payment') {
+        fail('This milestone must be funded (paid to Continuous Craft) before work can start', 409);
+      }
+      fail('Only a funded milestone can be started', 409);
     }
     if (milestone.project.status !== 'active') {
       fail('Milestones can only be started while the project is active', 409);
@@ -188,7 +185,7 @@ export async function startMilestone(actor, milestoneId, input) {
       action: 'milestone.started',
       targetType: 'milestone',
       targetId: milestoneId,
-      before: { status: milestone.status, flow: fundedStart ? 'company_collected' : 'legacy' },
+      before: { status: milestone.status, flow: 'company_collected' },
       after: { status: 'in_progress' },
     });
     return tx.milestone.findUnique({ where: { id: milestoneId }, include: milestoneInclude });
@@ -205,16 +202,13 @@ export async function submitMilestone(actor, milestoneId, input) {
     if (milestone.status !== 'in_progress') fail('Only an in-progress milestone can be submitted', 409);
     if (!milestone.proofs.length) fail('Upload stage proof before submitting', 409);
 
-    // New flow uses completed_pending_approval + 3-day homeowner window.
-    // Legacy pre-flow milestones keep "submitted" for compatibility until Part 8.
-    const nextStatus = milestone.fundedAt ? 'completed_pending_approval' : 'submitted';
+    // Company-collected flow: completion starts a 3-day homeowner approval window.
+    if (!milestone.fundedAt) fail('This milestone must be funded (paid to Continuous Craft) before work can be submitted', 409);
+    const nextStatus = 'completed_pending_approval';
     const now = new Date();
     await tx.milestone.update({
       where: { id: milestoneId },
-      data: {
-        status: nextStatus,
-        ...(nextStatus === 'completed_pending_approval' ? { completionSubmittedAt: now } : {}),
-      },
+      data: { status: nextStatus, completionSubmittedAt: now },
     });
     await writeHistory(tx, {
       entityType: 'milestone',
@@ -293,6 +287,9 @@ export async function approveMilestone(actor, milestoneId, input) {
     }
     if (!['submitted', 'completed_pending_approval'].includes(milestone.status)) {
       fail('Only a submitted milestone can be approved', 409);
+    }
+    if (!milestone.fundedAt) {
+      fail('This milestone cannot be approved because funding was not recorded', 409);
     }
     if (!milestone.proofs.length) fail('Cannot approve a milestone without proof', 409);
     await assertNoActiveIssue(tx, milestone.project.id, milestoneId, 'approval');
@@ -473,103 +470,6 @@ export async function resolveIssue(actor, issueId, input) {
       }
     );
     return tx.issue.findUnique({ where: { id: issueId }, include: issueInclude });
-  });
-}
-
-export async function recordUpiPayment(actor, input) {
-  await assertRole(actor, 'homeowner');
-  const data = paymentRecordSchema.parse(input);
-  const milestone = await findMilestone(data.milestoneId);
-  assertParty(actor, milestone.project);
-  if (milestone.status !== 'approved') fail('Only an approved milestone can be recorded as paid', 409);
-  if (money(data.amount) !== money(milestone.amount)) {
-    fail('Payment amount must match the approved milestone amount', 400);
-  }
-
-  return prisma.$transaction(async (tx) => {
-    const current = await tx.milestone.findUnique({ where: { id: data.milestoneId } });
-    if (!current || current.status !== 'approved') fail('Only an approved milestone can be recorded as paid', 409);
-    await assertNoActiveIssue(tx, milestone.projectId, data.milestoneId, 'payment recording');
-
-    const agreement = await tx.agreement.findFirst({
-      where: { projectId: milestone.projectId, status: 'accepted' },
-      orderBy: { version: 'desc' },
-    });
-    if (!agreement) fail('No accepted agreement snapshot is available for this project', 409);
-
-    const rates = { homeowner: money(agreement.homeownerFeeRate), contractor: money(agreement.contractorFeeRate) };
-    if (rates.homeowner < 0 || rates.contractor < 0) fail('Fee snapshot is invalid', 409);
-
-    const payment = await tx.payment.create({
-      data: {
-        milestoneId: data.milestoneId,
-        amount: money(data.amount),
-        upiRef: data.upiRef.trim(),
-        status: 'received',
-        paidAt: new Date(),
-      },
-    });
-
-    const fees = [];
-    for (const [payerRole, rate] of Object.entries(rates)) {
-      fees.push(
-        await tx.fee.create({
-          data: {
-            paymentId: payment.id,
-            payerRole,
-            rate,
-            amount: money(number(data.amount) * rate),
-            status: 'recorded',
-          },
-        })
-      );
-    }
-
-    await tx.milestone.update({
-      where: { id: data.milestoneId },
-      data: { status: 'paid', paidAt: new Date() },
-    });
-    await writeHistory(tx, {
-      entityType: 'milestone',
-      entityId: data.milestoneId,
-      from: current.status,
-      to: 'paid',
-      actor,
-      reason: `Direct UPI reference ${data.upiRef.trim()}`,
-    });
-    await recordAudit(tx, {
-      actor,
-      action: 'payment.recorded',
-      targetType: 'payment',
-      targetId: payment.id,
-      after: {
-        milestoneId: data.milestoneId,
-        amount: money(data.amount),
-        homeownerFeeRate: rates.homeowner,
-        contractorFeeRate: rates.contractor,
-        feeAcknowledged: true,
-      },
-    });
-    await notifyUsers(tx, [milestone.project.contractor?.userId], {
-      type: 'payment_recorded',
-      title: 'Direct UPI payment recorded',
-      body: `A payment reference was recorded for ${milestone.title}. Please review and confirm it in-app.`,
-      entityType: 'payment',
-      entityId: payment.id,
-      category: 'payments',
-      actorId: actor.id,
-    });
-
-    const updated = await tx.milestone.findUnique({ where: { id: data.milestoneId }, include: milestoneInclude });
-    return { payment, fees, milestone: updated };
-  });
-}
-
-export async function listFeesForAdmin(actor) {
-  await assertRole(actor, 'admin');
-  return prisma.fee.findMany({
-    include: { payment: { include: { milestone: { include: { project: true } } } } },
-    orderBy: { createdAt: 'desc' },
   });
 }
 

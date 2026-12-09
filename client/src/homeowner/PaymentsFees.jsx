@@ -16,7 +16,7 @@ export default function PaymentsFeesPanel() {
     <div className="mt-8 space-y-6">
       <ProposedFeesNotice />
       <div className="grid gap-6 lg:grid-cols-2">
-        <Panel title="Direct UPI payments" description="Records only. Continuous Craft does not transfer or settle funds." loading={payments.loading} error={payments.error} empty={paymentRows.length === 0} emptyMessage="No payment records yet.">
+        <Panel title="Payment records" description="Company-collected milestone money events are recorded by admin. Legacy direct-UPI reference rows, if any, remain readable." loading={payments.loading} error={payments.error} empty={paymentRows.length === 0} emptyMessage="No payment records yet.">
           <div className="cc-toolbar">
             <label className="block">
               <span className="cc-label">Payment status</span>

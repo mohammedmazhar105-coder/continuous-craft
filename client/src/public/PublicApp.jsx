@@ -153,7 +153,7 @@ function PublicHeader({ path }) {
           </div>
           <div className="hidden items-center gap-space-xs rounded-full bg-primary-container px-space-sm py-space-xs font-label-md text-label-md text-on-primary-container lg:flex">
             <Icon name="verified_user" className="text-[16px]" />
-            <span>Direct UPI payments, stage by stage</span>
+            <span>Milestone payments, stage by stage</span>
           </div>
           <button
             aria-label="Account"
@@ -175,7 +175,7 @@ function PublicFooter() {
         <div className="flex items-center justify-center gap-space-sm md:justify-start">
           <Icon name="shield_with_house" className="text-[24px] text-secondary" />
           <p className="text-body-md text-on-surface-variant">
-            <strong className="font-body-md-medium text-on-surface">Continuous Craft</strong> • Direct UPI payments, stage by
+            <strong className="font-body-md-medium text-on-surface">Continuous Craft</strong> • Milestone payments, stage by
             stage • Profiles, packages and photos appear after approval
           </p>
         </div>
@@ -389,15 +389,15 @@ function HomePage() {
             <div className="flex flex-col items-start lg:col-span-7">
               <div className="mb-space-lg inline-flex items-center gap-space-xs rounded-full bg-secondary-container/50 px-space-sm py-1 text-on-secondary-container shadow-sm">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-secondary" />
-                <span className="font-label-md font-semibold uppercase tracking-wide">Approved profiles, direct UPI</span>
+                <span className="font-label-md font-semibold uppercase tracking-wide">Approved profiles, milestone payments</span>
               </div>
               <h1 className="max-w-2xl font-display-lg text-display-lg tracking-tight text-on-surface">
-                Pay for interiors in stages. Direct UPI, references recorded.
+                Pay for interiors in stages. Milestone payments are recorded by Continuous Craft.
               </h1>
               <p className="mt-space-md max-w-xl font-body-lg leading-relaxed text-on-surface-variant">
-                Continuous Craft publishes approved contractor profiles, packages and photos. Agree each stage directly
-                with your contractor, pay by UPI as the work is accepted, and record the payment reference in your
-                workspace. UPI references are recorded; Continuous Craft does not handle your money.
+                Continuous Craft publishes approved contractor profiles, packages and photos. Agree each stage in writing,
+                pay Continuous Craft for milestones, and track release or refund in your workspace. Milestone payments are
+                recorded by Continuous Craft.
               </p>
               <div className="mt-space-xl flex w-full flex-col items-stretch gap-space-md sm:w-auto sm:flex-row sm:items-center">
                 <Link
@@ -415,7 +415,7 @@ function HomePage() {
               </div>
               <div className="mt-space-lg flex items-center gap-space-xs text-on-surface-variant">
                 <Icon name="verified_user" className="text-[18px] text-secondary" />
-                <p className="font-label-md">Approved profiles • On-site photo proof • Direct UPI, stage by stage</p>
+                <p className="font-label-md">Approved profiles • On-site photo proof • Milestone payments, stage by stage</p>
               </div>
             </div>
 
@@ -424,7 +424,7 @@ function HomePage() {
                 <div className="-mx-space-lg -mt-space-lg flex items-center justify-between bg-surface-container-low p-space-md">
                   <div className="flex items-center gap-space-xs">
                     <Icon name="account_balance_wallet" className="text-[20px] text-secondary" />
-                    <span className="font-label-lg text-on-surface">Direct UPI payment plan</span>
+                    <span className="font-label-lg text-on-surface">Milestone payment plan</span>
                   </div>
                   <span className="rounded-full bg-secondary/10 px-space-xs py-0.5 font-label-subscript font-semibold text-secondary">
                     STAGE BY STAGE
@@ -449,14 +449,14 @@ function HomePage() {
                     <Icon name="payments" className="mt-0.5 text-[20px] text-on-primary-container" />
                     <div>
                       <p className="font-body-md-medium text-on-surface">Pay by UPI</p>
-                      <p className="font-label-subscript text-on-surface-variant">Payment goes directly to the contractor.</p>
+                      <p className="font-label-subscript text-on-surface-variant">Payment is made to Continuous Craft and released to the contractor.</p>
                     </div>
                   </div>
                 </div>
                 <div className="mt-space-md flex items-center justify-between border-t border-outline-variant pt-space-sm">
                   <div className="flex flex-col">
                     <span className="font-label-subscript text-on-surface-variant">Payment route</span>
-                    <span className="font-body-md-medium text-on-surface">Direct UPI to the contractor</span>
+                    <span className="font-body-md-medium text-on-surface">Milestone payments to Continuous Craft</span>
                   </div>
                   <span className="rounded-lg bg-secondary px-space-md py-space-xs font-label-md text-on-secondary">
                     No intermediary
@@ -472,7 +472,7 @@ function HomePage() {
         <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-space-md px-space-md lg:grid-cols-4 lg:gap-gutter-desktop lg:px-space-xl">
           {[
             { icon: 'verified_user', title: 'Approved profiles', text: 'Published after review' },
-            { icon: 'payments', title: 'Direct UPI', text: 'Paid to the contractor' },
+            { icon: 'payments', title: 'Milestone payments', text: 'Paid to Continuous Craft' },
             { icon: 'photo_camera', title: 'Photo proof', text: 'Shown with each profile' },
             { icon: 'fact_check', title: 'Stage by stage', text: 'Pay after each stage' },
           ].map((item) => (
@@ -518,7 +518,7 @@ function HomePage() {
                 title: '3. Pay by UPI',
                 text: 'Pay the contractor directly for each completed stage that you accept.',
                 label: 'Payment route',
-                value: 'Direct UPI, stage by stage',
+                value: 'Milestone payments, stage by stage',
               },
             ].map((step, index) => (
               <div
@@ -1347,7 +1347,7 @@ function ContractorPage({ id }) {
                 </span>
               </div>
               <p className="text-body-md text-on-surface-variant">
-                Direct UPI payments, stage by stage • No payment is collected by Continuous Craft
+                Milestone payments, stage by stage • No payment is collected by Continuous Craft
               </p>
             </div>
           </div>

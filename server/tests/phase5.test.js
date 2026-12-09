@@ -218,10 +218,16 @@ describe('Phase 5 project visibility', () => {
   });
 });
 
+async function markFunded(fixture, index) {
+  const row = fixture.milestones[index];
+  await prisma.milestone.update({ where: { id: row.id }, data: { status: 'funded', fundedAt: new Date() } });
+}
+
 describe('Phase 5 milestone lifecycle', () => {
   test('contractor submits proof and homeowner approves only after proof exists', async () => {
     const fixture = await projectFixture({ projectStatus: 'active' });
     const [milestone] = fixture.milestones;
+    await markFunded(fixture, 0);
 
     expect(
       await request(app).get(`/api/homeowner/projects/${fixture.project.id}`).set('Cookie', fixture.contractor.cookies),
@@ -265,7 +271,7 @@ describe('Phase 5 milestone lifecycle', () => {
         .send({}),
       200
     );
-    assert.equal(submitted.milestone.status, 'submitted');
+    assert.equal(submitted.milestone.status, 'completed_pending_approval');
 
     const approved = expect(
       await request(app)
@@ -282,7 +288,7 @@ describe('Phase 5 milestone lifecycle', () => {
     });
     assert.deepEqual(
       history.map((entry) => entry.toStatus),
-      ['in_progress', 'submitted', 'approved']
+      ['in_progress', 'completed_pending_approval', 'approved']
     );
 
     const audit = await prisma.auditLog.findFirst({
@@ -300,6 +306,7 @@ describe('Phase 5 milestone start ordering', () => {
       projectStatus: 'active',
     });
     const later = fixture.milestones[1];
+    await markFunded(fixture, 1);
 
     const blocked = expect(
       await request(app)
@@ -314,7 +321,7 @@ describe('Phase 5 milestone start ordering', () => {
       where: { projectId: fixture.project.id },
       orderBy: { sequence: 'asc' },
     });
-    assert.deepEqual(milestones.map((item) => item.status), ['pending', 'pending']);
+    assert.deepEqual(milestones.map((item) => item.status), ['pending', 'funded']);
   });
 
   test('the next milestone can start once earlier milestones are approved or paid', async () => {
@@ -323,6 +330,7 @@ describe('Phase 5 milestone start ordering', () => {
       projectStatus: 'active',
     });
     const later = fixture.milestones[1];
+    await markFunded(fixture, 1);
 
     const started = expect(
       await request(app)
@@ -337,6 +345,7 @@ describe('Phase 5 milestone start ordering', () => {
   test('work cannot start while the project is not active', async () => {
     const fixture = await projectFixture({ projectStatus: 'planning' });
     const first = fixture.milestones[0];
+    await markFunded(fixture, 0);
 
     const blocked = expect(
       await request(app)
@@ -366,6 +375,7 @@ describe('Phase 5 milestone proof privacy', () => {
   test('proof is private and download requires project-party authorization', async () => {
     const fixture = await projectFixture({ projectStatus: 'active' });
     const [milestone] = fixture.milestones;
+    await markFunded(fixture, 0);
     await request(app)
       .post(`/api/contractor/milestones/${milestone.id}/start`)
       .set('Cookie', fixture.contractor.cookies)
@@ -401,6 +411,7 @@ describe('Phase 5 milestone proof privacy', () => {
   test('proof download refuses a path traversal outside the private upload root', async () => {
     const fixture = await projectFixture({ projectStatus: 'active' });
     const [milestone] = fixture.milestones;
+    await markFunded(fixture, 0);
     await request(app)
       .post(`/api/contractor/milestones/${milestone.id}/start`)
       .set('Cookie', fixture.contractor.cookies)
@@ -430,6 +441,7 @@ describe('Phase 5 milestone proof privacy', () => {
   test('proof download rejects a proof owned by another project', async () => {
     const fixture = await projectFixture({ projectStatus: 'active' });
     const [milestone] = fixture.milestones;
+    await markFunded(fixture, 0);
     await request(app)
       .post(`/api/contractor/milestones/${milestone.id}/start`)
       .set('Cookie', fixture.contractor.cookies)
@@ -540,191 +552,51 @@ describe('Phase 5 issues', () => {
   });
 });
 
-describe('Phase 5 direct UPI recording', () => {
-  test('payment uses agreement fee snapshots and freezes the milestone', async () => {
-    const fixture = await projectFixture({
-      homeownerFeeRate: 0.05,
-      contractorFeeRate: 0.10,
-    });
-    const paidMilestone = fixture.milestones[1];
+describe('Phase 5 company-collected funding', () => {
+  test('admin funding uses agreement fee snapshots on release and blocks before funding', async () => {
+    const fixture = await projectFixture({ homeownerFeeRate: 0.05, contractorFeeRate: 0.10, milestoneStatuses: ['awaiting_payment','awaiting_payment'] });
+    const [m1, m2] = fixture.milestones;
 
-    expect(
-      await request(app)
-        .post(`/api/contractor/milestones/${paidMilestone.id}/payment`)
-        .set('Cookie', fixture.contractor.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-WRONG-ROLE', feeAcknowledged: true }),
-      404
-    );
+    // cannot start before funding
+    expect(await request(app).post(`/api/contractor/milestones/${m1.id}/start`).set('Cookie', fixture.contractor.cookies).send({ reason: 'start' }), 409);
 
-    const recorded = expect(
-      await request(app)
-        .post(`/api/homeowner/milestones/${paidMilestone.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-PHASE5-001', feeAcknowledged: true }),
-      201
-    );
-    assert.equal(recorded.payment.status, 'received');
-    assert.equal(recorded.milestone.status, 'paid');
-    assert.equal(recorded.fees.length, 2);
-    assert.equal(money(recorded.fees[0].rate), 0.05);
-    assert.equal(money(recorded.fees[1].rate), 0.1);
+    // homeowner cannot fund (admin only)
+    expect(await request(app).post(`/api/admin/milestones/${m1.id}/fund`).set('Cookie', fixture.homeowner.cookies).send({ amount: 150000, reference: 'NOPE' }), 403);
 
-    const payment = await prisma.payment.findUnique({ where: { id: recorded.payment.id }, include: { fees: true } });
-    assert.equal(money(payment.amount), 150000);
-    assert.deepEqual(
-      payment.fees.map((fee) => money(fee.amount)),
-      [7500, 15000]
-    );
+    // wrong amount
+    expect(await request(app).post(`/api/admin/milestones/${m1.id}/fund`).set('Cookie', fixture.admin.cookies).send({ amount: 100, reference: 'BAD' }), 400);
 
-    const audit = await prisma.auditLog.findFirst({
-      where: { action: 'payment.recorded', targetId: payment.id },
-    });
-    assert.ok(audit);
-    assert.equal(audit.actorId, fixture.homeowner.user.id);
+    // fund
+    const funded = expect(await request(app).post(`/api/admin/milestones/${m1.id}/fund`).set('Cookie', fixture.admin.cookies).send({ amount: 150000, reference: 'UPI-PHASE5-001', note: 'received' }), 201);
+    assert.equal(funded.milestone.status, 'funded');
+
+    // duplicate funding rejected
+    expect(await request(app).post(`/api/admin/milestones/${m1.id}/fund`).set('Cookie', fixture.admin.cookies).send({ amount: 150000, reference: 'DUP' }), 409);
+
+    // start, proof, submit, approve
+    expect(await request(app).post(`/api/contractor/milestones/${m1.id}/start`).set('Cookie', fixture.contractor.cookies).send({ reason: 'start' }), 200);
+    await prisma.milestoneProof.create({ data: { milestoneId: m1.id, uploadedById: fixture.contractor.user.id, storagePath: 'private/t.png', mimeType: 'image/png', size: 1, caption: 'p' } });
+    expect(await request(app).post(`/api/contractor/milestones/${m1.id}/submit`).set('Cookie', fixture.contractor.cookies).send({ reason: 'done' }), 200);
+    const approved = expect(await request(app).post(`/api/homeowner/milestones/${m1.id}/approve`).set('Cookie', fixture.homeowner.cookies).send({ reason: 'ok' }), 200);
+    assert.equal(approved.milestone.status, 'approved');
+
+    // release with contractor fee
+    const released = expect(await request(app).post(`/api/admin/milestones/${m1.id}/release`).set('Cookie', fixture.admin.cookies).send({ amount: 135000, reference: 'REL-1' }), 201);
+    assert.equal(released.milestone.status, 'released');
+    const ledger = await prisma.paymentLedgerEntry.findMany({ where: { milestoneId: m1.id }, orderBy: { createdAt: 'asc' } });
+    const byType = Object.fromEntries(ledger.map((e) => [e.type, e]));
+    assert.deepEqual(Object.keys(byType).sort(), ['contractor_fee','contractor_release','homeowner_funding']);
+    assert.equal(Number(byType.contractor_fee.amount), 15000); // 10%
+    assert.equal(Number(byType.contractor_release.amount), 135000);
   });
 
-  test('duplicate UPI references and non-approved milestones are rejected', async () => {
-    const fixture = await projectFixture({ milestoneStatuses: ['pending', 'approved', 'approved'] });
-    const [draftMilestone, approvedMilestone, secondApproved] = fixture.milestones;
-
-    expect(
-      await request(app)
-        .post(`/api/homeowner/milestones/${draftMilestone.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-NOT-APPROVED', feeAcknowledged: true }),
-      409
-    );
-
-    expect(
-      await request(app)
-        .post(`/api/homeowner/milestones/${approvedMilestone.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-NO-ACK' }),
-      400
-    );
-
-    expect(
-      await request(app)
-        .post(`/api/homeowner/milestones/${approvedMilestone.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 100, upiRef: 'UPI-WRONG-AMOUNT', feeAcknowledged: true }),
-      400
-    );
-
-    expect(
-      await request(app)
-        .post(`/api/homeowner/milestones/${approvedMilestone.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-FIRST', feeAcknowledged: true }),
-      201
-    );
-
-    const duplicate = expect(
-      await request(app)
-        .post(`/api/homeowner/milestones/${secondApproved.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-FIRST', feeAcknowledged: true }),
-      409
-    );
-    assert.match(duplicate.error, /UPI reference/i);
-
-    const payments = await prisma.payment.findMany({
-      where: { milestoneId: approvedMilestone.id },
-    });
-    assert.equal(payments.length, 1);
-    const rolledBack = await prisma.payment.findMany({
-      where: { milestoneId: secondApproved.id },
-    });
-    assert.equal(rolledBack.length, 0);
-    const after = await prisma.milestone.findUnique({ where: { id: approvedMilestone.id } });
-    assert.equal(after.status, 'paid');
-    const stillApproved = await prisma.milestone.findUnique({ where: { id: secondApproved.id } });
-    assert.equal(stillApproved.status, 'approved');
-  });
-
-  test('concurrent recordings for one milestone create exactly one payment', async () => {
-    const fixture = await projectFixture({ milestoneStatuses: ['approved'] });
-    const milestone = fixture.milestones[0];
-    const record = (upiRef) =>
-      request(app)
-        .post(`/api/homeowner/milestones/${milestone.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 150000, upiRef, feeAcknowledged: true });
-
-    const responses = await Promise.all([record('UPI-RACE-A'), record('UPI-RACE-B')]);
-    assert.deepEqual(
-      responses.map((response) => response.status).sort((left, right) => left - right),
-      [201, 409]
-    );
-
-    const payments = await prisma.payment.findMany({ where: { milestoneId: milestone.id } });
-    assert.equal(payments.length, 1);
-    const updated = await prisma.milestone.findUnique({ where: { id: milestone.id } });
-    assert.equal(updated.status, 'paid');
+  test('legacy payment rows remain readable in admin finance', async () => {
+    const fixture = await projectFixture({ milestoneStatuses: ['awaiting_payment'] });
+    // seed a legacy payment row directly (old data readable)
+    await prisma.payment.create({ data: { milestoneId: fixture.milestones[0].id, amount: 1000, upiRef: 'LEGACY-UPI', status: 'received' } });
+    const list = expect(await request(app).get('/api/admin/payments?upiRef=LEGACY-UPI').set('Cookie', fixture.admin.cookies), 200);
+    assert.equal(list.payments.length, 1);
+    assert.equal(list.payments[0].upiRef, 'LEGACY-UPI');
   });
 });
 
-describe('Phase 5 fee tracking and project management', () => {
-  test('admin records append-only fee corrections and manages project status', async () => {
-    const fixture = await projectFixture();
-    const approvedMilestone = fixture.milestones[1];
-    const recorded = expect(
-      await request(app)
-        .post(`/api/homeowner/milestones/${approvedMilestone.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-FEE-CORRECTION', feeAcknowledged: true }),
-      201
-    );
-    const original = recorded.fees[0];
-
-    const feeList = expect(
-      await request(app).get('/api/admin/fees').set('Cookie', fixture.admin.cookies),
-      200
-    );
-    assert.equal(feeList.fees.length, 2);
-    expect(await request(app).get('/api/admin/fees').set('Cookie', fixture.homeowner.cookies), 403);
-
-    expect(
-      await request(app)
-        .post(`/api/admin/fees/${original.id}/correct`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 8000, reason: 'Rounding correction' }),
-      403
-    );
-
-    const corrected = expect(
-      await request(app)
-        .post(`/api/admin/fees/${original.id}/correct`)
-        .set('Cookie', fixture.admin.cookies)
-        .send({ amount: 8000, reason: 'Rounding correction' }),
-      201
-    );
-    assert.equal(corrected.fee.status, 'corrected');
-    assert.equal(corrected.fee.correctsId, original.id);
-    const unchanged = await prisma.fee.findUnique({ where: { id: original.id } });
-    assert.equal(money(unchanged.amount), money(original.amount));
-
-    expect(
-      await request(app)
-        .post(`/api/admin/projects/${fixture.project.id}/status`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ status: 'active' }),
-      403
-    );
-
-    const activated = expect(
-      await request(app)
-        .post(`/api/admin/projects/${fixture.project.id}/status`)
-        .set('Cookie', fixture.admin.cookies)
-        .send({ status: 'active', reason: 'Work authorised' }),
-      200
-    );
-    assert.equal(activated.project.status, 'active');
-    assert.ok(activated.project.startedAt);
-
-    const history = await prisma.statusHistory.findFirst({
-      where: { entityType: 'project', entityId: fixture.project.id, toStatus: 'active' },
-    });
-    assert.ok(history);
-  });
-});

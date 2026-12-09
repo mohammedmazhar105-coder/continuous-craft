@@ -451,7 +451,7 @@ export const agreementAmendmentSchema = z
   .strict();
 
 // ---------------------------------------------------------------------------
-// Phase 5: project delivery, milestone proof, issues and direct UPI recording
+// Phase 5: project delivery, milestone proof, issues and legacy payment schemas
 // ---------------------------------------------------------------------------
 
 export const projectStatusSchema = z
@@ -493,7 +493,7 @@ export const issueResolutionSchema = z
     }
   });
 
-// Direct UPI recording never moves money itself. The homeowner must confirm
+// Legacy payment recording never moves money itself. The homeowner must confirm
 // that the proposed fee terms shown in the UI were disclosed before recording.
 export const paymentRecordSchema = paymentSchema.extend({
   feeAcknowledged: z.literal(true, {

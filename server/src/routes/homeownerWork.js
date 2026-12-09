@@ -10,7 +10,6 @@ import {
   listProjectsFor,
   proofForParty,
   raiseIssue,
-  recordUpiPayment,
 } from '../services/projectWork.js';
 import { listProjectLedger } from '../services/paymentFlow.js';
 
@@ -57,20 +56,6 @@ homeownerWorkRouter.post(
     if (!isUuid(req.params.id)) return badId(res);
     const milestone = await approveMilestone(req.user, req.params.id, req.body || {});
     return res.json({ milestone: toMilestone(milestone) });
-  })
-);
-
-homeownerWorkRouter.post(
-  '/milestones/:id/payment',
-  route(async (req, res) => {
-    if (!isUuid(req.params.id)) return badId(res);
-    const body = { ...(req.body || {}), milestoneId: req.params.id };
-    const result = await recordUpiPayment(req.user, body);
-    return res.status(201).json({
-      payment: toPayment(result.payment),
-      milestone: toMilestone(result.milestone),
-      fees: result.fees.map(toFee),
-    });
   })
 );
 

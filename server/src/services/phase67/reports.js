@@ -256,7 +256,7 @@ async function paymentsReport(range, paging = {}) {
       createdAt: isoOrNull(payment.createdAt),
     })),
     pagination: paginationMeta(page, limit, total),
-    note: 'Payment records are homeowner-recorded direct UPI references; the platform does not hold or settle funds.',
+    note: 'Payment records are references to recorded money events. Money received is recorded by admin; nothing is settled automatically.',
   };
 }
 

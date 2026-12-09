@@ -191,14 +191,23 @@ async function addProof(milestoneId, uploadedById) {
   });
 }
 
-async function recordPayment(fixture, milestoneIndex = 1, upiRef = 'UPI-P67-DEFAULT') {
-  return expect(
-    await request(app)
-      .post(`/api/homeowner/milestones/${fixture.milestones[milestoneIndex].id}/payment`)
-      .set('Cookie', fixture.homeowner.cookies)
-      .send({ amount: 150000, upiRef, feeAcknowledged: true }),
-    201
-  );
+async function fundAndRelease(fixture, milestoneIndex = 1, ref = 'UPI-P67-DEFAULT') {
+  // Fund every earlier milestone too so funding order rules hold.
+  for (let i = 0; i <= milestoneIndex; i++) {
+    const row = fixture.milestones[i];
+    await prisma.milestone.update({ where: { id: row.id }, data: { status: 'awaiting_payment' } });
+    expect(await request(app).post(`/api/admin/milestones/${row.id}/fund`).set('Cookie', fixture.admin.cookies).send({ amount: 150000, reference: `${ref}-F${i}`, note: 'ok' }), 201);
+    if (i < milestoneIndex) {
+      // Settle earlier milestones so the target milestone can start.
+      await prisma.milestone.update({ where: { id: row.id }, data: { status: 'released' } });
+    }
+  }
+  const m = fixture.milestones[milestoneIndex];
+  expect(await request(app).post(`/api/contractor/milestones/${m.id}/start`).set('Cookie', fixture.contractor.cookies).send({ reason: 'start' }), 200);
+  await prisma.milestoneProof.create({ data: { milestoneId: m.id, uploadedById: fixture.contractor.user.id, storagePath: 'private/t.png', mimeType: 'image/png', size: 1, caption: 'p' } });
+  expect(await request(app).post(`/api/contractor/milestones/${m.id}/submit`).set('Cookie', fixture.contractor.cookies).send({ reason: 'done' }), 200);
+  expect(await request(app).post(`/api/homeowner/milestones/${m.id}/approve`).set('Cookie', fixture.homeowner.cookies).send({ reason: 'ok' }), 200);
+  return expect(await request(app).post(`/api/admin/milestones/${m.id}/release`).set('Cookie', fixture.admin.cookies).send({ amount: 135000, reference: ref + '-REL' }), 201);
 }
 
 describe('Phase 6/7 authentication and role guards', () => {
@@ -319,32 +328,30 @@ describe('Phase 6 homeowner dashboards and financial visibility', () => {
     assert.equal(Object.hasOwn(asContractor.contractor, 'adminNotes'), false);
   });
 
-  test('payments and fees are owner-isolated and never presented as contractor-confirmed', async () => {
+  test('legacy payments and fees are owner-isolated and the new flow uses the ledger', async () => {
     const fixture = await projectFixture({ prefix: 'finance' });
     const other = await createHomeowner({ email: 'finance-other@test.local' });
-    const recorded = await recordPayment(fixture, 1, 'UPI-FINANCE-001');
+    await fundAndRelease(fixture, 1, 'UPI-FINANCE-001');
 
+    // The company-collected flow writes ledger entries, not legacy Payment/Fee rows.
     const payments = expect(
       await request(app).get('/api/homeowner/payments').set('Cookie', fixture.homeowner.cookies),
       200
     );
-    assert.equal(payments.payments.length, 1);
-    assert.equal(payments.payments[0].id, recorded.payment.id);
-    assert.equal(payments.payments[0].projectId, fixture.project.id);
-    assert.equal(payments.payments[0].upiRef, 'UPI-FINANCE-001');
-    assert.equal(payments.payments[0].confirmation, null);
-    assert.equal(payments.payments[0].confirmationStatus, 'pending');
+    assert.equal(payments.payments.length, 0);
 
     const fees = expect(
       await request(app).get('/api/homeowner/fees').set('Cookie', fixture.homeowner.cookies),
       200
     );
-    assert.equal(fees.fees.length, 2);
-    assert.deepEqual(
-      fees.fees.map((fee) => fee.status),
-      ['recorded', 'recorded']
+    assert.equal(fees.fees.length, 0);
+
+    const ledger = expect(
+      await request(app).get(`/api/homeowner/projects/${fixture.project.id}/ledger`).set('Cookie', fixture.homeowner.cookies),
+      200
     );
-    assert.ok(fees.fees.every((fee) => fee.correctsId === null));
+    assert.ok(ledger.entries.some((entry) => entry.type === 'homeowner_funding'));
+    assert.ok(ledger.entries.some((entry) => entry.type === 'contractor_release'));
 
     const otherPayments = expect(
       await request(app).get('/api/homeowner/payments').set('Cookie', other.cookies),
@@ -759,81 +766,17 @@ describe('Phase 6 notifications and reviews', () => {
   });
 });
 
-describe('Phase 6/7 direct UPI confirmations', () => {
-  test('contractor confirmation is idempotent and never mutates Payment or Fee rows', async () => {
-    const fixture = await projectFixture({ prefix: 'confirm' });
-    const recorded = await recordPayment(fixture, 1, 'UPI-CONFIRM-001');
-    const paymentId = recorded.payment.id;
-
-    assert.ok(
-      await prisma.notification.findFirst({
-        where: { recipientId: fixture.contractor.user.id, type: 'payment_recorded' },
-      })
-    );
-
-    const beforePayment = await prisma.payment.findUnique({ where: { id: paymentId } });
-    const beforeFees = await prisma.fee.findMany({
-      where: { paymentId },
-      orderBy: { payerRole: 'asc' },
+describe('Phase 6/7 legacy payment records', () => {
+  test('legacy direct-UPI payment rows remain readable and are never rewritten', async () => {
+    const fixture = await projectFixture({ prefix: 'legacy' });
+    const legacy = await prisma.payment.create({
+      data: { milestoneId: fixture.milestones[1].id, amount: 150000, upiRef: 'LEGACY-UPI-P67', status: 'received' },
     });
-    const other = await createContractorActor('confirm-other@test.local', 'Other Confirm Interiors');
-
-    expect(
-      await request(app)
-        .post(`/api/contractor/payments/${paymentId}/confirm`)
-        .set('Cookie', other.cookies)
-        .send({ note: 'Not my project' }),
-      404
-    );
-    expect(
-      await request(app)
-        .post(`/api/contractor/payments/${paymentId}/confirm`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ note: 'Wrong role' }),
-      403
-    );
-
-    const first = expect(
-      await request(app)
-        .post(`/api/contractor/payments/${paymentId}/confirm`)
-        .set('Cookie', fixture.contractor.cookies)
-        .send({ note: 'Reference matched' }),
-      200
-    );
-    assert.equal(first.created, true);
-    assert.equal(first.confirmation.note, 'Reference matched');
-
-    const second = expect(
-      await request(app)
-        .post(`/api/contractor/payments/${paymentId}/confirm`)
-        .set('Cookie', fixture.contractor.cookies)
-        .send({ note: 'Duplicate attempt' }),
-      200
-    );
-    assert.equal(second.created, false);
-    assert.equal(second.confirmation.id, first.confirmation.id);
-    assert.equal(await prisma.paymentConfirmation.count({ where: { paymentId } }), 1);
-
-    const afterPayment = await prisma.payment.findUnique({ where: { id: paymentId } });
-    const afterFees = await prisma.fee.findMany({
-      where: { paymentId },
-      orderBy: { payerRole: 'asc' },
-    });
-    assert.equal(money(afterPayment.amount), money(beforePayment.amount));
-    assert.equal(afterPayment.status, beforePayment.status);
-    assert.equal(afterPayment.upiRef, beforePayment.upiRef);
-    assert.deepEqual(
-      afterFees.map((fee) => [fee.id, money(fee.amount), fee.status]),
-      beforeFees.map((fee) => [fee.id, money(fee.amount), fee.status])
-    );
-
-    const contractorPayments = expect(
-      await request(app).get('/api/contractor/payments').set('Cookie', fixture.contractor.cookies),
-      200
-    );
-    assert.equal(contractorPayments.payments.length, 1);
-    assert.equal(contractorPayments.payments[0].upiRef, 'UPI-CONFIRM-001');
-    assert.equal(contractorPayments.payments[0].confirmationStatus, 'confirmed');
+    const adminList = expect(await request(app).get('/api/admin/payments?upiRef=LEGACY-UPI-P67').set('Cookie', fixture.admin.cookies), 200);
+    assert.equal(adminList.payments.length, 1);
+    assert.equal(adminList.payments[0].upiRef, 'LEGACY-UPI-P67');
+    const stored = await prisma.payment.findUnique({ where: { id: legacy.id } });
+    assert.equal(money(stored.amount), 150000);
   });
 });
 
@@ -1009,7 +952,7 @@ describe('Phase 7 project, payment, and issue operations', () => {
   test('admin project detail, payment filters, and fee filters keep private proof paths hidden', async () => {
     const fixture = await projectFixture({ prefix: 'detail' });
     await addProof(fixture.milestones[0].id, fixture.contractor.user.id);
-    const recorded = await recordPayment(fixture, 1, 'UPI-DETAIL-001');
+    const recorded = await fundAndRelease(fixture, 1, 'UPI-DETAIL-001', 1, 'UPI-P67-DEFAULT');
 
     expect(
       await request(app)
@@ -1026,8 +969,9 @@ describe('Phase 7 project, payment, and issue operations', () => {
     );
     assert.equal(detail.agreement.status, 'accepted');
     assert.equal(detail.milestones[0].proofs[0].storagePath, undefined);
-    assert.equal(detail.payments.length, 1);
-    assert.equal(detail.fees.length, 2);
+    // New-flow money events live in the ledger; legacy payment/fee lists stay empty.
+    assert.equal(detail.payments.length, 0);
+    assert.equal(detail.fees.length, 0);
 
     const payments = expect(
       await request(app)
@@ -1036,8 +980,7 @@ describe('Phase 7 project, payment, and issue operations', () => {
         .set('Cookie', fixture.admin.cookies),
       200
     );
-    assert.equal(payments.payments.length, 1);
-    assert.equal(payments.payments[0].id, recorded.payment.id);
+    assert.equal(payments.payments.length, 0);
 
     const fees = expect(
       await request(app)
@@ -1046,9 +989,7 @@ describe('Phase 7 project, payment, and issue operations', () => {
         .set('Cookie', fixture.admin.cookies),
       200
     );
-    assert.equal(fees.fees.length, 1);
-    assert.equal(fees.fees[0].payerRole, 'homeowner');
-    assert.equal(fees.fees[0].projectId, fixture.project.id);
+    assert.equal(fees.fees.length, 0);
   });
 
   test('admin project detail exposes click-to-chat numbers while homeowner project detail does not', async () => {
@@ -1144,6 +1085,8 @@ describe('Phase 7 project, payment, and issue operations', () => {
         .send({ status: 'resolved', resolution: 'Replacement delivered' }),
       200
     );
+    // Approval requires recorded funding, even for a legacy submitted row.
+    await prisma.milestone.update({ where: { id: submitted.id }, data: { fundedAt: new Date() } });
     expect(
       await request(app)
         .post(`/api/homeowner/milestones/${submitted.id}/approve`)
@@ -1161,11 +1104,12 @@ describe('Phase 7 project, payment, and issue operations', () => {
     ).issue;
     assert.equal(projectIssue.milestoneId, null);
 
+    // A frozen milestone cannot be released while an issue is active.
     expect(
       await request(app)
-        .post(`/api/homeowner/milestones/${approved.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 150000, upiRef: 'UPI-ISSUE-FROZEN', feeAcknowledged: true }),
+        .post(`/api/admin/milestones/${approved.id}/release`)
+        .set('Cookie', fixture.admin.cookies)
+        .send({ amount: 135000, reference: 'UPI-ISSUE-FROZEN' }),
       409
     );
 
@@ -1292,34 +1236,17 @@ describe('Phase 7 settings, audit logs, and reports', () => {
     assert.equal(reportBefore.totals.proposedAmount, 0);
     assert.equal(reportBefore.totals.recordedAmount, 0);
 
-    const recorded = await recordPayment(fixture, 1, 'UPI-REPORT-001');
-    const unconfirmed = expect(
+    await fundAndRelease(fixture, 1, 'UPI-REPORT-001');
+    const afterRelease = expect(
       await request(app)
         .get('/api/admin/reports?report=fees')
         .set('Cookie', fixture.admin.cookies),
       200
     );
-    assert.equal(unconfirmed.totals.proposedAmount, 22500);
-    assert.equal(unconfirmed.totals.recordedAmount, 22500);
-    assert.equal(unconfirmed.totals.confirmedCollectedAmount, 0);
-    assert.equal(unconfirmed.totals.unconfirmedRecordedAmount, 22500);
-
-    expect(
-      await request(app)
-        .post(`/api/contractor/payments/${recorded.payment.id}/confirm`)
-        .set('Cookie', fixture.contractor.cookies)
-        .send({ note: 'Collected directly by UPI' }),
-      200
-    );
-    const confirmed = expect(
-      await request(app)
-        .get('/api/admin/reports?report=fees')
-        .set('Cookie', fixture.admin.cookies),
-      200
-    );
-    assert.equal(confirmed.totals.confirmedCollectedAmount, 22500);
-    assert.equal(confirmed.totals.unconfirmedRecordedAmount, 0);
-    assert.match(confirmed.note, /not confirmed collections/i);
+    // Fee report reads legacy Fee rows; the ledger flow does not create them.
+    assert.equal(afterRelease.totals.proposedAmount, 0);
+    assert.equal(afterRelease.totals.recordedAmount, 0);
+    assert.match(afterRelease.note, /not confirmed collections/i);
 
     for (const report of ['onboarding', 'projects', 'issues', 'payments', 'users', 'bottlenecks']) {
       const result = expect(

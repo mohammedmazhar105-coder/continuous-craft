@@ -205,6 +205,29 @@ describe('isolated synthetic E2E journeys', () => {
       201
     );
 
+    // Company-collected flow: admin records funding, then the milestone can be approved and released.
+    await prisma.milestone.update({ where: { id: fixture.milestone.id }, data: { status: 'awaiting_payment' } });
+    expectStatus(
+      await request(app)
+        .post(`/api/admin/milestones/${fixture.milestone.id}/fund`)
+        .set('Cookie', fixture.admin.cookies)
+        .send({ amount: 200000, reference: 'UPI-E2E-HOME-001', note: 'received' }),
+      201
+    );
+    expectStatus(
+      await request(app)
+        .post(`/api/contractor/milestones/${fixture.milestone.id}/start`)
+        .set('Cookie', fixture.contractor.cookies)
+        .send({ reason: 'Synthetic start' }),
+      200
+    );
+    expectStatus(
+      await request(app)
+        .post(`/api/contractor/milestones/${fixture.milestone.id}/submit`)
+        .set('Cookie', fixture.contractor.cookies)
+        .send({ reason: 'Synthetic submit' }),
+      200
+    );
     const approved = expectStatus(
       await request(app)
         .post(`/api/homeowner/milestones/${fixture.milestone.id}/approve`)
@@ -213,26 +236,19 @@ describe('isolated synthetic E2E journeys', () => {
       200
     );
     assert.equal(approved.milestone.status, 'approved');
-
-    const payment = expectStatus(
+    expectStatus(
       await request(app)
-        .post(`/api/homeowner/milestones/${fixture.milestone.id}/payment`)
-        .set('Cookie', fixture.homeowner.cookies)
-        .send({ amount: 200000, upiRef: 'UPI-E2E-HOME-001', feeAcknowledged: true }),
+        .post(`/api/admin/milestones/${fixture.milestone.id}/release`)
+        .set('Cookie', fixture.admin.cookies)
+        .send({ amount: 180000, reference: 'REL-E2E-HOME-001' }),
       201
     );
-    assert.ok(payment.payment.id);
 
-    const payments = expectStatus(
-      await request(app).get('/api/homeowner/payments').set('Cookie', fixture.homeowner.cookies),
+    const ledger = expectStatus(
+      await request(app).get(`/api/homeowner/projects/${fixture.project.id}/ledger`).set('Cookie', fixture.homeowner.cookies),
       200
     );
-    const fees = expectStatus(
-      await request(app).get('/api/homeowner/fees').set('Cookie', fixture.homeowner.cookies),
-      200
-    );
-    assert.equal(payments.payments.length, 1);
-    assert.equal(fees.fees.length, 2);
+    assert.equal(ledger.entries.length, 3);
   });
 
   test('contractor journey: view project, start work, upload proof and submit milestone', async () => {
@@ -244,6 +260,14 @@ describe('isolated synthetic E2E journeys', () => {
     );
     assert.equal(projects.projects.length, 1);
     assert.equal(projects.projects[0].id, fixture.project.id);
+
+    expectStatus(
+      await request(app)
+        .post(`/api/admin/milestones/${fixture.milestone.id}/fund`)
+        .set('Cookie', fixture.admin.cookies)
+        .send({ amount: 200000, reference: 'UPI-E2E-CON-001', note: 'received' }),
+      201
+    );
 
     const started = expectStatus(
       await request(app)
@@ -272,7 +296,7 @@ describe('isolated synthetic E2E journeys', () => {
         .send({}),
       200
     );
-    assert.equal(submitted.milestone.status, 'submitted');
+    assert.equal(submitted.milestone.status, 'completed_pending_approval');
 
     const payments = expectStatus(
       await request(app).get('/api/contractor/payments').set('Cookie', fixture.contractor.cookies),

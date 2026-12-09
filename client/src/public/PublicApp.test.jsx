@@ -11,7 +11,7 @@ beforeEach(() => {
 });
 
 describe('public payment wording', () => {
-  it('describes direct staged UPI recording without overclaiming protection or payouts', () => {
+  it('describes company-collected milestone payments without overclaiming protection or payouts', () => {
     render(<PublicApp path="/" />);
 
     expect(screen.getByRole('link', { name: 'Contractor workspace' })).toHaveAttribute('href', '/contractor');
@@ -19,7 +19,7 @@ describe('public payment wording', () => {
     expect(screen.queryByText(/Safeguard/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Contractor Payout Portal/)).not.toBeInTheDocument();
     expect(screen.getByText(/Pay for interiors in stages/i)).toBeInTheDocument();
-    expect(screen.getByText(/UPI references are recorded/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/Milestone payments are recorded by Continuous Craft/i).length).toBeGreaterThan(0);
   });
 });
 
