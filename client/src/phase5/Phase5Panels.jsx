@@ -13,7 +13,11 @@ function money(value) {
 
 function percent(value) {
   const number = Number(value);
-  return Number.isFinite(number) ? `${(number * 100).toFixed(0)}%` : '—';
+  if (!Number.isFinite(number)) return '—';
+  const pct = number <= 1 ? number * 100 : number;
+  const rounded = Math.round(pct * 100) / 100;
+  const label = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return `${label}%`;
 }
 
 function dateOf(value) {
@@ -66,12 +70,15 @@ function StatusBadge({ status }) {
 
 function FeeDisclosure({ snapshot }) {
   if (!snapshot) return null;
+  const homeownerZero = Number(snapshot.homeownerFeeRate) === 0;
   return (
     <div className="mt-4 rounded-sm border border-brass/30 bg-brass/5 p-4 text-sm">
       <p className="font-semibold text-ink">Disclosed direct-UPI terms</p>
       <p className="mt-1 text-ink/70">
-        Proposed homeowner fee {percent(snapshot.homeownerFeeRate)} · proposed contractor fee{' '}
-        {percent(snapshot.contractorFeeRate)}. These are proposed terms, not collected automatically.
+        {homeownerZero
+          ? `No platform fee applies to the homeowner. Proposed contractor fee ${percent(snapshot.contractorFeeRate)}.`
+          : `Proposed homeowner fee ${percent(snapshot.homeownerFeeRate)} · proposed contractor fee ${percent(snapshot.contractorFeeRate)}.`}{' '}
+        These are proposed terms, not collected automatically.
       </p>
       <p className="mt-2 text-xs text-ink/70">{snapshot.paymentTerms || snapshot.feeTerms || ''}</p>
     </div>
@@ -255,9 +262,11 @@ export function HomeownerProjects() {
                           onChange={(event) => setPayment({ ...payment, feeAcknowledged: event.target.checked })}
                         />
                         <span>
-                          I confirm the disclosed homeowner ({percent(project.feeSnapshot?.homeownerFeeRate)}) and
-                          contractor ({percent(project.feeSnapshot?.contractorFeeRate)}) fees shown above. This action
-                          records a reference only; it does not transfer money.
+                          {Number(project.feeSnapshot?.homeownerFeeRate) === 0 ? (
+                            <>No platform fee applies to the homeowner. I confirm the disclosed contractor proposed fee ({percent(project.feeSnapshot?.contractorFeeRate)}). Proposed fee, nothing is collected automatically. This action records a reference only; it does not transfer money.</>
+                          ) : (
+                            <>I confirm the disclosed homeowner ({percent(project.feeSnapshot?.homeownerFeeRate)}) and contractor ({percent(project.feeSnapshot?.contractorFeeRate)}) proposed fees. Proposed fee, nothing is collected automatically. This action records a reference only; it does not transfer money.</>
+                          )}
                         </span>
                       </label>
                       <div className="flex gap-2">

@@ -33,7 +33,10 @@ export function money(value) {
 export function percent(value) {
   const number = Number(value);
   if (!Number.isFinite(number)) return '—';
-  return `${(number < 1 ? number * 100 : number).toFixed(0)}%`;
+  const pct = number <= 1 ? number * 100 : number;
+  const rounded = Math.round(pct * 100) / 100;
+  const label = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+  return `${label}%`;
 }
 
 export function dateOf(value, withTime = false) {
@@ -216,13 +219,20 @@ export function Pagination({ pagination, onPageChange, loading = false }) {
   );
 }
 
-export function ProposedFeesNotice({ detail }) {
+export function ProposedFeesNotice({ detail, homeownerFeeRate, contractorFeeRate }) {
+  const hasRates = Number.isFinite(Number(homeownerFeeRate)) && Number.isFinite(Number(contractorFeeRate));
+  const homeownerZero = hasRates && Number(homeownerFeeRate) === 0;
+  const rateText = hasRates
+    ? homeownerZero
+      ? `No platform fee applies to the homeowner. Proposed contractor fee ${percent(contractorFeeRate)}.`
+      : `Proposed homeowner fee ${percent(homeownerFeeRate)} / contractor fee ${percent(contractorFeeRate)}.`
+    : 'Proposed platform fees are shown from the accepted agreement snapshot when available.';
   return (
     <div className="cc-fee-notice" role="note">
       <p className="font-semibold">Proposed fee terms only</p>
       <p className="mt-1 text-xs text-ink/70">
-        Proposed 5% homeowner / 10% contractor, subject to commercial and CA validation. Payments are made directly to the
-        contractor by UPI. Continuous Craft does not hold funds in escrow and nothing is settled automatically.
+        {rateText} Subject to commercial and CA validation. Payments are made directly to the contractor by UPI.
+        Continuous Craft does not handle money (no escrow) and nothing is settled automatically.
       </p>
       {detail ? <p className="mt-2 text-xs text-ink/70">{detail}</p> : null}
     </div>

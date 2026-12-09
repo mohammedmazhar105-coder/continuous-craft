@@ -502,7 +502,12 @@ function AgreementDetail({ agreement, action, onActionChange, onAccept, onCancel
       </div>
       <div className="rounded-sm border border-brass/30 bg-brass/5 p-4 text-sm">
         <p className="font-semibold">Fees are proposed business terms</p>
-        <p className="mt-1 text-xs text-ink/70">Homeowner {Number(agreement.homeownerFeeRate * 100)}% · Contractor {Number(agreement.contractorFeeRate * 100)}%. They are not represented as legally approved and are not silently collected.</p>
+        <p className="mt-1 text-xs text-ink/70">
+          {Number(agreement.homeownerFeeRate) === 0
+            ? `No platform fee applies to the homeowner. Proposed contractor fee ${Number(agreement.contractorFeeRate) * 100}%.`
+            : `Homeowner ${Number(agreement.homeownerFeeRate) * 100}% · Contractor ${Number(agreement.contractorFeeRate) * 100}%.`}
+          {' '}They are not represented as legally approved and are not silently collected.
+        </p>
         <p className="mt-2 text-xs text-ink/70">{agreement.feeTerms}</p>
       </div>
       <dl className="grid gap-4 text-sm sm:grid-cols-2">

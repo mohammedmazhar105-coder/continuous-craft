@@ -574,7 +574,7 @@ describe('quote selection and agreements', () => {
       200
     ).agreement;
     assert.equal(accepted.status, 'accepted');
-    assert.equal(accepted.homeownerFeeRate, 0.05);
+    assert.equal(accepted.homeownerFeeRate, 0);
     assert.equal(accepted.contractorFeeRate, 0.1);
     assert.ok(accepted.acceptedAt);
     assert.ok(accepted.paymentTerms.includes('directly'));
@@ -716,7 +716,7 @@ describe('quote selection and agreements', () => {
     );
     assert.deepEqual(
       recorded.fees.map((fee) => Number(fee.rate)).sort((left, right) => left - right),
-      [0.05, 0.1]
+      [0.08, 0.15]
     );
   });
 

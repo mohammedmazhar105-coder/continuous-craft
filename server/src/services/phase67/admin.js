@@ -401,7 +401,11 @@ const SETTING_DESCRIPTIONS = {
   notificationDefaults: 'Default in-app notification preferences for new accounts.',
   operationalNotes: 'Internal operational notes shown to administrators.',
   proposedFeeDefaults:
-    'Proposed fee percentages for disclosure display only. Never applied to agreements or fee records.',
+    'Legacy proposed fee percentages for display only. Never applied to agreements or fee records.',
+  homeownerFeeRate:
+    'Platform fee rate applied to the homeowner side on new agreements only (0-0.30). Existing agreements keep their snapshotted rate.',
+  contractorFeeRate:
+    'Platform fee rate applied to the contractor side on new agreements only (0-0.30). Existing agreements keep their snapshotted rate.',
 };
 
 const SETTING_DEFAULTS = {
@@ -413,7 +417,24 @@ const SETTING_DEFAULTS = {
     contractorFeeRate: 0.1,
     disclosure: 'Proposed terms only; display-only.',
   },
+  homeownerFeeRate: 0,
+  contractorFeeRate: 0.1,
 };
+
+export async function getPlatformFeeRates(client = prisma) {
+  const rows = await client.platformSetting.findMany({
+    where: { key: { in: ['homeownerFeeRate', 'contractorFeeRate'] } },
+  });
+  const byKey = new Map(rows.map((row) => [row.key, row]));
+  return {
+    homeownerFeeRate: settingValues.homeownerFeeRate.parse(
+      byKey.get('homeownerFeeRate')?.value ?? SETTING_DEFAULTS.homeownerFeeRate
+    ),
+    contractorFeeRate: settingValues.contractorFeeRate.parse(
+      byKey.get('contractorFeeRate')?.value ?? SETTING_DEFAULTS.contractorFeeRate
+    ),
+  };
+}
 
 export async function getSettings(actor) {
   await adminActor(actor);

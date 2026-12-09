@@ -4,9 +4,11 @@ import { Badge, Notice, Panel, RecordList, asList, dateOf, pick, safeJson, text,
 
 const ALLOWED = [
   { key: 'approvalWindowDays', label: 'Approval window (days)', type: 'number' },
+  { key: 'homeownerFeeRate', label: 'Homeowner platform fee rate (0-0.30)', type: 'number', step: '0.01', hint: 'Example: 0 for 0%, 0.05 for 5%. Applies only to new agreements.' },
+  { key: 'contractorFeeRate', label: 'Contractor platform fee rate (0-0.30)', type: 'number', step: '0.01', hint: 'Example: 0.10 for 10%. Applies only to new agreements.' },
   { key: 'notificationDefaults', label: 'Notification defaults', type: 'json' },
   { key: 'operationalNotes', label: 'Operational notes', type: 'text' },
-  { key: 'proposedFeeDefaults', label: 'Proposed fee defaults', type: 'json' },
+  { key: 'proposedFeeDefaults', label: 'Legacy proposed fee defaults (display only)', type: 'json' },
 ];
 
 function normalize(payload) {
@@ -68,25 +70,27 @@ export default function AdminSettings() {
       <Notice error={error} notice={notice} />
       <Panel title="Settings" description="Only supported allowlisted keys can be edited. Environment and configuration secrets are never read or displayed." loading={settings.loading} error={settings.error}>
         <form className="space-y-5" onSubmit={save}>
-          {ALLOWED.map(({ key, label, type }) => (
+          {ALLOWED.map(({ key, label, type, step, hint }) => (
             <label className="block" key={key}>
               <span className="cc-label">{label}</span>
               {type === 'number' ? (
-                <input className="cc-input" type="number" value={form[key] ?? ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
+                <input className="cc-input" type="number" step={step || '1'} value={form[key] ?? ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
               ) : type === 'json' ? (
                 <textarea className="cc-input" rows="4" value={form[key] ?? ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
               ) : (
                 <input className="cc-input" value={form[key] ?? ''} onChange={(event) => setForm({ ...form, [key]: event.target.value })} />
               )}
+              {hint ? <span className="mt-1 block text-xs text-ink/60">{hint}</span> : null}
             </label>
           ))}
           <button className="cc-btn-primary" disabled={busy} type="submit">Save allowed settings</button>
         </form>
         <div className="cc-fee-notice mt-6">
-          <p className="font-semibold">Financial settings are display-only for existing agreements</p>
+          <p className="font-semibold">Fee rate changes apply only to new agreements</p>
           <p className="mt-1 text-xs text-ink/70">
-            Proposed fee defaults (5% homeowner / 10% contractor) are commercial proposals subject to validation. Saving a
-            default never changes an accepted agreement, recorded fee, or payment record.
+            Homeowner and contractor platform fee rates are stored as decimals (for example 0.05 = 5%). Changing them updates
+            only agreements created after the change. Accepted agreements, recorded fee rows, and payment records keep their
+            original snapshot values.
           </p>
         </div>
       </Panel>

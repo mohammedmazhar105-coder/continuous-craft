@@ -428,6 +428,14 @@ export const agreementActionSchema = z
     }
   });
 
+const amendmentFeeRate = z
+  .number()
+  .min(0)
+  .max(0.3)
+  .refine((value) => Number.isFinite(value) && Math.round(value * 10000) === value * 10000, {
+    message: 'Fee rate must have at most 2 decimal places as a percentage',
+  });
+
 export const agreementAmendmentSchema = z
   .object({
     reason: cleanString(1000),
@@ -437,6 +445,8 @@ export const agreementAmendmentSchema = z
     issueResolution: optionalWithoutDefault(optionalString(2000)),
     paymentTerms: optionalWithoutDefault(optionalString(2000)),
     feeTerms: optionalWithoutDefault(optionalString(2000)),
+    homeownerFeeRate: amendmentFeeRate.optional(),
+    contractorFeeRate: amendmentFeeRate.optional(),
   })
   .strict();
 

@@ -1,14 +1,31 @@
 import { prisma } from '../db.js';
 import { approvalUpdateData, plain, snapshotFor, writeHistory } from './approval.js';
 import { recordAudit } from './audit.js';
+import { getPlatformFeeRates } from './phase67/admin.js';
 
 export const MIN_VERIFICATION_LEVEL = 1;
+
+function formatFeeRate(rate) {
+  const percent = Number(rate) * 100;
+  const rounded = Math.round(percent * 100) / 100;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+}
+
+export function buildFeeTerms(homeownerFeeRate, contractorFeeRate) {
+  const homeowner = formatFeeRate(homeownerFeeRate);
+  const contractor = formatFeeRate(contractorFeeRate);
+  if (Number(homeownerFeeRate) === 0) {
+    return `No platform fee applies to the homeowner. Proposed contractor fee: ${contractor}%. These are proposed business terms only and are not represented as legally approved or collected silently by the platform.`;
+  }
+  return `Proposed homeowner fee: ${homeowner}%. Proposed contractor fee: ${contractor}%. These are proposed business terms only and are not represented as legally approved or collected silently by the platform.`;
+}
 
 export const AGREEMENT_TERMS = {
   paymentTerms:
     'Payments are made directly to the contractor by UPI, stage by stage. Continuous Craft does not hold, pool or intermediate funds.',
-  feeTerms:
-    'Proposed homeowner fee: 5%. Proposed contractor fee: 10%. These are proposed business terms only and are not represented as legally approved or collected silently by the platform.',
+  get feeTerms() {
+    return buildFeeTerms(0.05, 0.1);
+  },
   cancellationConditions:
     'Either party may cancel before work begins by giving written notice with the reason. After work begins, cancellation requires a written record of work completed, materials already procured and any directly incurred costs.',
   issueResolution:
@@ -472,11 +489,13 @@ function assertPackageUsable(pkg, subject = 'Agreements') {
   }
 }
 
-function agreementBaseData(brief, quote, scope, version, previous, reason, overrides = {}) {
+function agreementBaseData(brief, quote, scope, version, previous, reason, overrides = {}, feeRates = {}) {
   const quoteSnapshot = quoteData(quote);
   const stages = Array.isArray(quoteSnapshot?.proposedStages) ? quoteSnapshot.proposedStages : [];
   const contractor = quote.contractor || {};
   const homeowner = brief.homeowner || {};
+  const homeownerFeeRate = previous ? Number(previous.homeownerFeeRate) : Number(feeRates.homeownerFeeRate);
+  const contractorFeeRate = previous ? Number(previous.contractorFeeRate) : Number(feeRates.contractorFeeRate);
 
   return {
     briefId: brief.id,
@@ -515,9 +534,9 @@ function agreementBaseData(brief, quote, scope, version, previous, reason, overr
     cancellationConditions: AGREEMENT_TERMS.cancellationConditions,
     issueResolution: AGREEMENT_TERMS.issueResolution,
     paymentTerms: AGREEMENT_TERMS.paymentTerms,
-    homeownerFeeRate: 0.05,
-    contractorFeeRate: 0.1,
-    feeTerms: AGREEMENT_TERMS.feeTerms,
+    homeownerFeeRate,
+    contractorFeeRate,
+    feeTerms: buildFeeTerms(homeownerFeeRate, contractorFeeRate),
     status: 'awaiting_homeowner',
     homeownerAcceptedAt: null,
     contractorAcceptedAt: null,
@@ -540,7 +559,8 @@ async function createAgreementVersionInTx(tx, { brief, quote, scope, previous, a
     ? { id: previous.projectId }
     : await tx.project.findUnique({ where: { quoteId: quote.id }, select: { id: true } });
   const version = (previous?.version || 0) + 1;
-  const data = agreementBaseData(brief, quote, scope, version, previous, reason, overrides);
+  const feeRates = previous ? null : await getPlatformFeeRates(tx);
+  const data = agreementBaseData(brief, quote, scope, version, previous, reason, overrides, feeRates || {});
   data.createdById = actor?.id || null;
   if (project?.id) data.projectId = project.id;
 
@@ -785,7 +805,20 @@ export async function amendAgreement(agreementId, input, actor, profile = null) 
       if (input[key] !== undefined) overrides[key] = input[key];
     }
 
-    return createAgreementVersionInTx(tx, {
+    const feeRateChanged =
+      input.homeownerFeeRate !== undefined || input.contractorFeeRate !== undefined;
+    if (feeRateChanged) {
+      if (actor.role !== 'admin') fail('Only an administrator can change agreement fee rates', 403);
+      const nextHomeownerRate = input.homeownerFeeRate ?? Number(current.homeownerFeeRate);
+      const nextContractorRate = input.contractorFeeRate ?? Number(current.contractorFeeRate);
+      overrides.homeownerFeeRate = nextHomeownerRate;
+      overrides.contractorFeeRate = nextContractorRate;
+      if (input.feeTerms === undefined) {
+        overrides.feeTerms = buildFeeTerms(nextHomeownerRate, nextContractorRate);
+      }
+    }
+
+    const agreement = await createAgreementVersionInTx(tx, {
       brief: quote.brief,
       quote,
       scope,
@@ -794,5 +827,20 @@ export async function amendAgreement(agreementId, input, actor, profile = null) 
       reason: input.reason,
       overrides,
     });
+
+    if (feeRateChanged) {
+      await audit(tx, actor, 'agreement.fee_rates_set', 'agreement', agreement.id, {
+        agreementId: current.id,
+        homeownerFeeRate: Number(current.homeownerFeeRate),
+        contractorFeeRate: Number(current.contractorFeeRate),
+      }, {
+        agreementId: agreement.id,
+        homeownerFeeRate: Number(agreement.homeownerFeeRate),
+        contractorFeeRate: Number(agreement.contractorFeeRate),
+        reason: input.reason,
+      });
+    }
+
+    return agreement;
   });
 }

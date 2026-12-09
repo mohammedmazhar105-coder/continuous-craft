@@ -147,11 +147,21 @@ export const issueDecisionSchema = z
     }
   });
 
+const feeRateValue = z
+  .number()
+  .min(0)
+  .max(0.3)
+  .refine((value) => Number.isFinite(value) && Math.round(value * 10000) === value * 10000, {
+    message: 'Fee rate must have at most 2 decimal places as a percentage',
+  });
+
 export const SETTING_KEYS = [
   'approvalWindowDays',
   'notificationDefaults',
   'operationalNotes',
   'proposedFeeDefaults',
+  'homeownerFeeRate',
+  'contractorFeeRate',
 ];
 
 export const settingsUpdateSchema = z
@@ -198,6 +208,8 @@ export const settingValues = {
       disclosure: z.string().trim().max(500).default('Proposed terms only; display-only.'),
     })
     .strict(),
+  homeownerFeeRate: feeRateValue,
+  contractorFeeRate: feeRateValue,
 };
 
 export const reportQuerySchema = z

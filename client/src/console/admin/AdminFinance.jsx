@@ -71,9 +71,9 @@ export default function AdminFinance() {
       <div className="cc-fee-notice">
         <p className="font-semibold">Recording distinctions</p>
         <p className="mt-1 text-xs text-ink/70">
-          Proposed fees (5% homeowner / 10% contractor, subject to commercial and CA validation) are not due amounts.
-          Recorded fees are ledger entries from the accepted snapshot. Confirmed-collected fees require a contractor
-          confirmation record. Payment records are direct UPI references, not funds held by Continuous Craft.
+          Proposed fees come from each accepted agreement snapshot (rates may differ by agreement, including 0% where applicable)
+          and are not due amounts. Recorded fees are ledger entries from the accepted snapshot. Confirmed-collected fees require a
+          contractor confirmation record. Payment records are direct UPI references; Continuous Craft does not handle money (no escrow).
         </p>
       </div>
 

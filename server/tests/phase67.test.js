@@ -1216,8 +1216,12 @@ describe('Phase 7 settings, audit logs, and reports', () => {
       await request(app).get('/api/admin/settings').set('Cookie', fixture.admin.cookies),
       200
     );
-    assert.equal(settings.settings.length, 4);
+    assert.equal(settings.settings.length, 6);
     assert.equal(settings.settings.find((item) => item.key === 'proposedFeeDefaults').source, 'default');
+    assert.equal(settings.settings.find((item) => item.key === 'homeownerFeeRate').value, 0);
+    assert.equal(settings.settings.find((item) => item.key === 'homeownerFeeRate').source, 'default');
+    assert.equal(settings.settings.find((item) => item.key === 'contractorFeeRate').value, 0.1);
+    assert.equal(settings.settings.find((item) => item.key === 'contractorFeeRate').source, 'default');
 
     expect(
       await request(app)

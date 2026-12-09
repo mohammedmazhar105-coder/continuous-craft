@@ -11,6 +11,7 @@ import {
   asList,
   dateOf,
   money,
+  percent,
   pick,
   shortId,
   text,
@@ -159,8 +160,11 @@ function MilestoneCard({ milestone, project, feeSnapshot, busy, onAction }) {
               <input type="checkbox" checked={payment.feeAcknowledged}
                 onChange={(event) => setPayment({ ...payment, feeAcknowledged: event.target.checked })} />
               <span>
-                I acknowledge the disclosed homeowner ({pick(feeSnapshot, ['homeownerFeeRate'], 'proposed')}) and contractor
-                ({pick(feeSnapshot, ['contractorFeeRate'], 'proposed')}) proposed fees. This records a reference only.
+                {Number(pick(feeSnapshot, ['homeownerFeeRate'], NaN)) === 0 ? (
+                  <>No platform fee applies to the homeowner. I acknowledge the disclosed contractor proposed fee ({percent(pick(feeSnapshot, ['contractorFeeRate'], null))}). Proposed fee, nothing is collected automatically. This records a reference only.</>
+                ) : (
+                  <>I acknowledge the disclosed homeowner ({percent(pick(feeSnapshot, ['homeownerFeeRate'], null))}) and contractor ({percent(pick(feeSnapshot, ['contractorFeeRate'], null))}) proposed fees. Proposed fee, nothing is collected automatically. This records a reference only.</>
+                )}
               </span>
             </label>
             <div className="flex gap-2">
@@ -361,7 +365,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                 <p>Remaining stages: {remaining.length ? remaining.map((item) => text(pick(item, ['title', 'name'], `Stage ${item.sequence || ''}`))).join(', ') : 'None recorded'}</p>
                 <p>Fee snapshot: {text(pick(detail, ['feeSnapshot', 'fees'], '—'))}</p>
               </div>
-              <div className="mt-3"><ProposedFeesNotice /></div>
+              <div className="mt-3"><ProposedFeesNotice homeownerFeeRate={pick(detail?.feeSnapshot || agreement, ['homeownerFeeRate'], undefined)} contractorFeeRate={pick(detail?.feeSnapshot || agreement, ['contractorFeeRate'], undefined)} /></div>
             </section>
           </div>
 

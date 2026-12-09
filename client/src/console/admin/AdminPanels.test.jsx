@@ -88,7 +88,7 @@ describe('AdminFinance', () => {
 
     fireEvent.change(screen.getByLabelText('Fee payer role filter'), { target: { value: 'contractor' } });
     await waitFor(() => expect(api).toHaveBeenCalledWith('/admin/fees?payerRole=contractor'));
-    expect(screen.getByText(/Proposed fees \(5% homeowner \/ 10% contractor/)).toBeInTheDocument();
+    expect(screen.getByText(/Proposed fees come from each accepted agreement snapshot/)).toBeInTheDocument();
   });
 });
 
