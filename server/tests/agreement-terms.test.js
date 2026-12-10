@@ -237,6 +237,26 @@ test('contractor can download their own project agreement PDF but others cannot'
   assert.equal(homeownerForbidden.status, 403);
 });
 
+test('agreement PDF routes reject malformed ids with a clean 400', async () => {
+  const homeowner = await createHomeowner({ email: 'ho-badid@test.local' });
+  const contractorPassword = 'TestPassword123!';
+  const contractorUser = await prisma.user.create({
+    data: { email: 'co-badid@test.local', passwordHash: await bcrypt.hash(contractorPassword, 12), role: 'contractor', status: 'active', name: 'Builder' },
+  });
+  await prisma.contractorProfile.create({
+    data: { userId: contractorUser.id, businessName: 'Builder Co', areasServed: ['Chennai'], specialities: ['Kitchen'], yearsWorking: 3, teamSize: 2, verificationLevel: 2, status: 'active', approvalStatus: 'approved', references: [] },
+  });
+  const login = await request(app).post('/api/auth/login').send({ email: 'co-badid@test.local', password: contractorPassword });
+
+  const badHomeowner = await request(app).get('/api/homeowner/agreements/not-a-uuid/pdf').set('Cookie', homeowner.cookies);
+  assert.equal(badHomeowner.status, 400);
+  assert.equal(badHomeowner.body.error, 'Invalid id');
+
+  const badContractor = await request(app).get('/api/contractor/agreements/not-a-uuid/pdf').set('Cookie', login.headers['set-cookie']);
+  assert.equal(badContractor.status, 400);
+  assert.equal(badContractor.body.error, 'Invalid id');
+});
+
 test('contractor is asked to accept platform terms again when the version changes', async () => {
   const contractorPassword = 'TestPassword123!';
   const contractorUser = await prisma.user.create({
