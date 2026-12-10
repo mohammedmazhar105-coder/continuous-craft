@@ -190,13 +190,8 @@ export const decisionSchema = z
     }
   });
 
-export const paymentSchema = z
-  .object({
-    milestoneId: id,
-    amount: z.number().positive(),
-    upiRef: cleanString(120),
-  })
-  .strict();
+// Legacy direct-UPI payment recording schema removed; the supported flow uses
+// admin-recorded funding/release/refund endpoints validated in validation.payments.js.
 
 // ---------------------------------------------------------------------------
 // Phase 4: briefs, scope checks, quotes and agreements
@@ -493,13 +488,7 @@ export const issueResolutionSchema = z
     }
   });
 
-// Legacy payment recording never moves money itself. The homeowner must confirm
-// that the proposed fee terms shown in the UI were disclosed before recording.
-export const paymentRecordSchema = paymentSchema.extend({
-  feeAcknowledged: z.literal(true, {
-    error: 'Confirm the disclosed fee terms before recording a payment',
-  }),
-});
+// Legacy direct-UPI payment recording schema removed; see validation.payments.js.
 
 export const feeCorrectionSchema = z
   .object({

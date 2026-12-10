@@ -5,7 +5,6 @@ import {
   issueResolutionSchema,
   milestoneActionSchema,
   milestoneProofUploadSchema,
-  paymentRecordSchema,
   projectStatusSchema,
 } from '../validation.js';
 import { recordAudit } from './audit.js';
