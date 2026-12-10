@@ -281,6 +281,11 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                   <p className="text-xs text-ink/70">Included scope: {text(pick(agreement, ['scopeSummary', 'includedWork'], '—'))}</p>
                   <p className="text-xs text-ink/70">Exclusions: {text(pick(agreement, ['exclusions'], '—'))}</p>
                   {pick(agreement, ['status'], '') === 'accepted' ? <p className="cc-note">Accepted agreements are immutable here. Any change requires a new version accepted by both parties.</p> : null}
+                  {pick(agreement, ['status'], '') === 'accepted' && agreement?.id ? (
+                    <a className="cc-btn-ghost inline-flex text-xs" href={`/api/homeowner/agreements/${agreement.id}/pdf`}>
+                      Download agreement PDF
+                    </a>
+                  ) : null}
                   <DetailsToggle label="View agreement snapshots" value={{ scope: agreement.scopeSnapshot, quote: agreement.quoteSnapshot, stages: agreement.stageSnapshot }} />
                 </div>
               ) : <div className="cc-empty mt-3">No agreement is recorded for this project.</div>}

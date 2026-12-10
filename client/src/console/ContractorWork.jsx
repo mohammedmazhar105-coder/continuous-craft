@@ -567,6 +567,11 @@ export default function ContractorWork() {
                     version={selectedAgreement.version}
                   />
                 ) : null}
+                {selectedAgreement.status === 'accepted' && selectedAgreement.id ? (
+                  <a className="cc-btn-ghost inline-flex text-xs" href={`/api/contractor/agreements/${selectedAgreement.id}/pdf`}>
+                    Download agreement PDF
+                  </a>
+                ) : null}
                 <details className="rounded-sm border border-line bg-white p-4 text-xs">
                   <summary className="cursor-pointer font-semibold">Scope, quotation and stage snapshots</summary>
                   <pre className="mt-3 max-h-80 overflow-auto rounded bg-limestone/60 p-3 text-[11px]">{JSON.stringify({

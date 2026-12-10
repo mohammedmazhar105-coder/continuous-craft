@@ -15,6 +15,7 @@ import { adminPaymentsRouter } from './routes/adminPayments.js';
 import { contractorProjectsRouter } from './routes/contractorProjects.js';
 import { contractorTermsRouter } from './routes/contractorTerms.js';
 import { homeownerAgreementPdfRouter } from './routes/homeownerAgreementPdf.js';
+import { contractorAgreementPdfRouter } from './routes/contractorAgreementPdf.js';
 import { homeownerWorkRouter } from './routes/homeownerWork.js';
 import { publicRouter } from './routes/public.js';
 import { homeownerPhase67Router } from './routes/homeownerPhase67.js';
@@ -75,6 +76,7 @@ export function createApp() {
   app.use('/api/homeowner', homeownerRouter);
   app.use('/api/homeowner', homeownerWorkRouter);
   app.use('/api/homeowner', homeownerAgreementPdfRouter);
+  app.use('/api/contractor', contractorAgreementPdfRouter);
   app.use('/api/public', publicRouter);
   app.use('/api/homeowner', homeownerPhase67Router);
   app.use('/api/contractor', contractorPhase67Router);

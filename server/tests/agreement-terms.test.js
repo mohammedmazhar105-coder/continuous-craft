@@ -133,3 +133,82 @@ test('homeowner can download accepted agreement PDF and contractor can accept pl
   const forbidden = await request(app).get(`/api/homeowner/agreements/${agreement.id}/pdf`).set('Cookie', other.cookies);
   assert.equal(forbidden.status, 404);
 });
+
+test('contractor can download their own project agreement PDF but others cannot', async () => {
+  const homeowner = await createHomeowner({ email: 'ho-pdf@test.local' });
+
+  const contractorPassword = 'TestPassword123!';
+  const contractorUser = await prisma.user.create({
+    data: { email: 'co-pdf@test.local', passwordHash: await bcrypt.hash(contractorPassword, 12), role: 'contractor', status: 'active', name: 'Builder' },
+  });
+  const contractorProfile = await prisma.contractorProfile.create({
+    data: {
+      userId: contractorUser.id,
+      businessName: 'Builder Co',
+      areasServed: ['Chennai'],
+      specialities: ['Kitchen'],
+      yearsWorking: 3,
+      teamSize: 2,
+      verificationLevel: 2,
+      status: 'active',
+      approvalStatus: 'approved',
+      references: [],
+    },
+  });
+  const contractorLogin = await request(app).post('/api/auth/login').send({ email: 'co-pdf@test.local', password: contractorPassword });
+  assert.equal(contractorLogin.status, 200);
+  const contractorCookies = contractorLogin.headers['set-cookie'];
+
+  const brief = await prisma.brief.create({ data: { homeownerId: homeowner.user.id, title: 'PDF brief', status: 'open', budgetMin: 0, budgetMax: 1000 } });
+  const quote = await prisma.quote.create({ data: { briefId: brief.id, contractorId: contractorProfile.id, approvalStatus: 'approved', amount: 1000, labourCost: 500, materialCost: 500, scope: 's', lineItems: [], proposedStages: [{name:'Stage 1',amount:1000,sequence:1}], exclusions: [], validUntil: new Date('2030-01-01') } });
+  const agreement = await prisma.agreement.create({
+    data: {
+      briefId: brief.id,
+      quoteId: quote.id,
+      homeownerId: homeowner.user.id,
+      contractorId: contractorUser.id,
+      status: 'accepted',
+      version: 1,
+      agreedAmount: 1000,
+      timeline: '2 weeks',
+      scopeSnapshot: { includedWork: ['Kitchen'] },
+      stageSnapshot: [{ name: 'Stage 1', amount: 1000, sequence: 1 }],
+      homeownerFeeRate: 0,
+      contractorFeeRate: 0.1,
+      feeTerms: 'No platform fee applies to the homeowner.',
+      paymentTerms: 'Paid to Continuous Craft.',
+      cancellationConditions: 'Test',
+      issueResolution: 'Test',
+      homeownerAcceptedAt: new Date(),
+      contractorAcceptedAt: new Date(),
+      acceptedAt: new Date(),
+    },
+  });
+
+  const pdf = await request(app)
+    .get(`/api/contractor/agreements/${agreement.id}/pdf`)
+    .set('Cookie', contractorCookies)
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+  assert.equal(pdf.status, 200);
+  assert.match(String(pdf.headers['content-type']), /application\/pdf/);
+  assert.equal(pdf.body.slice(0, 4).toString(), '%PDF');
+
+  const otherContractorUser = await prisma.user.create({
+    data: { email: 'co-other@test.local', passwordHash: await bcrypt.hash(contractorPassword, 12), role: 'contractor', status: 'active', name: 'Other Builder' },
+  });
+  await prisma.contractorProfile.create({
+    data: { userId: otherContractorUser.id, businessName: 'Other Co', areasServed: ['Chennai'], specialities: ['Bath'], yearsWorking: 2, teamSize: 1, verificationLevel: 1, status: 'active', approvalStatus: 'approved', references: [] },
+  });
+  const otherLogin = await request(app).post('/api/auth/login').send({ email: 'co-other@test.local', password: contractorPassword });
+  const otherForbidden = await request(app).get(`/api/contractor/agreements/${agreement.id}/pdf`).set('Cookie', otherLogin.headers['set-cookie']);
+  assert.equal(otherForbidden.status, 404);
+
+  const otherHomeowner = await createHomeowner({ email: 'ho-other-pdf@test.local' });
+  const homeownerForbidden = await request(app).get(`/api/contractor/agreements/${agreement.id}/pdf`).set('Cookie', otherHomeowner.cookies);
+  assert.equal(homeownerForbidden.status, 403);
+});
