@@ -117,13 +117,18 @@ export function createApp() {
             : Object.values(target || {}).flat().map(String);
         const uniqueTargetText = [...fields, String(error?.message || '')].join(' ').toLowerCase();
         const isUpiDuplicate = uniqueTargetText.includes('upiref');
+        const isLedgerDuplicate =
+          uniqueTargetText.includes('payment_ledger_one_') ||
+          (uniqueTargetText.includes('milestoneid') && uniqueTargetText.includes('payment_ledger'));
         const isMilestonePayment = uniqueTargetText.includes('milestoneid');
         return res.status(409).json({
-          error: isMilestonePayment
-            ? 'A payment has already been recorded for this milestone'
-            : isUpiDuplicate
-              ? 'This UPI reference has already been recorded'
-              : 'Unable to complete request',
+          error: isLedgerDuplicate
+            ? 'This money event has already been recorded for this milestone'
+            : isMilestonePayment
+              ? 'A payment has already been recorded for this milestone'
+              : isUpiDuplicate
+                ? 'This UPI reference has already been recorded'
+                : 'Unable to complete request',
         });
       }
       if (error.code === 'P2025') {

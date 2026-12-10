@@ -695,20 +695,67 @@ describe('company-collected milestone flow', () => {
   test('ledger enforces one funding, release and refund event per milestone', async () => {
     const fixture = await paymentFixture();
     const milestone = fixture.milestones[0];
-    await fundFirst(fixture, 150000);
 
-    await assert.rejects(
-      () =>
-        prisma.paymentLedgerEntry.create({
-          data: {
-            projectId: fixture.project.id,
-            milestoneId: milestone.id,
-            type: 'homeowner_funding',
-            amount: 150000,
-            recordedById: fixture.admin.user.id,
-          },
-        }),
-      /unique|constraint/i
+    // Funding: duplicate attempts (concurrent) fail cleanly with 409.
+    const fundPayload = { amount: 150000, reference: 'BANK-001', note: 'Received in company account' };
+    const [fundA, fundB] = await Promise.all([
+      request(app).post(`/api/admin/milestones/${milestone.id}/fund`).set('Cookie', fixture.admin.cookies).send(fundPayload),
+      request(app).post(`/api/admin/milestones/${milestone.id}/fund`).set('Cookie', fixture.admin.cookies).send({ ...fundPayload, reference: 'BANK-001B' }),
+    ]);
+    const fundStatuses = [fundA.status, fundB.status].sort();
+    assert.deepEqual(fundStatuses, [201, 409], `fund statuses: ${JSON.stringify(fundStatuses)} ${fundA.body?.error || ''} ${fundB.body?.error || ''}`);
+    const fundErr = [fundA, fundB].find((r) => r.status === 409);
+    assert.equal(typeof fundErr.body.error, 'string');
+    assert.ok(fundErr.body.error.length > 0);
+
+    // Release: advance to approved, then duplicate release attempts fail cleanly.
+    expect(
+      await contractorPost(fixture, `/milestones/${milestone.id}/start`, { reason: 'Starting' }),
+      200
     );
+    expect(
+      await request(app)
+        .post(`/api/contractor/milestones/${milestone.id}/proof`)
+        .set('Cookie', fixture.contractor.cookies)
+        .field('caption', 'Completed stage')
+        .attach('photo', tinyPng, { filename: 'stage.png', contentType: 'image/png' }),
+      201
+    );
+    expect(
+      await contractorPost(fixture, `/milestones/${milestone.id}/submit`, { reason: 'Completed to scope' }),
+      200
+    );
+    expect(
+      await homeownerPost(fixture, `/milestones/${milestone.id}/approve`, { reason: 'Matches the agreed scope' }),
+      200
+    );
+    const releasePayload = { amount: 135000, reference: 'BANK-REL-001', note: 'Released after approval' };
+    const [relA, relB] = await Promise.all([
+      request(app).post(`/api/admin/milestones/${milestone.id}/release`).set('Cookie', fixture.admin.cookies).send(releasePayload),
+      request(app).post(`/api/admin/milestones/${milestone.id}/release`).set('Cookie', fixture.admin.cookies).send({ ...releasePayload, reference: 'BANK-REL-001B' }),
+    ]);
+    const relStatuses = [relA.status, relB.status].sort();
+    assert.deepEqual(relStatuses, [201, 409], `release statuses: ${JSON.stringify(relStatuses)} ${relA.body?.error || ''} ${relB.body?.error || ''}`);
+    const relErr = [relA, relB].find((r) => r.status === 409);
+    assert.equal(typeof relErr.body.error, 'string');
+    assert.ok(relErr.body.error.length > 0);
+
+    // Refund: separate funded milestone, duplicate refund attempts fail cleanly.
+    const refundMilestone = fixture.milestones[1];
+    await adminPost(fixture, `/milestones/${refundMilestone.id}/fund`, {
+      amount: 100000,
+      reference: 'BANK-002',
+      note: 'Received in company account',
+    });
+    const refundPayload = { amount: 100000, reference: 'BANK-REF-001', note: 'Refunded' };
+    const [refA, refB] = await Promise.all([
+      request(app).post(`/api/admin/milestones/${refundMilestone.id}/refund`).set('Cookie', fixture.admin.cookies).send(refundPayload),
+      request(app).post(`/api/admin/milestones/${refundMilestone.id}/refund`).set('Cookie', fixture.admin.cookies).send({ ...refundPayload, reference: 'BANK-REF-001B' }),
+    ]);
+    const refStatuses = [refA.status, refB.status].sort();
+    assert.deepEqual(refStatuses, [201, 409], `refund statuses: ${JSON.stringify(refStatuses)} ${refA.body?.error || ''} ${refB.body?.error || ''}`);
+    const refErr = [refA, refB].find((r) => r.status === 409);
+    assert.equal(typeof refErr.body.error, 'string');
+    assert.ok(refErr.body.error.length > 0);
   });
 });
