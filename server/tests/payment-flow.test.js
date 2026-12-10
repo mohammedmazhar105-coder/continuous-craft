@@ -613,21 +613,39 @@ describe('company-collected milestone flow', () => {
     );
   });
 
-  test('project cannot be cancelled or completed while funded work is unfinished', async () => {
+  test('project cannot be cancelled directly while funded work is unsettled', async () => {
     const fixture = await paymentFixture();
     await fundFirst(fixture, 150000);
 
-    for (const status of ['cancelled', 'completed']) {
-      const blocked = expect(
-        await adminPost(fixture, `/projects/${fixture.project.id}/status`, { status }),
-        409
-      );
-      assert.match(blocked.error, /settlement/i);
-    }
+    const blocked = expect(
+      await adminPost(fixture, `/projects/${fixture.project.id}/status`, { status: 'cancelled' }),
+      409
+    );
+    assert.match(blocked.error, /cancellation settlement panel/i);
     assert.equal(
       (await prisma.project.findUnique({ where: { id: fixture.project.id } })).status,
       'active'
     );
+  });
+
+  test('project cannot be completed unless every milestone is finished', async () => {
+    const fixture = await paymentFixture();
+    // milestone 1 funded but not finished; milestone 2 not funded yet
+    await fundFirst(fixture, 150000);
+
+    const blockedFunded = expect(
+      await adminPost(fixture, `/projects/${fixture.project.id}/status`, { status: 'completed' }),
+      409
+    );
+    assert.match(blockedFunded.error, /every milestone|still/i);
+
+    // Even without funding, an unfinished milestone blocks completion.
+    const unfunded = await paymentFixture({ prefix: 'completion-unfunded' });
+    const blockedUnfunded = expect(
+      await adminPost(unfunded, `/projects/${unfunded.project.id}/status`, { status: 'completed' }),
+      409
+    );
+    assert.match(blockedUnfunded.error, /every milestone|still/i);
   });
 
   test('refund closes an open issue on the same milestone', async () => {

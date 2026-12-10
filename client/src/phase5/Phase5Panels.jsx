@@ -434,6 +434,24 @@ export function ContractorProjects() {
   );
 }
 
+const TERMINAL_MILESTONE_STATUSES = new Set(['released', 'refunded', 'partially_settled', 'paid']);
+
+function projectStatusOptions(project) {
+  const milestones = Array.isArray(project?.milestones) ? project.milestones : [];
+  const hasMilestones = milestones.length > 0;
+  const hasUnsettledFunded = milestones.some((milestone) =>
+    Boolean(milestone?.fundedAt) && !TERMINAL_MILESTONE_STATUSES.has(String(milestone?.status || ''))
+  );
+  const allFinished = hasMilestones && milestones.every((milestone) => TERMINAL_MILESTONE_STATUSES.has(String(milestone?.status || '')));
+  return {
+    hasMilestones,
+    hasUnsettledFunded,
+    allFinished,
+    cancelDisabled: hasUnsettledFunded,
+    completeDisabled: !allFinished,
+  };
+}
+
 export function AdminProjects() {
   const [projects, setProjects] = useState([]);
   const [issues, setIssues] = useState([]);
@@ -483,7 +501,13 @@ export function AdminProjects() {
         <h2 className="font-display text-xl">Projects</h2>
         <div className="mt-4 space-y-4">
           {projects.length === 0 ? <EmptyState>No projects yet.</EmptyState> : null}
-          {projects.map((project) => (
+          {projects.map((project) => {
+            const options = projectStatusOptions(project);
+            const selectedStatus = statuses[project.id] || 'active';
+            const selectedBlocked =
+              (selectedStatus === 'cancelled' && options.cancelDisabled) ||
+              (selectedStatus === 'completed' && options.completeDisabled);
+            return (
             <div key={project.id} className="rounded-sm border border-line p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <ProjectTitle project={project} />
@@ -496,7 +520,7 @@ export function AdminProjects() {
                   run(
                     () =>
                       apiJson(`/admin/projects/${project.id}/status`, 'POST', {
-                        status: statuses[project.id] || 'active',
+                        status: selectedStatus,
                         reason: 'Administrator status update',
                       }),
                     'Project status updated.'
@@ -506,17 +530,33 @@ export function AdminProjects() {
                 <select
                   aria-label={`Status for project ${project.title || project.id}`}
                   className="cc-input"
-                  value={statuses[project.id] || 'active'}
+                  value={selectedStatus}
                   onChange={(event) => setStatuses({ ...statuses, [project.id]: event.target.value })}
                 >
-                  {['planning', 'active', 'paused', 'completed', 'cancelled'].map((status) => (
-                    <option key={status} value={status}>{status.replaceAll('_', ' ')}</option>
-                  ))}
+                  {['planning', 'active', 'paused', 'completed', 'cancelled'].map((status) => {
+                    const disabled =
+                      (status === 'cancelled' && options.cancelDisabled) ||
+                      (status === 'completed' && options.completeDisabled);
+                    const label =
+                      status === 'cancelled' && options.cancelDisabled
+                        ? 'cancelled (use cancellation settlement)'
+                        : status === 'completed' && options.completeDisabled
+                          ? 'completed (all milestones must be finished)'
+                          : status.replaceAll('_', ' ');
+                    return <option key={status} value={status} disabled={disabled}>{label}</option>;
+                  })}
                 </select>
-                <button className="cc-btn-ghost text-xs" type="submit">Update status</button>
+                <button className="cc-btn-ghost text-xs" disabled={selectedBlocked} type="submit">Update status</button>
               </form>
+              {options.cancelDisabled ? (
+                <p className="mt-2 text-xs text-ink/70">This project has funded milestones that are not settled. Use the cancellation settlement panel to record release/refund before cancelling.</p>
+              ) : null}
+              {options.completeDisabled ? (
+                <p className="mt-1 text-xs text-ink/70">Mark completed only after every milestone is finished (released, refunded, partially settled, or paid).</p>
+              ) : null}
             </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

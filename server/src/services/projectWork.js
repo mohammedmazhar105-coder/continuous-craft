@@ -130,8 +130,8 @@ export async function updateProjectStatus(actor, projectId, input) {
     if (!project) fail('Project not found', 404);
     if (project.status === data.status) fail('Project is already in this status', 409);
 
-    if (['cancelled', 'completed'].includes(data.status)) {
-      const unfinished = await tx.milestone.findFirst({
+    if (data.status === 'cancelled') {
+      const unsettledFunded = await tx.milestone.findFirst({
         where: {
           projectId,
           status: { notIn: TERMINAL_MILESTONE_STATUSES },
@@ -139,9 +139,22 @@ export async function updateProjectStatus(actor, projectId, input) {
         },
         select: { title: true },
       });
+      if (unsettledFunded) {
+        fail(
+          `Cannot cancel this project directly while funded milestones are not settled ("${unsettledFunded.title}"). Use the cancellation settlement panel to record release/refund before cancelling.`,
+          409
+        );
+      }
+    }
+
+    if (data.status === 'completed') {
+      const unfinished = await tx.milestone.findFirst({
+        where: { projectId, status: { notIn: TERMINAL_MILESTONE_STATUSES } },
+        select: { title: true, status: true },
+      });
       if (unfinished) {
         fail(
-          `Cannot mark this project ${data.status} while funded milestones are unfinished ("${unfinished.title}"). Use cancellation settlement to release and refund them first.`,
+          `Cannot mark this project completed while milestone "${unfinished.title}" is still ${String(unfinished.status).replaceAll('_', ' ')}.`,
           409
         );
       }
