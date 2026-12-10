@@ -25,7 +25,7 @@ This scorecard distinguishes automated evidence from manual/professional evidenc
 | Browser/accessibility | PASS (available browsers) | Chrome 158 role journeys, Edge 158 DOM smoke; mobile emulation no overflow; Lighthouse snapshot 100 accessibility/BP/SEO; no Safari/Firefox/physical devices |
 | Monitoring and incident readiness | BLOCKED | Documented thresholds and procedure; no stack, alerts or assigned contacts |
 | Production infrastructure | BLOCKED | Design only; no TLS, proxy, private DB, secret manager or storage volume provisioned |
-| Privacy/legal/commercial | BLOCKED | Checklists open; 5% homeowner / 10% contractor fees need commercial and CA/legal validation; no escrow wording |
+| Privacy/legal/commercial | BLOCKED | Checklists open; 5% homeowner / 10% contractor fees need commercial and CA/legal validation; no unsafe payment wording |
 | Deploy/rollback | BLOCKED | Pack written; no deployment target, approval or rehearsal |
 | Git-based diff review | PARTIAL | Local Git repository exists with a Phase 9 root commit and no remotes; release diff and Phase 10 evidence must be reviewed at the gate |
 
@@ -57,7 +57,7 @@ This scorecard distinguishes automated evidence from manual/professional evidenc
 - No Safari, Firefox, physical-device or screen-reader-user testing.
 - No professional penetration test or legal/tax advice.
 - No deployment, publish, purchase, Git push, remote setup or production-data change. Local Git commits exist.
-- No claim that the platform holds, guards, escrows or releases money; it records direct UPI references only.
+- No claim that the platform moves money automatically; the Continuous Craft team records company-collected funding, release, fee and refund entries, and the 3-day window routes to staff review without auto-approving.
 
 ## Evidence index
 

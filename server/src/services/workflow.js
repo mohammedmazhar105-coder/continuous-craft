@@ -22,7 +22,7 @@ export function buildFeeTerms(homeownerFeeRate, contractorFeeRate) {
 
 export const AGREEMENT_TERMS = {
   paymentTerms:
-    'Payments are made directly to the contractor by UPI, stage by stage. Continuous Craft does not hold, pool or intermediate funds.',
+    'The homeowner pays Continuous Craft for each milestone before the contractor starts it. The Continuous Craft team records each payment; no automatic collection is claimed. After the homeowner approves the completed work, Continuous Craft releases the milestone amount to the contractor minus the agreed contractor fee. If there is no reply within 3 days, the Continuous Craft team reviews it and nothing is approved automatically. If the project is cancelled midway, completed work is paid to the contractor at the agreed rate and the rest is refunded to the homeowner.',
   get feeTerms() {
     return buildFeeTerms(0.05, 0.1);
   },

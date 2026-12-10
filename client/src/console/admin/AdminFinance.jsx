@@ -237,7 +237,7 @@ export default function AdminFinance() {
         );
       }} />
 
-      <Panel title="Cancellation settlement" description="Preview the completed-work split for every funded milestone in the project before saving. The app shows refund/payout before recording." loading={queues.loading} error={queues.error} empty={settlementGroups.length === 0} emptyMessage="No funded milestones available for settlement.">
+      <Panel title="Cancellation settlement" description="Preview the completed-work split for every funded milestone in the project before saving. The app shows the refund and release amounts before recording." loading={queues.loading} error={queues.error} empty={settlementGroups.length === 0} emptyMessage="No funded milestones available for settlement.">
         {settlementGroups.length === 0 ? null : (
           <ul className="mt-4 space-y-3">
             {settlementGroups.map((group) => {

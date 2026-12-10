@@ -577,8 +577,9 @@ describe('quote selection and agreements', () => {
     assert.equal(accepted.homeownerFeeRate, 0);
     assert.equal(accepted.contractorFeeRate, 0.1);
     assert.ok(accepted.acceptedAt);
-    assert.ok(accepted.paymentTerms.includes('directly'));
-    assert.ok(accepted.paymentTerms.includes('does not hold'));
+    assert.ok(accepted.paymentTerms.includes('pays Continuous Craft'));
+    assert.ok(accepted.paymentTerms.includes('releases the milestone amount'));
+    assert.ok(accepted.paymentTerms.includes('cancelled midway'));
     assert.ok(accepted.feeTerms.includes('proposed'));
 
     const project = await prisma.project.findUnique({ where: { quoteId: firstQuote.id } });

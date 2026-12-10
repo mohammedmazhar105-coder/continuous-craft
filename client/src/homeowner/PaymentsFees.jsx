@@ -99,7 +99,7 @@ export default function PaymentsFeesPanel() {
           )}
         </Panel>
       </div>
-      <p className="cc-note">Fees are proposed business terms from each accepted agreement snapshot (rates may differ by agreement). There is no escrow and no automatic settlement.</p>
+      <p className="cc-note">Fees are proposed business terms from each accepted agreement snapshot (rates may differ by agreement). There is no third-party fund-holding provider and no automatic settlement.</p>
     </div>
   );
 }

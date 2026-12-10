@@ -26,7 +26,7 @@ React/Vite client and Node/Express API for a milestone-based interior marketplac
 - Selecting a quote generates a written agreement containing snapshots of the scope, quote, package and stage plan. Statuses: `draft`, `awaiting_homeowner`, `awaiting_contractor`, `accepted`, `cancelled`.
 - The project and its milestones are created only when **both** parties accept. Accepted agreements are immutable (application logic plus a PostgreSQL trigger). Amendments create a new version that requires both acceptances again.
 - Platform fee rates live in one shared setting. The current defaults are 0% for homeowners and 10% for contractors; every accepted agreement snapshots both rates. Homeowner-facing fee text is hidden while the homeowner rate is 0.
-- Milestone payments are collected by Continuous Craft and recorded by an admin. There is no payment gateway, no automatic money movement and no escrow provider; see **Payments wording** below.
+- Milestone payments are collected by Continuous Craft and recorded by an admin. There is no payment gateway, no automatic money movement and no third-party fund-holding provider; see **Payments wording** below.
 - Multi-record changes use Prisma transactions; sensitive actions write audit and status-history entries.
 
 ### Phase 5 — project delivery, proof, issues and company-collected funding
@@ -172,7 +172,7 @@ The client pins Rollup to its WebAssembly build (`npm:@rollup/wasm-node`) becaus
 - Milestone proof is stored in `private-uploads`, has no public URL, and is served only through authorized project-party download routes. Proof DTOs omit storage paths.
 - JWT identity is revalidated against the user record on every authenticated request; suspending an account invalidates existing sessions. Admin routes require an active admin token, and admin actions that can affect money, identity documents or account status are audited.
 - Phase 6 reads are owner- or participant-scoped: another homeowner's project, payment, fee, notification, message thread or review is not visible. Public reviews expose only `published` rows and derived counts.
-- Contractor payment views are read-only. They never update the append-only ledger or legacy records, move money, or enable escrow.
+- Contractor payment views are read-only. They never update the append-only ledger or legacy records, move money, or enable third-party fund movement.
 - An open or in-progress issue freezes the affected milestone: submission, approval and release are rejected until an admin records a resolution/decision.
 - Audit logs and status history are append-only through database triggers. Reports distinguish agreement amounts, recorded money events and confirmed-collected amounts; fee totals are never represented as verified revenue without confirmation.
 
@@ -206,7 +206,7 @@ The Phase 6/7 migration is `20261125140000_phase67`. It only adds tables, column
 ## Limitations
 
 - Authentication is password-based with local JWT cookies; there is no OTP or external identity provider.
-- There is no payment gateway, escrow provider or payout API. Money movement is manual: an admin records funding received, release to the contractor, refunds and cancellation settlements in the append-only ledger. Webhooks, automatic reconciliation, contractor KYC and tax invoicing are not implemented.
+- There is no payment gateway, third-party fund-holding provider or automatic release API. Money movement is manual: an admin records funding received, release to the contractor, refunds and cancellation settlements in the append-only ledger. Webhooks, automatic reconciliation, contractor KYC and tax invoicing are not implemented.
 - Notifications are internal to the application only. No email, SMS, WhatsApp, push provider or OTP login is configured. Fee defaults are 0% for homeowners and 10% for contractors, both configurable in one shared setting and snapshotted per accepted agreement. Commercial and legal validation is still required before any fee can be treated as an approved charge.
 - Uploaded files use the local filesystem; configure a persistent volume for any real deployment.
 - This repository is source code only. No deployment, production infrastructure or payment provider has been configured or enabled.

@@ -54,7 +54,7 @@ The remaining pre-existing suites also passed unchanged in behaviour: permission
 
 - `git status --short` shows no `package.json` or lockfile modification and no Git remote configuration change.
 - No deployment, production migration, production data change, provider contact, purchase, payment integration, push or publish occurred.
-- The application architecture and business rules remain React/Vite + Express + PostgreSQL/Prisma 7, direct-UPI recording, append-only financial records and the existing role model.
+- The application architecture and business rules remain React/Vite + Express + PostgreSQL/Prisma 7, company-collected payment recording, append-only financial records and the existing role model.
 
 ## 6. Conclusion
 

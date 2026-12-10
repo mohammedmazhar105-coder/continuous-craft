@@ -65,7 +65,7 @@ All boxes must be checked by the named owner before any production change. This 
 
 - No rollback step may delete or rewrite user records unless an approved incident decision explicitly requires it.
 - Append-only audit/status history must not be edited to “clean up” a failed deploy.
-- Payment and fee records are references only; the platform does not hold, move, guard or release money.
+- Funding, release, fee and refund entries are appended to the ledger; the Continuous Craft team records them manually and no payment gateway or automatic movement is connected.
 - No private identity-proof path may appear in a public URL, third-party monitor, analytics payload or screenshot shared outside the authorized team.
 
 ## Current gap

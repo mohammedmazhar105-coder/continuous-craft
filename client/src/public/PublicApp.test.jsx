@@ -20,6 +20,13 @@ describe('public payment wording', () => {
     expect(screen.queryByText(/Contractor Payout Portal/)).not.toBeInTheDocument();
     expect(screen.getByText(/Pay for interiors in stages/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Milestone payments are recorded by Continuous Craft/i).length).toBeGreaterThan(0);
+    // The current flow is company-collected, not a direct UPI payment to the contractor.
+    expect(screen.queryByText(/Pay by UPI/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Pay the contractor directly/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/No intermediary/i)).not.toBeInTheDocument();
+    expect(screen.getAllByText(/Pay Continuous Craft/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Recorded by our team/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/nothing is approved automatically/i)).toBeInTheDocument();
   });
 });
 

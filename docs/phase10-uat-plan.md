@@ -61,7 +61,7 @@
 | Follow project milestones | `H-07` | Tracker and stored project data |
 | Review evidence | `H-07` | Authorized proof route only |
 | Approve or raise an issue | `H-07`, `H-13` | Approval/history and issue freeze |
-| Record direct payment details | `H-08`, `H-09` | Matching amount, duplicate UPI rejection, report labels |
+| Record company-collected payment details | `H-08`, `H-09` | Funding and release records, fee snapshot, report labels |
 | Submit a review when eligible | `H-12` | Eligibility, pending moderation, immutability after publication |
 | Cross-cutting | `H-11`, `H-14`, `H-15` | Messaging/notifications, permission boundary, responsive/keyboard pass |
 
@@ -94,7 +94,7 @@
 | Review moderation and audit logs | `A-09`, `A-11` | Review publication and append-only logs |
 | Confirm permission boundaries | `A-12`, `A-13` | Wrong-role denial and proposed-fee wording |
 
-**Gap to close before execution:** the current programmes are capability-based. A separate **multi-party journey run sheet** is needed so one brief is followed through scope → invitations → competing quotes → dual acceptance → proof → approval → direct UPI record → issue/review across all 11 participants. See section 6.
+**Gap to close before execution:** the current programmes are capability-based. A separate **multi-party journey run sheet** is needed so one brief is followed through scope → invitations → competing quotes → dual acceptance → proof → approval → company-collected funding record → issue/review across all 11 participants. See section 6.
 
 ## 5. Practical UAT register schema
 
@@ -164,7 +164,7 @@ Additional required columns: `Execution ID`, `Participant code`, `Journey ID/ste
 
 - Real homeowners will trust admin-verified independent contractors without a guarantee of work quality.
 - Contractors will accept milestone-based approval and admin dispute decisions.
-- Direct UPI reference recording is sufficient evidence for version 1.
+- Manual recording of company-collected funding and release is sufficient evidence for version 1.
 - Participants will agree to synthetic-only data and no live payments.
 - Five per role plus one admin is sufficient for a controlled first pilot; this needs a user decision and observed defect saturation.
 

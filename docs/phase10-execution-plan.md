@@ -22,7 +22,7 @@ Final local evidence is 120/120 server tests, 24/24 client tests and a successfu
 
 ## 1. Objective and boundary
 
-The objective is a safe, controlled first launch of a marketplace where homeowners and independent contractors work from written scopes, quotations, agreements and milestone evidence, with **direct payments to contractors**. Continuous Craft does not hold customer money and is not escrow.
+The objective is a safe, controlled first launch of a marketplace where homeowners and independent contractors work from written scopes, quotations, agreements and milestone evidence, with **milestone payments collected by Continuous Craft and recorded manually by the team**. There is no payment gateway and no automatic money movement.
 
 Phase 10 must not become another development cycle. Only changes required to close a verified launch blocker should proceed, and each security-critical, irreversible or externally visible change requires explicit approval.
 
@@ -46,7 +46,7 @@ No application code, provider, participant, production data, Git remote or deplo
 | Stack | React/Vite static client; single Node/Express API; PostgreSQL via Prisma 7; 6 migrations including the Phase 10A security tables. | Suitable for a simple controlled launch; no rewrite required. |
 | Same-origin design | Client calls relative `/api` and `/uploads`; cookies are host-only; CSRF uses readable double-submit cookie. | Preserve one browser origin in production. Cross-subdomain splitting would require code changes. |
 | Auth/session | bcrypt cost 12; JWT in `HttpOnly`/`SameSite=Lax`/secure-in-prod cookie, 8h; DB revalidated every request; suspended users 403. | Good baseline; residual gaps in revocation, algorithm pinning and secret policy. |
-| Business workflows | Briefs, scopes, quotes, dual-acceptance agreements, milestones, private proof, issues, direct UPI recording, append-only fees/audits are implemented. | Feature-complete for a pilot; legal/commercial and manual acceptance still absent. |
+| Business workflows | Briefs, scopes, quotes, dual-acceptance agreements, milestones, private proof, issues, company-collected payment recording, append-only fees/audits are implemented. | Feature-complete for a pilot; legal/commercial and manual acceptance still absent. |
 | Uploads | JPG/PNG/WebP ≤5 MB, Sharp re-encode to WebP; private proofs served only through role-authorized routes. | Local filesystem needs persistent encrypted volume and backup; direct-path tests required on real host. |
 | Operations | CI/deploy/ops files are local scaffolding; infrastructure, monitoring, on-call, backups/PITR and rehearsal are not operational. | Operations layer is the largest gap; engineering alone cannot close it. |
 | Evidence | Phase 9 local tests/audits/restores are green; hosted CI, UAT, professional approvals and production evidence are missing. | Automated evidence is not sufficient for launch. |
@@ -182,8 +182,8 @@ See `docs/phase10-legal-approval-register.md`. Summary:
 
 - 5% and 10% remain proposed agreement values, not approved charges.
 - Live payment recording reads accepted agreement rates; a legacy helper still hardcodes rates and must be reconciled before approval evidence is cited.
-- Required decisions: fee acceptance/calculation/disclosure/consent, GST/invoicing/TDS, refunds/cancellations, privacy/retention/breach, homeowner and contractor terms, dispute authority, liability limits, payment responsibilities, review moderation and no-escrow wording.
-- No fee activation, advertising, collection, payment integration or escrow wording before signed professional approval.
+- Required decisions: fee acceptance/calculation/disclosure/consent, GST/invoicing/TDS, refunds/cancellations, privacy/retention/breach, homeowner and contractor terms, dispute authority, liability limits, payment responsibilities, review moderation and approved payment wording.
+- No fee activation, advertising, collection, payment integration or unapproved payment wording before signed professional approval.
 
 **Classification:** OpenCode drafts question pack; User appoints reviewers and supplies business facts; Professional issues opinions and approved wording.
 
@@ -247,9 +247,9 @@ No physical-device, Safari, Firefox or screen-reader result may be marked PASS w
 |---|---|---|---|
 | Will homeowners trust independent contractors through this platform? | Approval is admin-controlled over submitted data; no guarantee of quality | Real homeowner interviews/UAT, trust objections, pilot conversion | Participant + User |
 | Will contractors accept milestone-based work? | Homeowner approval controls progress; admin resolves disputes | Contractor UAT feedback and repeated usage | Participant |
-| Is direct UPI recording sufficient for v1? | No gateway verification or automated settlement exists | User comprehension, dispute cases, reconciliation evidence | Participant + Professional |
+| Is manual recording of company-collected payments sufficient for v1? | No gateway verification or automatic settlement exists | User comprehension, dispute cases, reconciliation evidence | Participant + Professional |
 | Are 5%/10% realistic? | No market or collectability evidence | Commercial decision, willingness-to-pay evidence | User + Professional |
-| What stops bypass? | Money moves outside the platform; only a reference is stored | Value evidence: verification, scope record, proof, dispute support, fee disclosure | User + Participant |
+| What stops bypass? | Payments are recorded manually; no payment gateway is integrated | Value evidence: verification, scope record, proof, dispute support, fee disclosure | User + Participant |
 | What drives contractor retention? | No incentive/retention mechanism exists beyond verification, saved contractors, payment confirmation and reviews | Repeat-use evidence and contractor interviews | Participant + User |
 | What is the smallest viable controlled launch? | Operations and legal gates are unclosed | Written pilot scope: limited category/geography, small roster, manual reconciliation, no public marketing, no fee collection until approved | User |
 
@@ -325,7 +325,7 @@ Estimates only; not quotes or commitments.
 - No production infrastructure, monitoring, on-call, backup automation, PITR or DR rehearsal is operational.
 - No hosted CI run, staging deployment, production deployment or rollback rehearsal occurred.
 - No Git remote, push, publish, purchase, provider contact or production-data change occurred.
-- No fee is approved, advertised or collected; no escrow or money-holding claim is made.
+- No fee is approved, advertised or collected; no automatic money-movement claim is made.
 - No Safari, Firefox, physical-device or screen-reader-user testing passed.
 
 ## 18. Final gate statement

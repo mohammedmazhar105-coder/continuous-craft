@@ -8,7 +8,7 @@
 ## 1. Boundary preserved
 
 - React/Vite static client, Express API and PostgreSQL/Prisma 7 remain unchanged in architecture.
-- Direct-UPI recording, append-only financial records, approval workflow and existing role permissions were not changed.
+- Payment recording, append-only financial records, approval workflow and existing role permissions were not changed.
 - No production environment, provider, participant, Git remote, package version or live data was touched.
 - A verified local development backup was taken before the forward-only migration:
   - `C:\Users\fa479\AppData\Local\Temp\opencode\cc-phase10a-pre-migration-20261127-212717.dump`

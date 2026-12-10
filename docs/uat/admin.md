@@ -19,7 +19,7 @@
 | CC-UAT-A-10 | Settings allowlist | Change supported settings; attempt an unsupported key | Allowlisted values persist with before/after audit; unsupported key is rejected; secrets/environment are never exposed | ______ | NOT EXECUTED | ______ | ______ | ______ |
 | CC-UAT-A-11 | Audit and history | Inspect audit log and status history for actions from A-02 to A-10 | Entries are append-only, actor/time/entity recorded; attempts to update/delete via API are rejected | ______ | NOT EXECUTED | ______ | ______ | ______ |
 | CC-UAT-A-12 | Role boundary | Use homeowner/contractor cookies on admin routes; use admin cookie on homeowner-only routes | Admin routes require admin; role-specific routes reject wrong roles without leaking data | ______ | NOT EXECUTED | ______ | ______ | ______ |
-| CC-UAT-A-13 | Fee/commercial disclosure | Review public profile, quote, agreement and admin reports for 5%/10% wording | Wording is consistently "proposed"; no escrow or money-holding claim; commercial/CA approval status is separately recorded | ______ | NOT EXECUTED | ______ | ______ | ______ |
+| CC-UAT-A-13 | Fee/commercial disclosure | Review public profile, quote, agreement and admin reports for 5%/10% wording | Wording is consistently "proposed"; no unsafe payment claim; commercial/CA approval status is separately recorded | ______ | NOT EXECUTED | ______ | ______ | ______ |
 | CC-UAT-A-14 | Responsive and accessibility pass | Repeat key screens at desktop, tablet and mobile widths; keyboard-navigate tables, filters and modals | Labels, focus order, contrast, empty/error states and table scroll are usable | ______ | NOT EXECUTED | ______ | ______ | ______ |
 
 ## Sign-off

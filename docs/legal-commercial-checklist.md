@@ -10,9 +10,9 @@
 | Contractor fee | Proposed 10%, recorded against accepted agreement snapshot | Confirm commercial acceptance, GST/income-tax treatment, invoice/statement obligations and whether deduction/collection mechanics are lawful |
 | Fee acknowledgement | `feeAcknowledged: true` recorded when payment is recorded | Confirm this is sufficient consent evidence and that users can access the terms later |
 | Fee reports | Distinguish proposed, recorded, confirmed-collected and unconfirmed amounts | Confirm accounting treatment; never present unconfirmed recorded amounts as verified revenue |
-| Money handling | Direct UPI from homeowner to contractor; platform records references only | Confirm no payment-aggregator, money-transfer or escrow licence is triggered |
+| Money handling | Homeowner pays Continuous Craft for each milestone before work starts; the Continuous Craft team records funding, release, fee and refund entries. No payment gateway is connected. | Confirm which licences, if any, apply to company-collected milestone payments |
 
-**Hard wording rule:** no UI, API response, document or marketing copy may describe the platform as holding money, guarding funds, escrowing funds or releasing payments. The current code does not move money.
+**Hard wording rule:** no UI, API response, document or marketing copy may promise a guarantee or describe automatic money movement. Payments are recorded manually by the Continuous Craft team and no payment gateway is connected.
 
 **Launch blocker:** both 5%/10% fees require commercial sign-off and CA/legal validation before any live user is charged or shown final terms.
 
@@ -36,9 +36,9 @@
 
 ## Homeowner terms
 
-- [ ] Terms for briefs, quotes, agreement acceptance, scope changes, milestone approval and direct UPI payment approved.
+- [ ] Terms for briefs, quotes, agreement acceptance, scope changes, milestone approval and company-collected milestone payments approved.
 - [ ] Clarify that approval/payment records are evidentiary, not a guarantee of work quality.
-- [ ] Complaint/refund/dispute process defined; platform does not hold or refund money.
+- [ ] Complaint/refund/dispute process defined; how recorded refunds and cancellation settlements are handled is documented.
 
 ## Reviews and moderation
 

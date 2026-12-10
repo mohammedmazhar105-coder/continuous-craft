@@ -23,7 +23,7 @@
 | EV-QUOTE-01 | Invitation, quote draft/submit, scope binding and clarification | Homeowner / Contractor | H-05, C-03, C-04, C-05 | ______ | ______ | NOT EXECUTED | ______ | ______ | ______ |
 | EV-AGREE-01 | Agreement acceptance, snapshot immutability and proposed fee disclosure | Homeowner / Contractor / Admin | H-06, C-06, C-14, A-13 | ______ | ______ | NOT EXECUTED | ______ | ______ | ______ |
 | EV-MILE-01 | Project tracker, milestone start, private proof upload and review | Homeowner / Contractor / Admin | H-07, C-07, C-08, C-09, A-06 | ______ | ______ | NOT EXECUTED | ______ | ______ | ______ |
-| EV-PAY-01 | Direct UPI payment recording, duplicate rejection and contractor confirmation | Homeowner / Contractor / Admin | H-08, H-09, C-10, A-08 | ______ | ______ | NOT EXECUTED | ______ | ______ | ______ |
+| EV-PAY-01 | Company-collected milestone funding, release, fee and refund recording | Homeowner / Contractor / Admin | H-08, H-09, C-10, A-08 | ______ | ______ | NOT EXECUTED | ______ | ______ | ______ |
 | EV-ISSUE-01 | Issue raise, milestone freeze, assignment and admin decision | Homeowner / Contractor / Admin | H-13, C-11, A-07 | ______ | ______ | NOT EXECUTED | ______ | ______ | ______ |
 | EV-REVIEW-01 | Review eligibility, submission, moderation and publication | Homeowner / Admin | H-12, A-09 | ______ | ______ | NOT EXECUTED | ______ | ______ | ______ |
 | EV-NOTIFY-01 | Messages and in-app notifications | Homeowner / Contractor | H-11, C-12 | ______ | ______ | NOT EXECUTED | ______ | ______ | ______ |
