@@ -1,14 +1,5 @@
 ﻿import { useEffect, useState } from 'react';
 import { api, apiJson } from '../api.js';
-import { PAYMENT_WORDING } from '../shared/paymentWording.js';
-
-const TERMS = [
-  'You use Continuous Craft as a marketplace and record-keeping platform.',
-  'Homeowners pay Continuous Craft for milestones. Continuous Craft records money received and releases/refunds only when an admin records them.',
-  'You must provide truthful profile, quotation, proof, and completion information.',
-  'Fee terms shown in agreements are the rates that apply to that agreement snapshot.',
-  'Disputes and cancellation settlements are reviewed by admin against the written scope and evidence.',
-];
 
 export default function ContractorPlatformTermsGate({ onAccepted }) {
   const [status, setStatus] = useState(null);
@@ -41,8 +32,7 @@ export default function ContractorPlatformTermsGate({ onAccepted }) {
       <div className="cc-card mt-8 p-6">
         <p className="text-xs text-ink/60">Version: {status.version}</p>
         <ul className="mt-4 list-disc space-y-2 pl-5 text-sm text-ink/80">
-          {TERMS.map((t) => <li key={t}>{t}</li>)}
-          <li>{PAYMENT_WORDING.releasedToContractorHelp}</li>
+          {(status.terms || []).map((t) => <li key={t}>{t}</li>)}
         </ul>
         <button className="cc-btn-primary mt-6" disabled={busy} onClick={accept} type="button">{busy ? 'Saving...' : 'Accept platform terms'}</button>
       </div>

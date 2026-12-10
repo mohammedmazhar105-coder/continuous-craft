@@ -846,6 +846,40 @@ export function AdminApp({ session, logout, onSessionChanged }) {
   );
 }
 
+function ContractorTermsCard() {
+  const [status, setStatus] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    api('/contractor/platform-terms').then((data) => { if (alive) setStatus(data); }).catch((err) => { if (alive) setError(err.message); });
+    return () => { alive = false; };
+  }, []);
+
+  return (
+    <section className="cc-card p-6">
+      <h2 className="font-display text-xl">Platform terms</h2>
+      {error ? <p className="mt-3 text-sm text-red-800" role="alert">{error}</p> : null}
+      {!status && !error ? <p className="mt-3 text-sm text-ink/70">Loading...</p> : null}
+      {status ? (
+        <div className="mt-3 space-y-3 text-sm">
+          <p><span className="font-semibold">Current version:</span> {status.version}</p>
+          <p><span className="font-semibold">Accepted version:</span> {status.acceptedVersion || '—'}</p>
+          <p><span className="font-semibold">Accepted at:</span> {status.acceptedAt ? new Date(status.acceptedAt).toLocaleString() : '—'}</p>
+          <p className="text-xs text-ink/70">You accept the platform terms once. If the terms change, you will be asked to accept the new version once.</p>
+          <details className="rounded-sm border border-line bg-white p-4 text-xs">
+            <summary className="cursor-pointer font-semibold">View platform terms</summary>
+            <ul className="mt-3 list-disc space-y-2 pl-5">
+              {(status.terms || []).map((term) => <li key={term}>{term}</li>)}
+            </ul>
+          </details>
+          <a className="cc-btn-ghost inline-flex text-xs" href="/api/contractor/platform-terms/pdf">Download platform terms copy</a>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
 function ContractorApp({ session, logout, onSessionChanged }) {
   const [termsAccepted, setTermsAccepted] = useState(false);
   const initialPath = typeof window === 'undefined' ? '' : window.location.pathname;
@@ -1004,8 +1038,9 @@ function ContractorApp({ session, logout, onSessionChanged }) {
       <Notice error={error} notice={notice} />
 
       {tab === 'account' ? (
-        <div className="mt-8 max-w-xl">
+        <div className="mt-8 grid max-w-4xl gap-6 lg:grid-cols-2">
           <ChangePasswordPanel onChanged={onSessionChanged} logout={logout} />
+          <ContractorTermsCard />
         </div>
       ) : null}
       {tab === 'workflow' ? <ContractorWork /> : null}

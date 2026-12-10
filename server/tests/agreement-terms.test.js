@@ -58,6 +58,23 @@ test('homeowner can download accepted agreement PDF and contractor can accept pl
   assert.equal(accept2.status, 200);
   assert.equal(accept2.body.acceptedAt, accept.body.acceptedAt);
 
+  // The accepted copy can be viewed/downloaded, and the version/time are stored.
+  const termsPdf = await request(app)
+    .get('/api/contractor/platform-terms/pdf')
+    .set('Cookie', contractorCookies)
+    .buffer(true)
+    .parse((res, cb) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => cb(null, Buffer.concat(chunks)));
+    });
+  assert.equal(termsPdf.status, 200);
+  assert.match(String(termsPdf.headers['content-type']), /application\/pdf/);
+  assert.equal(termsPdf.body.slice(0, 4).toString(), '%PDF');
+  const termsText = termsPdf.body.toString('utf8');
+  assert.ok(termsText.includes(CONTRACTOR_PLATFORM_TERMS_VERSION));
+  assert.ok(termsText.includes('Accepted at:'));
+
   const brief = await prisma.brief.create({ data: { homeownerId: homeowner.user.id, title: 'Test brief', status: 'open', budgetMin: 0, budgetMax: 1000 } });
   const quote = await prisma.quote.create({ data: { briefId: brief.id, contractorId: contractorProfile.id, approvalStatus: 'approved', amount: 1000, labourCost: 500, materialCost: 500, scope: 's', lineItems: [], proposedStages: [{name:'Stage 1',amount:1000,sequence:1}], exclusions: [], validUntil: new Date('2030-01-01') } });
   const agreement = await prisma.agreement.create({
@@ -83,6 +100,13 @@ test('homeowner can download accepted agreement PDF and contractor can accept pl
       acceptedAt: new Date(),
     },
   });
+
+  // Not asked again per project: status stays accepted for the same contractor.
+  const afterProject = await request(app).get('/api/contractor/platform-terms').set('Cookie', contractorCookies);
+  assert.equal(afterProject.status, 200);
+  assert.equal(afterProject.body.accepted, true);
+  assert.equal(afterProject.body.acceptedVersion, CONTRACTOR_PLATFORM_TERMS_VERSION);
+  assert.equal(afterProject.body.acceptedAt, accept.body.acceptedAt);
 
   const pdf = await request(app)
     .get(`/api/homeowner/agreements/${agreement.id}/pdf`)
@@ -211,4 +235,43 @@ test('contractor can download their own project agreement PDF but others cannot'
   const otherHomeowner = await createHomeowner({ email: 'ho-other-pdf@test.local' });
   const homeownerForbidden = await request(app).get(`/api/contractor/agreements/${agreement.id}/pdf`).set('Cookie', otherHomeowner.cookies);
   assert.equal(homeownerForbidden.status, 403);
+});
+
+test('contractor is asked to accept platform terms again when the version changes', async () => {
+  const contractorPassword = 'TestPassword123!';
+  const contractorUser = await prisma.user.create({
+    data: { email: 'co-version@test.local', passwordHash: await bcrypt.hash(contractorPassword, 12), role: 'contractor', status: 'active', name: 'Builder' },
+  });
+  await prisma.contractorProfile.create({
+    data: {
+      userId: contractorUser.id,
+      businessName: 'Builder Co',
+      areasServed: ['Chennai'],
+      specialities: ['Kitchen'],
+      yearsWorking: 3,
+      teamSize: 2,
+      verificationLevel: 2,
+      status: 'active',
+      approvalStatus: 'approved',
+      references: [],
+      platformTermsVersion: 'old-version',
+      platformTermsAcceptedAt: new Date('2026-01-01T00:00:00.000Z'),
+    },
+  });
+
+  const login = await request(app).post('/api/auth/login').send({ email: 'co-version@test.local', password: contractorPassword });
+  assert.equal(login.status, 200);
+  const cookies = login.headers['set-cookie'];
+
+  const status = await request(app).get('/api/contractor/platform-terms').set('Cookie', cookies);
+  assert.equal(status.status, 200);
+  assert.equal(status.body.accepted, false);
+  assert.equal(status.body.acceptedVersion, 'old-version');
+  assert.equal(status.body.version, CONTRACTOR_PLATFORM_TERMS_VERSION);
+
+  const accept = await request(app).post('/api/contractor/platform-terms/accept').set('Cookie', cookies).send({});
+  assert.equal(accept.status, 200);
+  assert.equal(accept.body.accepted, true);
+  assert.equal(accept.body.acceptedVersion, CONTRACTOR_PLATFORM_TERMS_VERSION);
+  assert.notEqual(accept.body.acceptedAt, '2026-01-01T00:00:00.000Z');
 });
