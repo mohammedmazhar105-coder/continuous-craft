@@ -5,6 +5,8 @@ import { app } from '../src/app.js';
 import { prisma } from '../src/db.js';
 import { createAdmin, createHomeowner, resetDb } from './helpers.js';
 import { CONTRACTOR_PLATFORM_TERMS_VERSION } from '../src/services/contractorTerms.js';
+import { agreementPdfBuffer } from '../src/services/agreementPdf.js';
+import { AGREEMENT_TERMS } from '../src/services/workflow.js';
 import bcrypt from 'bcryptjs';
 
 test.beforeEach(resetDb);
@@ -96,6 +98,36 @@ test('homeowner can download accepted agreement PDF and contractor can accept pl
   assert.ok(Buffer.isBuffer(pdf.body));
   assert.equal(pdf.body.slice(0, 4).toString(), '%PDF');
   assert.ok(pdf.body.length > 200);
+
+  // The PDF must include the full agreement record, not a fixed 45-line slice.
+  const full = agreementPdfBuffer({
+    id: agreement.id,
+    version: 2,
+    status: 'accepted',
+    agreedAmount: 300000,
+    timeline: '10 weeks',
+    scopeSnapshot: { includedWork: ['Kitchen cabinets', 'Countertop'], excludedWork: ['Plumbing'] },
+    paymentTerms: AGREEMENT_TERMS.paymentTerms,
+    homeownerFeeRate: 0.05,
+    contractorFeeRate: 0.1,
+    feeTerms:
+      'Proposed homeowner fee: 5%. Proposed contractor fee: 10%. These are proposed business terms only and are not represented as legally approved.',
+    warranty: '1 year on workmanship',
+    cancellationConditions: AGREEMENT_TERMS.paymentTerms,
+    issueResolution: 'The team reviews every issue and records a written decision after checking the evidence.',
+    homeownerAcceptedAt: '2026-01-01T00:00:00.000Z',
+    contractorAcceptedAt: '2026-01-02T00:00:00.000Z',
+  }).toString('utf8');
+  for (const needle of [
+    'Cancellation:',
+    'Issue resolution:',
+    'Homeowner accepted at: 2026-01-01T00:00:00.000Z',
+    'Contractor accepted at: 2026-01-02T00:00:00.000Z',
+    'Generated at:',
+  ]) {
+    assert.ok(full.includes(needle), `agreement PDF missing: ${needle}`);
+  }
+  assert.ok((full.match(/\/Type \/Page\b/g) || []).length >= 2, 'long agreement should paginate');
 
   const other = await createHomeowner({ email: 'other-ho@test.local' });
   const forbidden = await request(app).get(`/api/homeowner/agreements/${agreement.id}/pdf`).set('Cookie', other.cookies);
