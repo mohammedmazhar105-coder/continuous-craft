@@ -13,7 +13,7 @@ import { writeHistory } from './approval.js';
 import { fail, findContractorProfile } from './workflow.js';
 import { assertNoActiveIssue } from './phase67/access.js';
 import { adminRecipientIds, notifyUsers } from './phase67/notifications.js';
-import { applyApprovalDeadline } from './paymentFlow.js';
+import { applyApprovalDeadline, applyProjectDeadlines } from './paymentFlow.js';
 import { TERMINAL_MILESTONE_STATUSES } from './paymentConfig.js';
 import { saveUploadAndCommit } from './upload.js';
 
@@ -99,14 +99,27 @@ export async function listProjectsFor(actor, { allowAdmin = false } = {}) {
   } else {
     fail('Project not found', 404);
   }
-  return prisma.project.findMany({ where, include: projectInclude, orderBy: { createdAt: 'desc' } });
+  const projects = await prisma.project.findMany({
+    where,
+    include: projectInclude,
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!projects.length) return projects;
+  const changed = await applyProjectDeadlines(projects);
+  if (!changed) return projects;
+  return prisma.project.findMany({
+    where,
+    include: projectInclude,
+    orderBy: { createdAt: 'desc' },
+  });
 }
 
 export async function getProjectFor(actor, projectId, { allowAdmin = false } = {}) {
   await assertActiveActor(prisma, actor);
   const project = await findProject(projectId);
   assertParty(actor, project, { allowAdmin });
-  return project;
+  const changed = await applyProjectDeadlines([project]);
+  return changed ? findProject(projectId) : project;
 }
 
 export async function updateProjectStatus(actor, projectId, input) {
@@ -116,6 +129,23 @@ export async function updateProjectStatus(actor, projectId, input) {
     const project = await tx.project.findUnique({ where: { id: projectId } });
     if (!project) fail('Project not found', 404);
     if (project.status === data.status) fail('Project is already in this status', 409);
+
+    if (['cancelled', 'completed'].includes(data.status)) {
+      const unfinished = await tx.milestone.findFirst({
+        where: {
+          projectId,
+          status: { notIn: TERMINAL_MILESTONE_STATUSES },
+          ledgerEntries: { some: { type: 'homeowner_funding' } },
+        },
+        select: { title: true },
+      });
+      if (unfinished) {
+        fail(
+          `Cannot mark this project ${data.status} while funded milestones are unfinished ("${unfinished.title}"). Use cancellation settlement to release and refund them first.`,
+          409
+        );
+      }
+    }
 
     const update = { status: data.status };
     if (data.status === 'active' && !project.startedAt) update.startedAt = new Date();
@@ -369,10 +399,20 @@ export async function raiseIssue(actor, projectId, input) {
       after: { projectId, milestoneId: data.milestoneId || null, title: data.title },
     });
 
-    // Company-collected flow: raising an issue freezes the affected milestone.
-    const freezeStatuses = ['funded', 'in_progress', 'completed_pending_approval', 'needs_staff_review'];
+    // Company-collected flow: raising an issue freezes the affected milestone
+    // and remembers its state so an admin decision can restore it.
+    const freezeStatuses = [
+      'funded',
+      'in_progress',
+      'completed_pending_approval',
+      'needs_staff_review',
+      'approved',
+    ];
     if (milestone && freezeStatuses.includes(milestone.status)) {
-      await tx.milestone.update({ where: { id: milestone.id }, data: { status: 'disputed' } });
+      await tx.milestone.update({
+        where: { id: milestone.id },
+        data: { status: 'disputed', statusBeforeDispute: milestone.status },
+      });
       await writeHistory(tx, {
         entityType: 'milestone',
         entityId: milestone.id,
@@ -427,6 +467,55 @@ export async function listIssuesFor(actor) {
   return prisma.issue.findMany({ where, include: issueInclude, orderBy: { createdAt: 'desc' } });
 }
 
+export async function restoreMilestoneAfterIssue(
+  tx,
+  issue,
+  issueStatus,
+  actor,
+  reason
+) {
+  if (!issue.milestoneId) return null;
+  const milestone =
+    issue.milestone ||
+    (await tx.milestone.findUnique({ where: { id: issue.milestoneId } }));
+  if (!milestone || milestone.status !== 'disputed') return null;
+
+  let status = 'in_progress';
+  if (issueStatus !== 'in_progress') {
+    status =
+      milestone.statusBeforeDispute ||
+      (milestone.completionSubmittedAt ? 'completed_pending_approval' : 'in_progress');
+    if (status === 'disputed') status = 'in_progress';
+  }
+
+  const now = new Date();
+  await tx.milestone.update({
+    where: { id: milestone.id },
+    data: {
+      status,
+      statusBeforeDispute: null,
+      ...(status === 'in_progress' ? { completionSubmittedAt: null } : {}),
+    },
+  });
+  await writeHistory(tx, {
+    entityType: 'milestone',
+    entityId: milestone.id,
+    from: 'disputed',
+    to: status,
+    actor,
+    reason: `Issue ${issueStatus}: ${reason}`,
+  });
+  await recordAudit(tx, {
+    actor,
+    action: 'milestone.dispute_restored',
+    targetType: 'milestone',
+    targetId: milestone.id,
+    before: { status: 'disputed', statusBeforeDispute: milestone.statusBeforeDispute || null },
+    after: { status, issueStatus },
+  });
+  return status;
+}
+
 export async function resolveIssue(actor, issueId, input) {
   await assertRole(actor, 'admin');
   const data = issueResolutionSchema.parse(input);
@@ -435,10 +524,17 @@ export async function resolveIssue(actor, issueId, input) {
     if (!issue) fail('Issue not found', 404);
     if (issue.status === data.status) fail('Issue is already in this status', 409);
 
+    const resolved = ['resolved', 'closed'].includes(data.status);
     const updated = await tx.issue.update({
       where: { id: issueId },
-      data: { status: data.status, resolution: data.resolution },
+      data: {
+        status: data.status,
+        resolution: data.resolution,
+        resolvedById: resolved ? actor.id : null,
+        resolvedAt: resolved ? new Date() : null,
+      },
     });
+    await restoreMilestoneAfterIssue(tx, issue, data.status, actor, data.resolution);
     const action = data.status === 'resolved' ? 'issue.resolved' : data.status === 'closed' ? 'issue.closed' : 'issue.status_changed';
     await writeHistory(tx, {
       entityType: 'issue',

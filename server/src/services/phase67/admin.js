@@ -18,6 +18,7 @@ import {
 import { assertActiveActor } from './access.js';
 import { notifyUsers } from './notifications.js';
 import { buildReport } from './reports.js';
+import { restoreMilestoneAfterIssue } from '../projectWork.js';
 import {
   SETTING_KEYS,
   paginationMeta,
@@ -591,19 +592,19 @@ export async function decideIssue(actor, issueId, input) {
     });
     if (!issue) fail('Issue not found', 404);
 
+    const now = new Date();
     const updated = await tx.issue.update({
       where: { id: issueId },
       data: {
         status: nextStatus,
         decision: input.decision,
         decisionReason: input.reason,
-        resolvedById: actor.id,
-        resolvedAt: new Date(),
+        resolvedById: nextStatus === 'resolved' ? actor.id : null,
+        resolvedAt: nextStatus === 'resolved' ? now : null,
       },
     });
-    const detail = input.amount
-      ? `${input.reason} (part payment amount ${input.amount})`
-      : input.reason;
+    await restoreMilestoneAfterIssue(tx, issue, nextStatus, actor, input.reason);
+    const detail = input.reason;
     await writeHistory(tx, {
       entityType: 'issue',
       entityId: issueId,
@@ -622,8 +623,8 @@ export async function decideIssue(actor, issueId, input) {
         status: nextStatus,
         decision: input.decision,
         reason: input.reason,
-        amount: input.amount ?? null,
-        resolvedById: actor.id,
+        resolvedById: nextStatus === 'resolved' ? actor.id : null,
+        resolvedAt: nextStatus === 'resolved' ? now : null,
       },
     });
     const recipients = [

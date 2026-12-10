@@ -1117,10 +1117,10 @@ describe('Phase 7 project, payment, and issue operations', () => {
       await request(app)
         .post(`/api/admin/issues/${projectIssue.id}/decision`)
         .set('Cookie', fixture.admin.cookies)
-        .send({ decision: 'part_payment', reason: 'Partial stage acceptance', amount: 5000 }),
+        .send({ decision: 'resolved', reason: 'Partial stage acceptance' }),
       200
     );
-    assert.equal(decided.issue.decision, 'part_payment');
+    assert.equal(decided.issue.decision, 'resolved');
     assert.equal(decided.issue.decisionReason, 'Partial stage acceptance');
     assert.equal(decided.issue.status, 'resolved');
 

@@ -654,6 +654,7 @@ model Milestone {
   sequence    Int
   amount      Decimal         @db.Decimal(14, 2)
   status      MilestoneStatus @default(pending)
+  statusBeforeDispute MilestoneStatus?
   dueDate     DateTime?
   paidAt      DateTime?
   fundedAt              DateTime?

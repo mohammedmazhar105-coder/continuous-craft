@@ -135,7 +135,7 @@ export function computeSettlement({ fundedAmount, completedWorkValue, contractor
  */
 export async function applyApprovalDeadline(tx, milestone, now = new Date()) {
   if (!milestone || milestone.status !== 'completed_pending_approval') return milestone;
-  const deadline = approvalDeadline(milestone.completionSubmittedAt || milestone.updatedAt);
+  const deadline = approvalDeadline(milestone.completionSubmittedAt);
   if (!deadline || now < deadline) return milestone;
 
   const changed = await tx.milestone.updateMany({
@@ -229,6 +229,13 @@ export async function fundMilestone(actor, milestoneId, input) {
     const agreement = await acceptedAgreement(tx, milestone.projectId);
     const provider = getPaymentProvider();
     const now = new Date();
+    // Claim the state change atomically. A concurrent request that read the
+    // same status will not match this WHERE clause and fails cleanly.
+    const claimed = await tx.milestone.updateMany({
+      where: { id: milestoneId, status: { in: ['awaiting_payment', 'pending'] } },
+      data: { status: 'funded', fundedAt: now },
+    });
+    if (!claimed.count) fail('This milestone is no longer awaiting payment', 409);
     const entry = await provider.recordFunding(tx, {
       actor,
       projectId: milestone.projectId,
@@ -236,10 +243,6 @@ export async function fundMilestone(actor, milestoneId, input) {
       amount: data.amount,
       reference: data.reference,
       note: data.note,
-    });
-    await tx.milestone.update({
-      where: { id: milestoneId },
-      data: { status: 'funded', fundedAt: now },
     });
     if (milestone.project.status === 'planning') {
       await tx.project.update({
@@ -319,6 +322,12 @@ export async function releaseMilestone(actor, milestoneId, input) {
     }
 
     const provider = getPaymentProvider();
+    const now = new Date();
+    const claimed = await tx.milestone.updateMany({
+      where: { id: milestoneId, status: 'approved' },
+      data: { status: 'released', releasedAt: now },
+    });
+    if (!claimed.count) fail('This milestone has already been released', 409);
     const release = await provider.recordRelease(tx, {
       actor,
       projectId: milestone.projectId,
@@ -338,11 +347,6 @@ export async function releaseMilestone(actor, milestoneId, input) {
             note: data.note,
           })
         : null;
-    const now = new Date();
-    await tx.milestone.update({
-      where: { id: milestoneId },
-      data: { status: 'released', releasedAt: now },
-    });
     await writeHistory(tx, {
       entityType: 'milestone',
       entityId: milestoneId,
@@ -403,6 +407,12 @@ export async function refundMilestone(actor, milestoneId, input) {
       fail(`Refund amount must equal the funded amount, ${funded}`, 400);
     }
     const provider = getPaymentProvider();
+    const now = new Date();
+    const claimed = await tx.milestone.updateMany({
+      where: { id: milestoneId, status: { notIn: TERMINAL_MILESTONE_STATUSES } },
+      data: { status: 'refunded', settledAt: now },
+    });
+    if (!claimed.count) fail('This milestone is already settled', 409);
     const entry = await provider.recordRefund(tx, {
       actor,
       projectId: milestone.projectId,
@@ -411,11 +421,7 @@ export async function refundMilestone(actor, milestoneId, input) {
       reference: data.reference,
       note: data.note,
     });
-    const now = new Date();
-    await tx.milestone.update({
-      where: { id: milestoneId },
-      data: { status: 'refunded', settledAt: now },
-    });
+    await closeMilestoneIssues(tx, milestone, actor, data.note || data.reason || 'Milestone refunded', now, 'refund');
     await writeHistory(tx, {
       entityType: 'milestone',
       entityId: milestoneId,
@@ -479,6 +485,64 @@ async function resolveMilestoneIssues(tx, milestone, actor, decision, reason, no
   return open;
 }
 
+async function closeMilestoneIssues(tx, milestone, actor, reason, now, decision) {
+  const open = (milestone.issues || []).filter((issue) =>
+    ['open', 'in_progress'].includes(issue.status)
+  );
+  for (const issue of open) {
+    await tx.issue.update({
+      where: { id: issue.id },
+      data: {
+        status: 'closed',
+        decision,
+        decisionReason: reason,
+        resolvedById: actor.id,
+        resolvedAt: now,
+      },
+    });
+    await writeHistory(tx, {
+      entityType: 'issue',
+      entityId: issue.id,
+      from: issue.status,
+      to: 'closed',
+      actor,
+      reason: `${decision}: ${reason}`,
+    });
+  }
+  return open;
+}
+
+async function closeProjectIssues(tx, projectId, actor, reason, now, decision) {
+  const open = await tx.issue.findMany({
+    where: {
+      projectId,
+      milestoneId: null,
+      status: { in: ['open', 'in_progress'] },
+    },
+  });
+  for (const issue of open) {
+    await tx.issue.update({
+      where: { id: issue.id },
+      data: {
+        status: 'closed',
+        decision,
+        decisionReason: reason,
+        resolvedById: actor.id,
+        resolvedAt: now,
+      },
+    });
+    await writeHistory(tx, {
+      entityType: 'issue',
+      entityId: issue.id,
+      from: issue.status,
+      to: 'closed',
+      actor,
+      reason: `${decision}: ${reason}`,
+    });
+  }
+  return open;
+}
+
 export async function decideMilestone(actor, milestoneId, input) {
   await assertAdmin(actor);
   const data = milestoneDecisionSchema.parse(input || {});
@@ -494,26 +558,42 @@ export async function decideMilestone(actor, milestoneId, input) {
     const provider = getPaymentProvider();
     const ledgerEntries = [];
     let nextStatus;
+    let split = null;
 
     if (data.decision === 'approve') {
+      if (!milestone.proofs.length) {
+        fail('Cannot approve a milestone without proof', 409);
+      }
       nextStatus = 'approved';
-      await tx.milestone.update({
-        where: { id: milestoneId },
-        data: { status: nextStatus, approvedAt: now },
-      });
     } else if (data.decision === 'redo') {
       nextStatus = 'in_progress';
-      await tx.milestone.update({
-        where: { id: milestoneId },
-        data: { status: nextStatus, completionSubmittedAt: null },
-      });
     } else {
-      const split = computeSettlement({
+      split = computeSettlement({
         fundedAmount: funding.amount,
         completedWorkValue: data.completedWorkValue,
         contractorFeeRate: agreement.contractorFeeRate,
       });
       nextStatus = split.status;
+    }
+
+    const claimed = await tx.milestone.updateMany({
+      where: { id: milestoneId, status: { in: ['disputed', 'needs_staff_review'] } },
+      data: {
+        status: nextStatus,
+        statusBeforeDispute: null,
+        ...(data.decision === 'approve' ? { approvedAt: now } : {}),
+        ...(data.decision === 'redo' ? { completionSubmittedAt: null } : {}),
+        ...(split
+          ? {
+              settledAt: now,
+              ...(nextStatus === 'released' ? { releasedAt: now } : {}),
+            }
+          : {}),
+      },
+    });
+    if (!claimed.count) fail('This milestone is no longer awaiting a decision', 409);
+
+    if (split) {
       if (split.contractorPayout > 0) {
         ledgerEntries.push(
           await provider.recordRelease(tx, {
@@ -550,14 +630,6 @@ export async function decideMilestone(actor, milestoneId, input) {
           })
         );
       }
-      await tx.milestone.update({
-        where: { id: milestoneId },
-        data: {
-          status: nextStatus,
-          settledAt: now,
-          ...(nextStatus === 'released' ? { releasedAt: now } : {}),
-        },
-      });
     }
 
     const issues = await resolveMilestoneIssues(
@@ -616,7 +688,12 @@ export async function decideMilestone(actor, milestoneId, input) {
 
 function settlementRowsFromInput({ projectMilestones, entries }) {
   const byId = new Map(projectMilestones.map((row) => [row.id, row]));
-  return entries.map((entry) => {
+  const seen = new Set();
+  const rows = entries.map((entry) => {
+    if (seen.has(entry.milestoneId)) {
+      fail('Each milestone can only appear once in a settlement', 400);
+    }
+    seen.add(entry.milestoneId);
     const milestone = byId.get(entry.milestoneId);
     if (!milestone) fail('Milestone not found in this project', 404);
     if (TERMINAL_MILESTONE_STATUSES.includes(milestone.status)) {
@@ -632,6 +709,24 @@ function settlementRowsFromInput({ projectMilestones, entries }) {
       completedWorkValue: money(entry.completedWorkValue),
     };
   });
+
+  // Cancellation settles the whole project. Any funded, non-terminal milestone
+  // left out would strand money after the project is cancelled.
+  const missing = projectMilestones.filter(
+    (milestone) =>
+      !seen.has(milestone.id) &&
+      !TERMINAL_MILESTONE_STATUSES.includes(milestone.status) &&
+      (milestone.ledgerEntries || []).some((row) => row.type === 'homeowner_funding')
+  );
+  if (missing.length) {
+    fail(
+      `All funded milestones must be included in the settlement. Missing: ${missing
+        .map((m) => m.title)
+        .join(', ')}`,
+      409
+    );
+  }
+  return rows;
 }
 
 export async function previewCancellation(actor, projectId, input) {
@@ -696,7 +791,7 @@ export async function settleCancellation(actor, projectId, input) {
         contractor: true,
         homeowner: true,
         milestones: {
-          include: { ledgerEntries: { orderBy: { createdAt: 'asc' } } },
+          include: { ledgerEntries: { orderBy: { createdAt: 'asc' } }, issues: true },
           orderBy: { sequence: 'asc' },
         },
         agreements: { where: { status: 'accepted' }, orderBy: { version: 'desc' }, take: 1 },
@@ -755,14 +850,25 @@ export async function settleCancellation(actor, projectId, input) {
           })
         );
       }
-      await tx.milestone.update({
-        where: { id: milestone.id },
+      const claimed = await tx.milestone.updateMany({
+        where: { id: milestone.id, status: { notIn: TERMINAL_MILESTONE_STATUSES } },
         data: {
           status: split.status,
           settledAt: now,
           ...(split.status === 'released' ? { releasedAt: now } : {}),
         },
       });
+      if (!claimed.count) {
+        fail(`Milestone "${milestone.title}" is already settled`, 409);
+      }
+      await closeMilestoneIssues(
+        tx,
+        milestone,
+        actor,
+        data.note || data.reason,
+        now,
+        'cancellation_settlement'
+      );
       await writeHistory(tx, {
         entityType: 'milestone',
         entityId: milestone.id,
@@ -787,6 +893,15 @@ export async function settleCancellation(actor, projectId, input) {
         },
       });
     }
+
+    await closeProjectIssues(
+      tx,
+      projectId,
+      actor,
+      data.note || data.reason,
+      now,
+      'cancellation_settlement'
+    );
 
     if (project.status !== 'cancelled') {
       await tx.project.update({ where: { id: projectId }, data: { status: 'cancelled' } });
@@ -843,7 +958,15 @@ export async function listPaymentQueues(actor) {
       contractor: true,
       homeowner: true,
       agreements: { where: { status: 'accepted' }, orderBy: { version: 'desc' }, take: 1 },
-      milestones: { orderBy: { sequence: 'asc' } },
+      milestones: {
+        include: {
+          issues: {
+            where: { status: { in: ['open', 'in_progress'] } },
+            select: { id: true, title: true },
+          },
+        },
+        orderBy: { sequence: 'asc' },
+      },
     },
     orderBy: { updatedAt: 'desc' },
   });
@@ -855,7 +978,15 @@ export async function listPaymentQueues(actor) {
           contractor: true,
           homeowner: true,
           agreements: { where: { status: 'accepted' }, orderBy: { version: 'desc' }, take: 1 },
-          milestones: { orderBy: { sequence: 'asc' } },
+          milestones: {
+            include: {
+              issues: {
+                where: { status: { in: ['open', 'in_progress'] } },
+                select: { id: true, title: true },
+              },
+            },
+            orderBy: { sequence: 'asc' },
+          },
         },
         orderBy: { updatedAt: 'desc' },
       })
@@ -883,6 +1014,7 @@ export async function listPaymentQueues(actor) {
         completionSubmittedAt: milestone.completionSubmittedAt,
         approvalDueAt: approvalDeadline(milestone.completionSubmittedAt),
         updatedAt: milestone.updatedAt,
+        releaseHold: (milestone.issues || []).length > 0,
       };
       rows.push(base);
     }

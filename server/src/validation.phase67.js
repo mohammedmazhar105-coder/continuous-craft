@@ -132,20 +132,10 @@ export const issueAssignSchema = z
 
 export const issueDecisionSchema = z
   .object({
-    decision: z.enum(['fix_recheck', 'part_payment', 'cancel_stage']),
+    decision: z.enum(['fix_recheck', 'resolved']),
     reason: text(2000),
-    amount: z.number().positive().optional(),
   })
-  .strict()
-  .superRefine((value, context) => {
-    if (value.decision === 'part_payment' && !(value.amount > 0)) {
-      context.addIssue({
-        code: 'custom',
-        path: ['amount'],
-        message: 'A positive amount is required for a part payment decision',
-      });
-    }
-  });
+  .strict();
 
 const feeRateValue = z
   .number()

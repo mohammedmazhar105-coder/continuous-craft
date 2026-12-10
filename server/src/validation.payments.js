@@ -63,6 +63,20 @@ export const cancellationMilestoneSchema = z
   })
   .strict();
 
+function uniqueMilestoneIds(value, context) {
+  const seen = new Set();
+  for (const [index, entry] of (value.milestones || []).entries()) {
+    if (seen.has(entry.milestoneId)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['milestones', index, 'milestoneId'],
+        message: 'Each milestone can only appear once in a settlement',
+      });
+    }
+    seen.add(entry.milestoneId);
+  }
+}
+
 export const cancellationSettlementSchema = z
   .object({
     reason: requiredText(2000),
@@ -70,10 +84,12 @@ export const cancellationSettlementSchema = z
     note: optionalText(2000),
     milestones: z.array(cancellationMilestoneSchema).min(1).max(200),
   })
-  .strict();
+  .strict()
+  .superRefine(uniqueMilestoneIds);
 
 export const cancellationPreviewSchema = z
   .object({
     milestones: z.array(cancellationMilestoneSchema).min(1).max(200),
   })
-  .strict();
+  .strict()
+  .superRefine(uniqueMilestoneIds);

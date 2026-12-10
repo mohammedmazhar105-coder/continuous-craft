@@ -417,4 +417,298 @@ describe('company-collected milestone flow', () => {
       200
     );
   });
+
+  test('cancellation must include every funded milestone and closes open issues', async () => {
+    const fixture = await paymentFixture();
+    const [first, second] = fixture.milestones;
+    await fundFirst(fixture, 150000);
+    expect(
+      await adminPost(fixture, `/milestones/${second.id}/fund`, {
+        amount: 100000,
+        reference: 'BANK-002',
+      }),
+      201
+    );
+
+    const issue = expect(
+      await homeownerPost(fixture, `/projects/${fixture.project.id}/issues`, {
+        title: 'Finish mismatch',
+        description: 'The finish does not match the written scope',
+        milestoneId: first.id,
+      }),
+      201
+    ).issue;
+
+    const projectIssue = expect(
+      await homeownerPost(fixture, `/projects/${fixture.project.id}/issues`, {
+        title: 'Project-level concern',
+        description: 'The schedule no longer works for the household',
+      }),
+      201
+    ).issue;
+
+    const missing = expect(
+      await adminPost(fixture, `/projects/${fixture.project.id}/cancellation/settle`, {
+        reason: 'Project cancelled',
+        reference: 'SETTLE-MISSING',
+        milestones: [{ milestoneId: first.id, completedWorkValue: 0 }],
+      }),
+      409
+    );
+    assert.match(missing.error, /All funded milestones/);
+
+    expect(
+      await adminPost(fixture, `/projects/${fixture.project.id}/cancellation/preview`, {
+        milestones: [
+          { milestoneId: first.id, completedWorkValue: 0 },
+          { milestoneId: first.id, completedWorkValue: 0 },
+        ],
+      }),
+      400
+    );
+
+    expect(
+      await adminPost(fixture, `/projects/${fixture.project.id}/cancellation/settle`, {
+        reason: 'Project cancelled by mutual agreement',
+        reference: 'SETTLE-ALL',
+        milestones: [
+          { milestoneId: first.id, completedWorkValue: 0 },
+          { milestoneId: second.id, completedWorkValue: 0 },
+        ],
+      }),
+      201
+    );
+
+    const closed = await prisma.issue.findUnique({ where: { id: issue.id } });
+    assert.equal(closed.status, 'closed');
+    assert.equal(closed.decision, 'cancellation_settlement');
+    assert.ok(closed.resolvedAt);
+    const closedProjectIssue = await prisma.issue.findUnique({ where: { id: projectIssue.id } });
+    assert.equal(closedProjectIssue.status, 'closed');
+    assert.equal(closedProjectIssue.decision, 'cancellation_settlement');
+    assert.ok(closedProjectIssue.resolvedAt);
+  });
+
+  test('issue decisions restore the milestone working state', async () => {
+    const fixture = await paymentFixture();
+    const milestone = fixture.milestones[0];
+    await fundFirst(fixture, 150000);
+    expect(
+      await contractorPost(fixture, `/milestones/${milestone.id}/start`, { reason: 'Starting' }),
+      200
+    );
+
+    const noProofIssue = expect(
+      await homeownerPost(fixture, `/projects/${fixture.project.id}/issues`, {
+        title: 'Start mismatch',
+        description: 'The work started before the agreed plan was confirmed',
+        milestoneId: milestone.id,
+      }),
+      201
+    ).issue;
+    let stored = await prisma.milestone.findUnique({ where: { id: milestone.id } });
+    assert.equal(stored.status, 'disputed');
+    assert.equal(stored.statusBeforeDispute, 'in_progress');
+
+    // Admin approval follows the same proof rule as homeowner approval.
+    expect(
+      await adminPost(fixture, `/milestones/${milestone.id}/decision`, {
+        decision: 'approve',
+        reason: 'Trying to approve without proof',
+      }),
+      409
+    );
+
+    const recheck = expect(
+      await adminPost(fixture, `/issues/${noProofIssue.id}/decision`, {
+        decision: 'fix_recheck',
+        reason: 'Please send new photos',
+      }),
+      200
+    );
+    assert.equal(recheck.issue.status, 'in_progress');
+    assert.equal(recheck.issue.resolvedAt, null);
+    stored = await prisma.milestone.findUnique({ where: { id: milestone.id } });
+    assert.equal(stored.status, 'in_progress');
+    assert.equal(stored.statusBeforeDispute, null);
+    assert.equal(stored.completionSubmittedAt, null);
+
+    await request(app)
+      .post(`/api/contractor/milestones/${milestone.id}/proof`)
+      .set('Cookie', fixture.contractor.cookies)
+      .field('caption', 'Completed stage')
+      .attach('photo', tinyPng, { filename: 'stage.png', contentType: 'image/png' });
+    expect(
+      await contractorPost(fixture, `/milestones/${milestone.id}/submit`, {
+        reason: 'Completed to scope',
+      }),
+      200
+    );
+
+    const secondIssue = expect(
+      await homeownerPost(fixture, `/projects/${fixture.project.id}/issues`, {
+        title: 'Finish mismatch',
+        description: 'The finish does not match the written scope',
+        milestoneId: milestone.id,
+      }),
+      201
+    ).issue;
+    stored = await prisma.milestone.findUnique({ where: { id: milestone.id } });
+    assert.equal(stored.status, 'disputed');
+    assert.equal(stored.statusBeforeDispute, 'completed_pending_approval');
+
+    const resolved = expect(
+      await adminPost(fixture, `/issues/${secondIssue.id}/decision`, {
+        decision: 'resolved',
+        reason: 'Replacement accepted',
+      }),
+      200
+    );
+    assert.equal(resolved.issue.status, 'resolved');
+    assert.ok(resolved.issue.resolvedAt);
+    stored = await prisma.milestone.findUnique({ where: { id: milestone.id } });
+    assert.equal(stored.status, 'completed_pending_approval');
+    assert.ok(stored.completionSubmittedAt);
+    assert.equal(stored.statusBeforeDispute, null);
+  });
+
+  test('approval deadline needs completionSubmittedAt and applies on project reads', async () => {
+    const fixture = await paymentFixture();
+    const milestone = fixture.milestones[0];
+    await fundFirst(fixture, 150000);
+    const fourDaysAgo = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000);
+
+    await prisma.milestone.update({
+      where: { id: milestone.id },
+      data: {
+        status: 'completed_pending_approval',
+        completionSubmittedAt: null,
+        updatedAt: fourDaysAgo,
+      },
+    });
+    const withoutTimestamp = expect(
+      await request(app)
+        .get(`/api/homeowner/projects/${fixture.project.id}/detail`)
+        .set('Cookie', fixture.homeowner.cookies),
+      200
+    );
+    assert.equal(
+      withoutTimestamp.milestones.find((row) => row.id === milestone.id).status,
+      'completed_pending_approval'
+    );
+
+    await prisma.milestone.update({
+      where: { id: milestone.id },
+      data: { completionSubmittedAt: fourDaysAgo, updatedAt: new Date() },
+    });
+    const withTimestamp = expect(
+      await request(app)
+        .get(`/api/homeowner/projects/${fixture.project.id}/detail`)
+        .set('Cookie', fixture.homeowner.cookies),
+      200
+    );
+    assert.equal(
+      withTimestamp.milestones.find((row) => row.id === milestone.id).status,
+      'needs_staff_review'
+    );
+  });
+
+  test('project cannot be cancelled or completed while funded work is unfinished', async () => {
+    const fixture = await paymentFixture();
+    await fundFirst(fixture, 150000);
+
+    for (const status of ['cancelled', 'completed']) {
+      const blocked = expect(
+        await adminPost(fixture, `/projects/${fixture.project.id}/status`, { status }),
+        409
+      );
+      assert.match(blocked.error, /settlement/i);
+    }
+    assert.equal(
+      (await prisma.project.findUnique({ where: { id: fixture.project.id } })).status,
+      'active'
+    );
+  });
+
+  test('refund closes an open issue on the same milestone', async () => {
+    const fixture = await paymentFixture();
+    const milestone = fixture.milestones[0];
+    await fundFirst(fixture, 150000);
+    const issue = expect(
+      await homeownerPost(fixture, `/projects/${fixture.project.id}/issues`, {
+        title: 'Cannot proceed',
+        description: 'Work cannot continue on this stage',
+        milestoneId: milestone.id,
+      }),
+      201
+    ).issue;
+
+    expect(
+      await adminPost(fixture, `/milestones/${milestone.id}/refund`, {
+        amount: 150000,
+        reference: 'REFUND-ISSUE',
+      }),
+      201
+    );
+
+    const closed = await prisma.issue.findUnique({ where: { id: issue.id } });
+    assert.equal(closed.status, 'closed');
+    assert.equal(closed.decision, 'refund');
+    assert.ok(closed.resolvedAt);
+  });
+
+  test('approved milestone with a legacy open issue is held from release', async () => {
+    const fixture = await paymentFixture();
+    const milestone = fixture.milestones[0];
+    await advanceToApproved(fixture);
+
+    // Model a legacy issue that did not freeze an already-approved milestone.
+    await prisma.issue.create({
+      data: {
+        projectId: fixture.project.id,
+        milestoneId: milestone.id,
+        raisedById: fixture.homeowner.user.id,
+        title: 'Legacy open issue',
+        description: 'Recorded before approved milestones were frozen',
+      },
+    });
+
+    const queues = expect(
+      await request(app)
+        .get('/api/admin/payments/queues')
+        .set('Cookie', fixture.admin.cookies),
+      200
+    );
+    const row = queues.releases.find((item) => item.milestoneId === milestone.id);
+    assert.ok(row);
+    assert.equal(row.releaseHold, true);
+
+    expect(
+      await adminPost(fixture, `/milestones/${milestone.id}/release`, {
+        amount: 135000,
+        reference: 'RELEASE-HELD',
+      }),
+      409
+    );
+  });
+
+  test('ledger enforces one funding, release and refund event per milestone', async () => {
+    const fixture = await paymentFixture();
+    const milestone = fixture.milestones[0];
+    await fundFirst(fixture, 150000);
+
+    await assert.rejects(
+      () =>
+        prisma.paymentLedgerEntry.create({
+          data: {
+            projectId: fixture.project.id,
+            milestoneId: milestone.id,
+            type: 'homeowner_funding',
+            amount: 150000,
+            recordedById: fixture.admin.user.id,
+          },
+        }),
+      /unique|constraint/i
+    );
+  });
 });
