@@ -5,6 +5,8 @@ import { toLedgerEntry, toMilestone } from '../serializers.js';
 import {
   decideMilestone,
   fundMilestone,
+  ledgerTimelineCsv,
+  listAdminLedgerTimeline,
   listPaymentQueues,
   listProjectLedger,
   previewCancellation,
@@ -28,6 +30,35 @@ adminPaymentsRouter.get(
   '/payments/queues',
   route(async (req, res) => {
     res.json(await listPaymentQueues(req.user));
+  })
+);
+
+adminPaymentsRouter.get(
+  '/ledger',
+  route(async (req, res) => {
+    const entries = await listAdminLedgerTimeline(req.user, req.query || {});
+    res.json({
+      entries: entries.map((entry) => ({
+        ...toLedgerEntry(entry),
+        recordedBy: entry.recordedBy
+          ? { id: entry.recordedBy.id, name: entry.recordedBy.name || '', email: entry.recordedBy.email || '' }
+          : null,
+        milestoneTitle: entry.milestone?.title || '',
+        projectTitle: entry.project?.title || '',
+        statusAfter: entry.statusAfter,
+      })),
+    });
+  })
+);
+
+adminPaymentsRouter.get(
+  '/ledger/export',
+  route(async (req, res) => {
+    const entries = await listAdminLedgerTimeline(req.user, req.query || {});
+    const csv = ledgerTimelineCsv(entries);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="payment-ledger-export.csv"');
+    res.send(csv);
   })
 );
 

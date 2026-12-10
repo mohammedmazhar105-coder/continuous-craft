@@ -31,6 +31,9 @@ export default function AdminFinance() {
   const [corrections, setCorrections] = useState({});
   const [forms, setForms] = useState({});
   const [preview, setPreview] = useState(null);
+  const [ledgerFilters, setLedgerFilters] = useState({ projectId: '', milestoneId: '', from: '', to: '' });
+  const [ledgerEntries, setLedgerEntries] = useState([]);
+  const [ledgerBusy, setLedgerBusy] = useState(false);
 
   const queues = useResource(useCallback(() => api('/admin/payments/queues'), []));
   const payments = useResource(useCallback(async () => {
@@ -162,6 +165,53 @@ export default function AdminFinance() {
         )}
       </Panel>
     );
+  }
+
+  function ledgerQuery() {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(ledgerFilters)) {
+      if (String(value || '').trim()) params.set(key, String(value).trim());
+    }
+    const qs = params.toString();
+    return qs ? `?${qs}` : '';
+  }
+
+  async function loadLedger() {
+    setLedgerBusy(true);
+    setError('');
+    try {
+      const data = await api(`/admin/ledger${ledgerQuery()}`);
+      setLedgerEntries(asList(data.entries));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLedgerBusy(false);
+    }
+  }
+
+  async function exportLedger() {
+    setLedgerBusy(true);
+    setError('');
+    try {
+      const response = await fetch(`/api/admin/ledger/export${ledgerQuery()}`, { credentials: 'include' });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Export failed.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'payment-ledger-export.csv';
+      document.body.append(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLedgerBusy(false);
+    }
   }
 
   return (
@@ -321,6 +371,42 @@ export default function AdminFinance() {
           </div>
         )}
         {paymentRows.length ? <p className="cc-note mt-4">Legacy payment rows are append-only records and remain readable.</p> : null}
+      </Panel>
+
+      <Panel title="Money timeline / export" description="Append-only money events in order. Filter by project, milestone or date range, then export a CSV record.">
+        <div className="cc-toolbar">
+          <Field label="Project ID"><input className="cc-input" value={ledgerFilters.projectId} onChange={(e) => setLedgerFilters({ ...ledgerFilters, projectId: e.target.value })} placeholder="Project id" /></Field>
+          <Field label="Milestone ID"><input className="cc-input" value={ledgerFilters.milestoneId} onChange={(e) => setLedgerFilters({ ...ledgerFilters, milestoneId: e.target.value })} placeholder="Milestone id" /></Field>
+          <Field label="From"><input className="cc-input" type="date" value={ledgerFilters.from} onChange={(e) => setLedgerFilters({ ...ledgerFilters, from: e.target.value })} /></Field>
+          <Field label="To"><input className="cc-input" type="date" value={ledgerFilters.to} onChange={(e) => setLedgerFilters({ ...ledgerFilters, to: e.target.value })} /></Field>
+        </div>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button className="cc-btn-primary text-xs" disabled={ledgerBusy} onClick={loadLedger} type="button">{ledgerBusy ? 'Loading…' : 'Load timeline'}</button>
+          <button className="cc-btn-ghost text-xs" disabled={ledgerBusy} onClick={exportLedger} type="button">Export CSV</button>
+        </div>
+        {ledgerEntries.length === 0 ? <div className="cc-empty mt-4">No money events loaded. Choose filters and load the timeline.</div> : (
+          <div className="mt-4 overflow-x-auto">
+            <table className="cc-table">
+              <thead><tr><th>Date/time</th><th>Project</th><th>Milestone</th><th>Event</th><th>Amount</th><th>Recorded by</th><th>Reference</th><th>Note</th><th>Status after</th></tr></thead>
+              <tbody>
+                {ledgerEntries.map((entry) => (
+                  <tr key={entry.id}>
+                    <td>{dateOf(entry.createdAt, true)}</td>
+                    <td className="text-xs"><span className="block">{text(entry.projectTitle, 'Project')}</span><span className="text-ink/60">{shortId(entry.projectId)}</span></td>
+                    <td className="text-xs"><span className="block">{text(entry.milestoneTitle, '—')}</span><span className="text-ink/60">{shortId(entry.milestoneId) || '—'}</span></td>
+                    <td>{text(entry.type).replaceAll('_', ' ')}</td>
+                    <td>{money(entry.amount)}</td>
+                    <td className="text-xs">{text(entry.recordedBy?.name || entry.recordedBy?.email || entry.recordedById, '—')}</td>
+                    <td className="text-xs">{text(entry.reference, '—')}</td>
+                    <td className="text-xs">{text(entry.note, '—')}</td>
+                    <td>{milestoneStatusLabel(entry.statusAfter)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="cc-note mt-3">Money records are append-only. {PAYMENT_WORDING.noAutoRelease}</p>
       </Panel>
 
       <Panel title="Fee ledger" description="Append-only fee records with correction history and per-project snapshots." loading={fees.loading} error={fees.error} empty={feeRows.length === 0} emptyMessage="No fee records match these filters.">

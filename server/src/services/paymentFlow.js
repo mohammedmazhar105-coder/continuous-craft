@@ -5,6 +5,7 @@
 // snapshotted contractor fee), and records refunds/settlements. Every money
 // event is an append-only PaymentLedgerEntry written through a provider.
 
+import { z } from 'zod';
 import { prisma } from '../db.js';
 import { fail } from './workflow.js';
 import { recordAudit } from './audit.js';
@@ -1059,4 +1060,102 @@ export async function listProjectLedger(actor, projectId, { allowAdmin = false }
     orderBy: { createdAt: 'asc' },
   });
   return entries;
+}
+
+function csvSafe(value) {
+  const text = value === null || value === undefined ? '' : String(value);
+  return /^[=+\-@]/.test(text) ? `'${text}` : text;
+}
+
+function statusAfterForMilestone(entries, upToIndex) {
+  let sawFunding = false;
+  let sawRelease = false;
+  let sawRefund = false;
+  for (let i = 0; i <= upToIndex; i += 1) {
+    const type = entries[i]?.type;
+    if (type === 'homeowner_funding') sawFunding = true;
+    if (type === 'contractor_release') sawRelease = true;
+    if (type === 'homeowner_refund') sawRefund = true;
+  }
+  if (sawRelease && sawRefund) return 'partially_settled';
+  const last = entries[upToIndex]?.type;
+  if (last === 'homeowner_refund') return 'refunded';
+  if (last === 'contractor_release' || last === 'contractor_fee') return sawRefund ? 'partially_settled' : 'released';
+  if (last === 'homeowner_funding') return 'funded';
+  if (last === 'adjustment') {
+    if (sawRelease && sawRefund) return 'partially_settled';
+    if (sawRelease) return 'released';
+    if (sawRefund) return 'refunded';
+    if (sawFunding) return 'funded';
+  }
+  return 'awaiting_payment';
+}
+
+function withStatusAfter(entries) {
+  const byMilestone = new Map();
+  return entries.map((entry) => {
+    const key = entry.milestoneId || `project:${entry.projectId}`;
+    const list = byMilestone.get(key) || [];
+    list.push(entry);
+    byMilestone.set(key, list);
+    return {
+      ...entry,
+      statusAfter: statusAfterForMilestone(list, list.length - 1),
+    };
+  });
+}
+
+function parseDateRange(value, endOfDay = false) {
+  if (!value) return null;
+  const text = String(value).trim();
+  if (!text) return null;
+  const date = new Date(endOfDay && /^\d{4}-\d{2}-\d{2}$/.test(text) ? `${text}T23:59:59.999Z` : text);
+  if (Number.isNaN(date.getTime())) fail('Invalid date filter', 400);
+  return date;
+}
+
+export async function listAdminLedgerTimeline(actor, filters = {}) {
+  await assertAdmin(actor);
+  const projectId = String(filters.projectId || '').trim();
+  const milestoneId = String(filters.milestoneId || '').trim();
+  if (projectId && !z.string().uuid().safeParse(projectId).success) fail('Invalid id', 400);
+  if (milestoneId && !z.string().uuid().safeParse(milestoneId).success) fail('Invalid id', 400);
+  const from = parseDateRange(filters.from, false);
+  const to = parseDateRange(filters.to, true);
+  if (from && to && from > to) fail('Date range is invalid', 400);
+
+  const where = {};
+  if (projectId) where.projectId = projectId;
+  if (milestoneId) where.milestoneId = milestoneId;
+  if (from || to) where.createdAt = { ...(from ? { gte: from } : {}), ...(to ? { lte: to } : {}) };
+
+  const entries = await prisma.paymentLedgerEntry.findMany({
+    where,
+    include: {
+      recordedBy: { select: { id: true, name: true, email: true } },
+      milestone: { select: { id: true, title: true, status: true } },
+      project: { select: { id: true } },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  });
+  return withStatusAfter(entries);
+}
+
+export function ledgerTimelineCsv(entries) {
+  const header = ['projectId', 'milestoneId', 'eventType', 'amount', 'fee', 'reference', 'recordedBy', 'time'];
+  const rows = entries.map((entry) => {
+    const recordedBy = entry.recordedBy?.name || entry.recordedBy?.email || entry.recordedById || '';
+    const fee = entry.type === 'contractor_fee' ? money(entry.amount) : '';
+    return [
+      entry.projectId,
+      entry.milestoneId || '',
+      entry.type,
+      money(entry.amount),
+      fee,
+      entry.reference || '',
+      recordedBy,
+      entry.createdAt instanceof Date ? entry.createdAt.toISOString() : String(entry.createdAt || ''),
+    ].map(csvSafe);
+  });
+  return [header, ...rows].map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\n');
 }

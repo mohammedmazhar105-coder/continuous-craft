@@ -776,4 +776,59 @@ describe('company-collected milestone flow', () => {
     assert.equal(typeof refErr.body.error, 'string');
     assert.ok(refErr.body.error.length > 0);
   });
+
+  test('admin can view money timeline and export CSV safely (admins only)', async () => {
+    const fixture = await paymentFixture();
+    const milestone = fixture.milestones[0];
+    await advanceToApproved(fixture);
+    expect(
+      await adminPost(fixture, `/milestones/${milestone.id}/release`, {
+        amount: 135000,
+        reference: '=BANK-REL-001',
+        note: '+released by admin',
+      }),
+      201
+    );
+
+    const timeline = expect(
+      await request(app).get(`/api/admin/ledger?projectId=${fixture.project.id}`).set('Cookie', fixture.admin.cookies),
+      200
+    );
+    assert.ok(Array.isArray(timeline.entries));
+    assert.ok(timeline.entries.length >= 3);
+    assert.deepEqual(
+      timeline.entries.map((entry) => entry.type),
+      ['homeowner_funding', 'contractor_release', 'contractor_fee']
+    );
+    assert.deepEqual(
+      timeline.entries.map((entry) => entry.statusAfter),
+      ['funded', 'released', 'released']
+    );
+    assert.equal(timeline.entries[0].recordedBy.email, fixture.admin.user.email);
+    assert.equal(timeline.entries[0].projectId, fixture.project.id);
+    assert.equal(timeline.entries[0].milestoneId, milestone.id);
+
+    const byMilestone = expect(
+      await request(app).get(`/api/admin/ledger?milestoneId=${milestone.id}`).set('Cookie', fixture.admin.cookies),
+      200
+    );
+    assert.equal(byMilestone.entries.length, 3);
+
+    const csvRes = await request(app)
+      .get(`/api/admin/ledger/export?projectId=${fixture.project.id}`)
+      .set('Cookie', fixture.admin.cookies);
+    assert.equal(csvRes.status, 200);
+    assert.match(String(csvRes.headers['content-type']), /text\/csv/);
+    const csv = csvRes.text;
+    assert.match(csv.split('\n')[0], /projectId.*milestoneId.*eventType.*amount.*fee.*reference.*recordedBy.*time/);
+    assert.ok(csv.includes("'=BANK-REL-001"));
+    assert.ok(!csv.includes('"=BANK-REL-001"'));
+    assert.ok(csv.includes(`"${fixture.project.id}"`));
+    assert.ok(csv.includes('"contractor_fee"'));
+
+    const homeowner = await request(app).get(`/api/admin/ledger?projectId=${fixture.project.id}`).set('Cookie', fixture.homeowner.cookies);
+    assert.equal(homeowner.status, 403);
+    const contractor = await request(app).get(`/api/admin/ledger/export?projectId=${fixture.project.id}`).set('Cookie', fixture.contractor.cookies);
+    assert.equal(contractor.status, 403);
+  });
 });
