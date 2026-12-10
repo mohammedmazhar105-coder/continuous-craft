@@ -8,8 +8,7 @@ export const VERIFICATION_DECISIONS = Object.freeze([
 
 export const ISSUE_DECISIONS = Object.freeze([
   { value: 'fix_recheck', label: 'Fix and recheck' },
-  { value: 'part_payment', label: 'Part payment' },
-  { value: 'cancel_stage', label: 'Cancel stage' },
+  { value: 'resolved', label: 'Resolved' },
 ]);
 
 export const DEFAULT_VERIFICATION_DECISION = VERIFICATION_DECISIONS[0].value;

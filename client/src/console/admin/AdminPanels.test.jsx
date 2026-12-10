@@ -156,8 +156,8 @@ describe('AdminFinance', () => {
     await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/milestones/m-release/refund', 'POST', { amount: 1000, reference: 'REF-1', note: '' }));
 
     fireEvent.change(screen.getByLabelText('Completed work value m-settle'), { target: { value: '200' } });
-    fireEvent.change(screen.getByLabelText('Settlement reference m-settle'), { target: { value: 'CAN-1' } });
-    fireEvent.change(screen.getByLabelText('Settlement reason m-settle'), { target: { value: 'Project cancelled after partial work.' } });
+    fireEvent.change(screen.getByLabelText('Settlement reference p2'), { target: { value: 'CAN-1' } });
+    fireEvent.change(screen.getByLabelText('Settlement reason p2'), { target: { value: 'Project cancelled after partial work.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview split' }));
     await waitFor(() => expect(apiJson).toHaveBeenCalledWith('/admin/projects/p2/cancellation/preview', 'POST', { milestones: [{ milestoneId: 'm-settle', completedWorkValue: 200 }] }));
 
@@ -182,7 +182,7 @@ describe('AdminIssues', () => {
     });
   });
 
-  it('assigns an admin and records a part-payment decision', async () => {
+  it('assigns an admin and records a resolved decision', async () => {
     render(<AdminIssues />);
     fireEvent.click(await screen.findByRole('button', { name: /Scratch/ }));
     expect(await screen.findByText('submitted')).toBeInTheDocument();
@@ -193,13 +193,12 @@ describe('AdminIssues', () => {
       expect(apiJson).toHaveBeenCalledWith('/admin/issues/i1/assign', 'POST', { adminId: 'admin-1' });
     });
 
-    fireEvent.change(screen.getByLabelText('Issue decision'), { target: { value: 'part_payment' } });
-    fireEvent.change(await screen.findByLabelText('Part payment amount'), { target: { value: '1500' } });
-    fireEvent.change(screen.getByLabelText('Decision reason'), { target: { value: 'Agreed partial correction' } });
+    fireEvent.change(screen.getByLabelText('Issue decision'), { target: { value: 'resolved' } });
+    fireEvent.change(screen.getByLabelText('Decision reason'), { target: { value: 'Agreed correction' } });
     fireEvent.click(screen.getByRole('button', { name: 'Record decision' }));
     await waitFor(() => {
       expect(apiJson).toHaveBeenCalledWith('/admin/issues/i1/decision', 'POST', {
-        decision: 'part_payment', reason: 'Agreed partial correction', amount: 1500,
+        decision: 'resolved', reason: 'Agreed correction',
       });
     });
   });

@@ -34,7 +34,7 @@ function reference(project) {
 }
 
 function contractorName(project) {
-  return text(pick(project, ['contractorName', 'businessName'], pick(project?.contractor, ['businessName', 'name'], '?"')));
+  return text(pick(project, ['contractorName', 'businessName'], pick(project?.contractor, ['businessName', 'name'], '—')));
 }
 
 function statusOf(milestone) {
@@ -88,6 +88,9 @@ function latestByType(entries, type) {
 
 function MilestoneCard({ milestone, project, feeSnapshot, ledgerEntries, busy, onAction }) {
   const status = statusOf(milestone);
+  const releaseHeld = status === 'approved' && asList(project?.issues).some(
+    (item) => item?.milestoneId === milestone.id && ['open', 'in_progress'].includes(String(item?.status))
+  );
   const [issueOpen, setIssueOpen] = useState(false);
   const [issue, setIssue] = useState({ title: '', description: '' });
   const funding = latestByType(ledgerEntries, 'homeowner_funding');
@@ -104,7 +107,7 @@ function MilestoneCard({ milestone, project, feeSnapshot, ledgerEntries, busy, o
         <div>
           <p className="font-semibold">{text(pick(milestone, ['title', 'name'], 'Milestone'))}</p>
           <p className="mt-1 text-xs text-ink/70">
-            Stage {text(pick(milestone, ['sequence'], '?"'))}  {money(pick(milestone, ['amount'], null))} {' '}
+            Stage {text(pick(milestone, ['sequence'], '—'))}  {money(pick(milestone, ['amount'], null))} {' '}
             {asList(milestone.proofs).length} proof file(s)
           </p>
         </div>
@@ -114,7 +117,7 @@ function MilestoneCard({ milestone, project, feeSnapshot, ledgerEntries, busy, o
       <div className="mt-3 space-y-1 text-xs text-ink/70">
         <p><span className="font-semibold text-ink">What to pay / when:</span> {status === 'awaiting_payment' ? `${PAYMENT_WORDING.paidToCraft}. ${PAYMENT_WORDING.whatToPayNow}` : status === 'funded' || funding ? PAYMENT_WORDING.noFurtherPayment : status === 'pending' ? PAYMENT_WORDING.legacyMilestone : PAYMENT_WORDING.noPaymentAction}</p>
         <p><span className="font-semibold text-ink">Proof:</span> {asList(milestone.proofs).length ? PAYMENT_WORDING.proofAvailable : PAYMENT_WORDING.noProof}</p>
-        <p><span className="font-semibold text-ink">Release status:</span> {release ? `${PAYMENT_WORDING.releasedToContractor} (${money(release.amount)}).` : refund ? `${PAYMENT_WORDING.refundedToHomeowner} (${money(refund.amount)}).` : status === 'approved' ? PAYMENT_WORDING.waitingRelease : status === 'released' ? PAYMENT_WORDING.releasedToContractor : status === 'refunded' ? PAYMENT_WORDING.refundedToHomeowner : PAYMENT_WORDING.notReleased}</p>
+        <p><span className="font-semibold text-ink">Release status:</span> {release ? `${PAYMENT_WORDING.releasedToContractor} (${money(release.amount)}).` : refund ? `${PAYMENT_WORDING.refundedToHomeowner} (${money(refund.amount)}).` : releaseHeld ? PAYMENT_WORDING.releaseHeld : status === 'approved' ? PAYMENT_WORDING.waitingRelease : status === 'released' ? PAYMENT_WORDING.releasedToContractor : status === 'refunded' ? PAYMENT_WORDING.refundedToHomeowner : PAYMENT_WORDING.notReleased}</p>
         {netToContractor ? <p><span className="font-semibold text-ink">{PAYMENT_WORDING.contractorNetAfterFee}:</span> {netToContractor}{fee ? ` (fee ${money(fee.amount)})` : ''}.</p> : null}
         {milestone?.approvalDueAt && status === 'completed_pending_approval' ? <p><span className="font-semibold text-ink">Approval window:</span> Admin review due {dateOf(milestone.approvalDueAt, true)} if no action is taken.</p> : null}
       </div>
@@ -250,7 +253,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                     <Badge status={pick(item, ['status'], '')} />
                   </span>
                   <span className="mt-2 block text-xs text-ink/70">Ref {reference(item)}  {contractorName(item)}  agreed {money(pick(item, ['agreedAmount', 'amount'], null))}</span>
-                  <span className="mt-1 block text-xs text-ink/70">Progress {text(pick(item, ['progress', 'progressPercent'], '?"'))}  next milestone {text(pick(item, ['nextMilestone', 'nextMilestoneTitle'], pick(item?.nextMilestone, ['title'], '?"')))}  payment {text(pick(item, ['paymentStatus'], '?"'))}</span>
+                  <span className="mt-1 block text-xs text-ink/70">Progress {text(pick(item, ['progress', 'progressPercent'], '—'))}  next milestone {text(pick(item, ['nextMilestone', 'nextMilestoneTitle'], pick(item?.nextMilestone, ['title'], '—')))}  payment {text(pick(item, ['paymentStatus'], '—'))}</span>
                   <span className="mt-1 block text-xs text-ink/70">Last activity {dateOf(pick(item, ['lastActivityAt', 'updatedAt'], null), true)}</span>
                 </button>
               </li>
@@ -270,13 +273,13 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
               {agreement ? (
                 <div className="mt-3 space-y-3 text-sm">
                   <dl className="cc-facts">
-                    <div><dt className="text-xs text-ink/70">Version</dt><dd>{text(pick(agreement, ['version'], '?"'))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Version</dt><dd>{text(pick(agreement, ['version'], '—'))}</dd></div>
                     <div><dt className="text-xs text-ink/70">Status</dt><dd><Badge status={pick(agreement, ['status'], '')} /></dd></div>
                     <div><dt className="text-xs text-ink/70">Agreed amount</dt><dd>{money(pick(agreement, ['agreedAmount'], null))}</dd></div>
-                    <div><dt className="text-xs text-ink/70">Timeline</dt><dd>{text(pick(agreement, ['timeline'], '?"'))}</dd></div>
+                    <div><dt className="text-xs text-ink/70">Timeline</dt><dd>{text(pick(agreement, ['timeline'], '—'))}</dd></div>
                   </dl>
-                  <p className="text-xs text-ink/70">Included scope: {text(pick(agreement, ['scopeSummary', 'includedWork'], '?"'))}</p>
-                  <p className="text-xs text-ink/70">Exclusions: {text(pick(agreement, ['exclusions'], '?"'))}</p>
+                  <p className="text-xs text-ink/70">Included scope: {text(pick(agreement, ['scopeSummary', 'includedWork'], '—'))}</p>
+                  <p className="text-xs text-ink/70">Exclusions: {text(pick(agreement, ['exclusions'], '—'))}</p>
                   {pick(agreement, ['status'], '') === 'accepted' ? <p className="cc-note">Accepted agreements are immutable here. Any change requires a new version accepted by both parties.</p> : null}
                   <DetailsToggle label="View agreement snapshots" value={{ scope: agreement.scopeSnapshot, quote: agreement.quoteSnapshot, stages: agreement.stageSnapshot }} />
                 </div>
@@ -285,7 +288,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
             <section>
               <h3 className="font-display text-lg">Handover &amp; remaining stages</h3>
               <div className="mt-3 space-y-3 text-sm">
-                <p>Handover status: {text(pick(project, ['handoverStatus', 'handoverState'], '?"'))}</p>
+                <p>Handover status: {text(pick(project, ['handoverStatus', 'handoverState'], '—'))}</p>
                 <p>Handover recorded: {dateOf(pick(project, ['handoverAt', 'completedAt'], null), true)}</p>
                 <p>Remaining stages: {remaining.length ? remaining.map((item) => text(pick(item, ['title', 'name'], `Stage ${item.sequence || ''}`))).join(', ') : 'None recorded'}</p>
                 <p>Payment model: {PAYMENT_WORDING.paidToCraft}. {PAYMENT_WORDING.noAutoRelease}</p>
@@ -313,13 +316,13 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                   {ledgerEntries.map((entry) => (
                     <li className="cc-record" key={entry.id}>
                       <p className="font-semibold">{text(entry.type.replaceAll('_', ' '))}  {money(entry.amount)}</p>
-                      <p className="mt-1 text-xs text-ink/70">Reference {text(entry.reference || '?"')}  recorded {dateOf(entry.createdAt, true)}</p>
+                      <p className="mt-1 text-xs text-ink/70">Reference {text(entry.reference || '—')}  recorded {dateOf(entry.createdAt, true)}</p>
                       {entry.note ? <p className="mt-1 text-xs text-ink/70">{text(entry.note)}</p> : null}
                     </li>
                   ))}
                   {payments.map((payment, index) => (
                     <li className="cc-record" key={payment?.id || `legacy-${index}`}>
-                      <p className="font-semibold">Legacy record  {money(pick(payment, ['amount'], null))}  UPI {text(pick(payment, ['upiRef', 'upiReference'], '?"'))}</p>
+                      <p className="font-semibold">Legacy record  {money(pick(payment, ['amount'], null))}  UPI {text(pick(payment, ['upiRef', 'upiReference'], '—'))}</p>
                       <p className="mt-1 text-xs text-ink/70">Recorded {dateOf(pick(payment, ['createdAt'], null), true)}  {text(pick(payment, ['status'], ''))}</p>
                     </li>
                   ))}
@@ -353,7 +356,7 @@ export default function ProjectWorkspace({ projectId, onSelectProject }) {
                         <p className="font-semibold">{text(pick(issue, ['title'], 'Issue'))}</p>
                         <Badge status={pick(issue, ['status'], '')} />
                       </div>
-                      <p className="mt-1 text-xs text-ink/70">{text(pick(issue, ['description'], '?"'))}</p>
+                      <p className="mt-1 text-xs text-ink/70">{text(pick(issue, ['description'], '—'))}</p>
                       {issue?.resolution ? <p className="mt-1 text-xs text-forest">Resolution: {text(issue.resolution)}</p> : null}
                       {issue?.frozenMilestoneState ? <p className="mt-1 text-xs text-ink/70">Frozen milestone state: {text(issue.frozenMilestoneState)}</p> : null}
                     </li>

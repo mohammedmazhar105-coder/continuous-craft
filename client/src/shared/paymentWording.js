@@ -18,6 +18,7 @@
   proofAvailable: 'Proof files are available for review below.',
   noProof: 'No proof uploaded yet.',
   waitingRelease: 'Approved. Waiting for admin to record release.',
+  releaseHeld: 'Release held while an issue is open.',
   notReleased: 'Not released yet.',
   contractorNetAfterFee: 'Net amount after fee',
   waitingForFunding: 'Waiting for payment to Continuous Craft',

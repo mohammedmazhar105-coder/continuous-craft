@@ -47,7 +47,7 @@ describe('admin verification decision form', () => {
 
 describe('admin issue decision form', () => {
   it('uses the server enum values as its single source of labels and values', () => {
-    expect(ISSUE_DECISIONS.map((option) => option.value)).toEqual(['fix_recheck', 'part_payment', 'cancel_stage']);
+    expect(ISSUE_DECISIONS.map((option) => option.value)).toEqual(['fix_recheck', 'resolved']);
   });
 
   it('defaults to fix_recheck', async () => {
@@ -63,9 +63,6 @@ describe('admin issue decision form', () => {
       fireEvent.click(await screen.findByRole('button', { name: /Finish issue/ }));
       fireEvent.change(await screen.findByLabelText('Issue decision'), { target: { value } });
       fireEvent.change(screen.getByLabelText('Decision reason'), { target: { value: 'Agreed correction' } });
-      if (value === 'part_payment') {
-        fireEvent.change(screen.getByLabelText('Part payment amount'), { target: { value: '1500' } });
-      }
       fireEvent.click(screen.getByRole('button', { name: 'Record decision' }));
 
       await waitFor(() => {

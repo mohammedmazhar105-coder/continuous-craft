@@ -51,6 +51,21 @@ export default function AdminFinance() {
   const paymentRows = asList(payments.data?.payments || payments.data?.items || payments.data);
   const feeRows = asList(fees.data?.fees || fees.data?.items || fees.data);
   const q = queues.data || {};
+  const settlementGroups = Object.values(
+    asList(q.settlements).reduce((groups, row) => {
+      if (!row?.projectId) return groups;
+      if (!groups[row.projectId]) {
+        groups[row.projectId] = {
+          projectId: row.projectId,
+          homeownerName: row.homeownerName,
+          contractorName: row.contractorName,
+          rows: [],
+        };
+      }
+      groups[row.projectId].rows.push(row);
+      return groups;
+    }, {})
+  );
 
   function formFor(key, defaults) {
     return forms[key] || defaults;
@@ -104,17 +119,26 @@ export default function AdminFinance() {
     if (form.decision === 'partial') payload.completedWorkValue = Number(form.completedWorkValue);
     await run(() => apiJson(`/admin/milestones/${row.milestoneId}/decision`, 'POST', payload), `Decision recorded for ${row.title}.`);
   }
-  async function previewCancellation(event, row) {
+  async function previewCancellation(event, rows) {
     event.preventDefault();
-    const form = formFor(`cancel:${row.projectId}:${row.milestoneId}`, { completedWorkValue: '0', reference: '', reason: '', note: '' });
-    const result = await run(() => apiJson(`/admin/projects/${row.projectId}/cancellation/preview`, 'POST', { milestones: [{ milestoneId: row.milestoneId, completedWorkValue: Number(form.completedWorkValue) }] }), 'Cancellation preview calculated. Review before saving.');
-    if (result) setPreview({ ...result, form, row });
+    const projectId = rows[0]?.projectId;
+    if (!projectId) return;
+    const milestones = rows.map((row) => {
+      const form = formFor(`cancel:${row.projectId}:${row.milestoneId}`, { completedWorkValue: '0' });
+      return { milestoneId: row.milestoneId, completedWorkValue: Number(form.completedWorkValue) };
+    });
+    const result = await run(() => apiJson(`/admin/projects/${projectId}/cancellation/preview`, 'POST', { milestones }), 'Cancellation preview calculated. Review before saving.');
+    if (result) setPreview({ ...result, projectId });
   }
   async function settleCancellation(event) {
     event.preventDefault();
-    if (!preview?.row) return;
-    const form = formFor(`cancel:${preview.row.projectId}:${preview.row.milestoneId}`, { completedWorkValue: '0', reference: '', reason: '', note: '' });
-    await run(() => apiJson(`/admin/projects/${preview.row.projectId}/cancellation/settle`, 'POST', { reason: form.reason.trim(), reference: form.reference.trim(), note: form.note.trim(), milestones: [{ milestoneId: preview.row.milestoneId, completedWorkValue: Number(form.completedWorkValue) }] }), 'Cancellation settlement recorded.');
+    if (!preview?.projectId) return;
+    const form = formFor(`cancel-project:${preview.projectId}`, { reference: '', reason: '', note: '' });
+    const milestones = asList(preview.rows).map((row) => {
+      const rowForm = formFor(`cancel:${preview.projectId}:${row.milestoneId}`, { completedWorkValue: '0' });
+      return { milestoneId: row.milestoneId, completedWorkValue: Number(rowForm.completedWorkValue) };
+    });
+    await run(() => apiJson(`/admin/projects/${preview.projectId}/cancellation/settle`, 'POST', { reason: form.reason.trim(), reference: form.reference.trim(), note: form.note.trim(), milestones }), 'Cancellation settlement recorded.');
     setPreview(null);
   }
 
@@ -197,11 +221,12 @@ export default function AdminFinance() {
         const refundForm = formFor(rfKey, { ...emptyRefund, amount: String(row.amount ?? '') });
         return (
           <div className="mt-3 space-y-3">
+            {row.releaseHold ? <p className="cc-note">Release held while an issue is open.</p> : null}
             <form className="cc-toolbar" onSubmit={(e) => release(e, row)}>
               <Field label="Release amount (net to contractor)"><input aria-label={`Release amount ${row.milestoneId}`} className="cc-input" type="number" min="0" step="0.01" value={releaseForm.amount} onChange={(e) => setForm(rKey, { ...releaseForm, amount: e.target.value })} /></Field>
               <Field label="Reference"><input aria-label={`Release reference ${row.milestoneId}`} className="cc-input" value={releaseForm.reference} onChange={(e) => setForm(rKey, { ...releaseForm, reference: e.target.value })} /></Field>
               <Field label="Note"><input aria-label={`Release note ${row.milestoneId}`} className="cc-input" value={releaseForm.note} onChange={(e) => setForm(rKey, { ...releaseForm, note: e.target.value })} /></Field>
-              <button className="cc-btn-primary" disabled={busy} type="submit">Record release</button>
+              <button className="cc-btn-primary" disabled={busy || row.releaseHold} type="submit">Record release</button>
             </form>
             <form className="cc-toolbar" onSubmit={(e) => refund(e, row)}>
               <Field label="Refund amount"><input aria-label={`Refund amount ${row.milestoneId}`} className="cc-input" type="number" min="0" step="0.01" value={refundForm.amount} onChange={(e) => setForm(rfKey, { ...refundForm, amount: e.target.value })} /></Field>
@@ -212,22 +237,34 @@ export default function AdminFinance() {
         );
       }} />
 
-      <Panel title="Cancellation settlement" description="Preview the completed-work split before saving. The app shows refund/payout before recording." loading={queues.loading} error={queues.error} empty={asList(q.settlements).length === 0} emptyMessage="No funded milestones available for settlement.">
-        {asList(q.settlements).length === 0 ? null : (
+      <Panel title="Cancellation settlement" description="Preview the completed-work split for every funded milestone in the project before saving. The app shows refund/payout before recording." loading={queues.loading} error={queues.error} empty={settlementGroups.length === 0} emptyMessage="No funded milestones available for settlement.">
+        {settlementGroups.length === 0 ? null : (
           <ul className="mt-4 space-y-3">
-            {asList(q.settlements).map((row) => {
-              const key = `cancel:${row.projectId}:${row.milestoneId}`;
-              const form = formFor(key, { completedWorkValue: '0', reference: '', reason: '', note: '' });
+            {settlementGroups.map((group) => {
+              const projectKey = `cancel-project:${group.projectId}`;
+              const projectForm = formFor(projectKey, { reference: '', reason: '', note: '' });
               return (
-                <li className="cc-record" key={`settle-${row.milestoneId}`}>
-                  <p className="font-semibold">{text(row.title)} <span className="text-xs text-ink/60">({shortId(row.projectId)})</span></p>
-                  <p className="mt-1 text-xs text-ink/70">Funded amount {money(row.amount)} · {milestoneStatusLabel(row.status)}</p>
-                  <form className="mt-3 space-y-3" onSubmit={(e) => previewCancellation(e, row)}>
+                <li className="cc-record" key={`settle-${group.projectId}`}>
+                  <p className="font-semibold">{text(group.contractorName || 'Project')} <span className="text-xs text-ink/60">({shortId(group.projectId)})</span></p>
+                  <p className="mt-1 text-xs text-ink/70">Homeowner {text(group.homeownerName)} · {group.rows.length} funded milestone(s) to settle together.</p>
+                  <form className="mt-3 space-y-3" onSubmit={(e) => previewCancellation(e, group.rows)}>
+                    <ul className="space-y-2">
+                      {group.rows.map((row) => {
+                        const key = `cancel:${group.projectId}:${row.milestoneId}`;
+                        const form = formFor(key, { completedWorkValue: '0' });
+                        return (
+                          <li className="rounded-sm border border-line p-3" key={`settle-row-${row.milestoneId}`}>
+                            <p className="text-sm font-semibold">{text(row.title)}</p>
+                            <p className="mt-1 text-xs text-ink/70">Funded amount {money(row.amount)} · {milestoneStatusLabel(row.status)}</p>
+                            <Field label="Completed-work value"><input aria-label={`Completed work value ${row.milestoneId}`} className="cc-input" type="number" min="0" step="0.01" value={form.completedWorkValue} onChange={(e) => setForm(key, { ...form, completedWorkValue: e.target.value })} /></Field>
+                          </li>
+                        );
+                      })}
+                    </ul>
                     <div className="cc-toolbar">
-                      <Field label="Completed-work value"><input aria-label={`Completed work value ${row.milestoneId}`} className="cc-input" type="number" min="0" step="0.01" value={form.completedWorkValue} onChange={(e) => setForm(key, { ...form, completedWorkValue: e.target.value })} /></Field>
-                      <Field label="Reference"><input aria-label={`Settlement reference ${row.milestoneId}`} className="cc-input" value={form.reference} onChange={(e) => setForm(key, { ...form, reference: e.target.value })} /></Field>
+                      <Field label="Reference"><input aria-label={`Settlement reference ${group.projectId}`} className="cc-input" value={projectForm.reference} onChange={(e) => setForm(projectKey, { ...projectForm, reference: e.target.value })} /></Field>
+                      <Field label="Reason"><input aria-label={`Settlement reason ${group.projectId}`} className="cc-input" value={projectForm.reason} onChange={(e) => setForm(projectKey, { ...projectForm, reason: e.target.value })} /></Field>
                     </div>
-                    <Field label="Reason"><textarea aria-label={`Settlement reason ${row.milestoneId}`} className="cc-input" rows="2" value={form.reason} onChange={(e) => setForm(key, { ...form, reason: e.target.value })} /></Field>
                     <div className="flex gap-2"><button className="cc-btn-ghost" disabled={busy} type="submit">Preview split</button></div>
                   </form>
                 </li>
@@ -249,7 +286,7 @@ export default function AdminFinance() {
         ) : null}
       </Panel>
 
-      {/* Legacy records kept readable (Part 8 will retire the old direct-UPI capture flow). */}
+      {/* Legacy records kept readable; new money events use the queues above. */}
       <Panel title="Payment records" description="Legacy direct-UPI records remain readable. New company-collected money events are recorded through the queues above." loading={payments.loading} error={payments.error} empty={paymentRows.length === 0} emptyMessage="No payment records match these filters.">
         <div className="cc-toolbar">
           <Field label="UPI reference">

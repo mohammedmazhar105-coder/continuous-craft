@@ -25,7 +25,7 @@ export default function AdminIssues() {
   const [status, setStatus] = useState('all');
   const [selectedId, setSelectedId] = useState('');
   const [assign, setAssign] = useState({ adminId: '' });
-  const [decision, setDecision] = useState({ decision: DEFAULT_ISSUE_DECISION, reason: '', amount: '' });
+  const [decision, setDecision] = useState({ decision: DEFAULT_ISSUE_DECISION, reason: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -77,18 +77,11 @@ export default function AdminIssues() {
       return;
     }
     const payload = { decision: decision.decision, reason: decision.reason.trim() };
-    if (decision.decision === 'part_payment') {
-      if (!decision.amount || !Number.isFinite(Number(decision.amount))) {
-        setError('Enter the part-payment amount.');
-        return;
-      }
-      payload.amount = Number(decision.amount);
-    }
     const ok = await run(
       () => apiJson(`/admin/issues/${selected.id}/decision`, 'POST', payload),
       `Decision recorded: ${decision.decision.replaceAll('_', ' ')}.`
     );
-    if (ok) setDecision({ decision: DEFAULT_ISSUE_DECISION, reason: '', amount: '' });
+    if (ok) setDecision({ decision: DEFAULT_ISSUE_DECISION, reason: '' });
   }
 
   return (
@@ -174,7 +167,7 @@ export default function AdminIssues() {
                 <button className="cc-btn-primary" disabled={busy} type="submit">Assign</button>
               </form>
             </Panel>
-            <Panel title="Record decision" description="Fix and recheck, part payment, or cancel stage with a reason.">
+            <Panel title="Record decision" description="Fix and recheck, or resolve the issue with a reason.">
               <form className="space-y-4" onSubmit={recordDecision}>
                 <Field label="Decision">
                   <select aria-label="Issue decision" className="cc-input" value={decision.decision} onChange={(event) => setDecision({ ...decision, decision: event.target.value })}>
@@ -183,12 +176,6 @@ export default function AdminIssues() {
                     ))}
                   </select>
                 </Field>
-                {decision.decision === 'part_payment' ? (
-                  <Field label="Amount">
-                    <input aria-label="Part payment amount" className="cc-input" min="0" step="0.01" type="number" value={decision.amount}
-                      onChange={(event) => setDecision({ ...decision, amount: event.target.value })} />
-                  </Field>
-                ) : null}
                 <Field label="Reason">
                   <textarea aria-label="Decision reason" className="cc-input" rows="3" value={decision.reason} onChange={(event) => setDecision({ ...decision, reason: event.target.value })} />
                 </Field>
