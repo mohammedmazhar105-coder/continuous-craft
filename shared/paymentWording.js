@@ -18,9 +18,24 @@
   proofAvailable: 'Proof files are available for review below.',
   noProof: 'No proof uploaded yet.',
   waitingRelease: 'Approved. Waiting for admin to record release.',
+  releaseHeld: 'Release held while an issue is open.',
   notReleased: 'Not released yet.',
   contractorNetAfterFee: 'Net amount after fee',
   waitingForFunding: 'Waiting for payment to Continuous Craft',
+  // Public marketing copy. Kept here so every surface describes the same flow.
+  publicFlowEyebrow: 'The milestone payment flow',
+  publicFlowIntro:
+    'A clear process built around approved information and milestone payments to Continuous Craft.',
+  publicPayStepTitle: 'Pay Continuous Craft',
+  publicPayStepText:
+    'Pay for the next milestone before the contractor starts. The contractor uploads proof photos, and you have 3 days to approve; if you do not reply, our team reviews it and nothing is approved automatically.',
+  publicPayStepValue: 'Released to the contractor minus the contractor fee',
+  publicPayHelpShort:
+    'Pay Continuous Craft for each milestone before work starts. After you approve, we release it to the contractor minus the contractor fee.',
+  publicPaymentRouteValue: 'Milestone payments to Continuous Craft',
+  publicPaymentRouteBadge: 'Recorded by our team',
+  publicPayBeforeStage: 'Pay before each stage',
+  publicPaymentsRecorded: 'Payments are recorded by our team.',
 };
 
 export function milestoneStatusLabel(status) {
