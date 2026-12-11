@@ -23,8 +23,9 @@ describe('AdminOverview', () => {
     render(<AdminOverview onNavigate={onNavigate} />);
 
     expect(await screen.findByText('Operations overview')).toBeInTheDocument();
-    expect(screen.getByText('12')).toBeInTheDocument();
-    expect(screen.getByText('5')).toBeInTheDocument();
+    expect(await screen.findByText('12')).toBeInTheDocument();
+    expect(await screen.findByText('5')).toBeInTheDocument();
+    expect(api).toHaveBeenCalledWith('/admin/dashboard');
     fireEvent.click(screen.getByRole('button', { name: /Open issues/ }));
     expect(onNavigate).toHaveBeenCalledWith('issues');
   });
