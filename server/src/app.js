@@ -34,7 +34,10 @@ import {
 } from './middleware/security.js';
 import { readSessionJti } from './middleware/auth.js';
 
-export function createApp() {
+export function createApp({ testPaymentWebhook, testPaymentControl } = {}) {
+  if (config.isProduction && (testPaymentWebhook || testPaymentControl)) {
+    throw new Error('Test payment hooks are not available in production');
+  }
   const app = express();
 
   app.set('trust proxy', config.trustProxy);
@@ -45,11 +48,19 @@ export function createApp() {
       credentials: true,
     })
   );
+  // Optional test-only webhook mount: raw body is required for signature checks.
+  if (typeof testPaymentWebhook === 'function') {
+    testPaymentWebhook(app);
+  }
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
   app.use(securityHeaders);
   app.use('/api', privateCacheControl);
   app.use(csrfProtection());
+  // Optional test-only control mount (after cookie parser, before normal routes).
+  if (typeof testPaymentControl === 'function') {
+    testPaymentControl(app);
+  }
   app.use('/uploads', express.static(config.uploadDir, { fallthrough: true }));
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));

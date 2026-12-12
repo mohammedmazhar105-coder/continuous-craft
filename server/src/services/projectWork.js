@@ -13,6 +13,7 @@ import { fail, findContractorProfile } from './workflow.js';
 import { assertNoActiveIssue } from './phase67/access.js';
 import { adminRecipientIds, notifyUsers } from './phase67/notifications.js';
 import { applyApprovalDeadline, applyProjectDeadlines } from './paymentFlow.js';
+import { getPaymentProvider } from './paymentProvider.js';
 import { TERMINAL_MILESTONE_STATUSES } from './paymentConfig.js';
 import { saveUploadAndCommit } from './upload.js';
 
@@ -125,6 +126,16 @@ export async function updateProjectStatus(actor, projectId, input) {
   await assertRole(actor, 'admin');
   const data = projectStatusSchema.parse(input);
   return prisma.$transaction(async (tx) => {
+    if (data.status === 'cancelled') {
+      // Serialize cancellation with the test-provider capture path. The capture
+      // route takes the same project row lock, so a capture cannot slip in
+      // between the checks below and the status update. Non-cancellation status
+      // changes keep their previous locking behaviour.
+      const locked = await tx.$queryRaw`
+        SELECT "id" FROM "projects" WHERE "id" = ${projectId} FOR UPDATE
+      `;
+      if (!locked.length) fail('Project not found', 404);
+    }
     const project = await tx.project.findUnique({ where: { id: projectId } });
     if (!project) fail('Project not found', 404);
     if (project.status === data.status) fail('Project is already in this status', 409);
@@ -143,6 +154,15 @@ export async function updateProjectStatus(actor, projectId, input) {
           `Cannot cancel this project directly while funded milestones are not settled ("${unsettledFunded.title}"). Use the cancellation settlement panel to record release/refund before cancelling.`,
           409
         );
+      }
+
+      // Test-only late-capture guard. The manual provider has no such method, so
+      // production behaviour is unchanged. A captured test payment with no
+      // funding ledger row would otherwise be stranded when the project is
+      // cancelled and its webhook arrives later.
+      const provider = getPaymentProvider();
+      if (typeof provider.assertNoUnrecordedCaptures === 'function') {
+        await provider.assertNoUnrecordedCaptures(tx, projectId);
       }
     }
 
@@ -336,10 +356,17 @@ export async function approveMilestone(actor, milestoneId, input) {
     if (!milestone.proofs.length) fail('Cannot approve a milestone without proof', 409);
     await assertNoActiveIssue(tx, milestone.project.id, milestoneId, 'approval');
 
-    await tx.milestone.update({
-      where: { id: milestoneId },
-      data: { status: 'approved', approvedAt: new Date() },
+    const approvedAt = new Date();
+    const claimed = await tx.milestone.updateMany({
+      where: {
+        id: milestoneId,
+        status: { in: ['submitted', 'completed_pending_approval'] },
+      },
+      data: { status: 'approved', approvedAt },
     });
+    if (!claimed.count) {
+      fail('This milestone changed while it was being approved', 409);
+    }
     await writeHistory(tx, {
       entityType: 'milestone',
       entityId: milestoneId,

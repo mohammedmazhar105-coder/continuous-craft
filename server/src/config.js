@@ -1,4 +1,5 @@
-import dotenv from 'dotenv';
+﻿import dotenv from 'dotenv';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -67,6 +68,36 @@ export function parseTrustProxy(value, { allowTrue = false } = {}) {
   throw new Error('TRUST_PROXY must be false, true, a hop count, or known IP/CIDR entries');
 }
 
+const isProduction = process.env.NODE_ENV === 'production';
+const testPaymentsEnabled = process.env.TEST_PAYMENTS_ENABLED === 'true';
+const paymentProvider = (process.env.PAYMENT_PROVIDER || 'manual').trim() || 'manual';
+
+// Fail closed: test payments are impossible in production and cannot be
+// enabled by accident. No silent fallback to manual or any real gateway.
+if (isProduction && (testPaymentsEnabled || paymentProvider !== 'manual')) {
+  throw new Error('Test payments are not allowed in production');
+}
+if (testPaymentsEnabled && paymentProvider !== 'manual' && paymentProvider !== 'test') {
+  throw new Error(`Unsupported PAYMENT_PROVIDER "${paymentProvider}"`);
+}
+
+const testPaymentStorePath =
+  testPaymentsEnabled && !isProduction
+    ? path.resolve(process.env.TEST_PAYMENT_STORE || path.join(os.tmpdir(), 'cc-test-payment-store.json'))
+    : '';
+const testPaymentCheckoutSecret =
+  testPaymentsEnabled && !isProduction
+    ? requiredSecret('TEST_PAYMENT_CHECKOUT_SECRET', ['JWT_SECRET', 'RATE_LIMIT_HMAC_SECRET'])
+    : '';
+const testPaymentWebhookSecret =
+  testPaymentsEnabled && !isProduction
+    ? requiredSecret('TEST_PAYMENT_WEBHOOK_SECRET', [
+        'JWT_SECRET',
+        'RATE_LIMIT_HMAC_SECRET',
+        'TEST_PAYMENT_CHECKOUT_SECRET',
+      ])
+    : '';
+
 export const config = {
   port: Number(process.env.PORT || 4000),
   databaseUrl: required('DATABASE_URL'),
@@ -83,5 +114,10 @@ export const config = {
   uploadDir: path.resolve(process.env.UPLOAD_DIR || path.join(root, 'uploads')),
   privateUploadDir: path.resolve(process.env.PRIVATE_UPLOAD_DIR || path.join(root, 'private-uploads')),
   csrfEnabled: process.env.CSRF_ENABLED !== 'false',
-  isProduction: process.env.NODE_ENV === 'production',
+  isProduction,
+  paymentProvider,
+  testPaymentsEnabled: testPaymentsEnabled && !isProduction,
+  testPaymentStorePath,
+  testPaymentCheckoutSecret,
+  testPaymentWebhookSecret,
 };

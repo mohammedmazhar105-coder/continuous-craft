@@ -94,7 +94,10 @@ export async function paymentFixture({
       approvalStatus: 'approved',
       submittedAt: stamp,
       reviewedAt: stamp,
-      approvedSnapshot: { amount: total },
+      approvedSnapshot: {
+        amount: total,
+        proposedStages: stages.map(({ name, sequence, amount }) => ({ name, sequence, amount })),
+      },
     },
   });
   const project = await prisma.project.create({
