@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { createApp } from '../../../src/app.js';
@@ -20,9 +21,9 @@ export function enableTestPaymentsForTests({ label = 'default' } = {}) {
   config.testPaymentsEnabled = true;
   config.testPaymentStorePath = defaultTestPaymentStorePath(label);
   config.testPaymentCheckoutSecret = config.testPaymentCheckoutSecret
-    || 'cc-test-checkout-2026-4f9d2a7c1e8b6305a9d4f2c7e1b8a6305d9f4c2a7e1b8';
+    || randomBytes(32).toString('hex');
   config.testPaymentWebhookSecret = config.testPaymentWebhookSecret
-    || 'cc-test-webhook-2026-9a4c2e7b1d8f6305c2a9e4b7d1f8c6305a2e9d4b7c1f8';
+    || randomBytes(32).toString('hex');
 }
 
 export async function setupTestPaymentProvider({

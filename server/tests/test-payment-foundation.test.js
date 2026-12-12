@@ -1,5 +1,6 @@
 import test, { afterEach, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -135,8 +136,8 @@ describe('Stage 1 - test payment foundation', () => {
     const baseEnv = {
       NODE_ENV: 'production',
       DATABASE_URL: 'postgresql://postgres:postgres@127.0.0.1:5432/cc',
-      JWT_SECRET: 'cc-test-jwt-2026-f4d9a1c7e3b8d2605fa6c0b9e1d7a4f2c8e6b3a9',
-      RATE_LIMIT_HMAC_SECRET: 'cc-test-ratelimit-2026-b7e2f9a4d1c80635e9f4a2b7d0c6e831a5f9b4d2',
+      JWT_SECRET: randomBytes(32).toString('hex'),
+      RATE_LIMIT_HMAC_SECRET: randomBytes(32).toString('hex'),
       CLIENT_ORIGIN: 'http://localhost:5173',
       TRUST_PROXY: '1',
     };
