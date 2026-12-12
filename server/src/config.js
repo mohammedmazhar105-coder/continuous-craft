@@ -1,4 +1,4 @@
-﻿import dotenv from 'dotenv';
+import dotenv from 'dotenv';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

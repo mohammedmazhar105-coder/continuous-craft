@@ -1,4 +1,4 @@
-﻿import crypto from 'node:crypto';
+import crypto from 'node:crypto';
 import { config } from '../../../src/config.js';
 import { recordAudit } from '../../../src/services/audit.js';
 import { fail } from '../../../src/services/workflow.js';

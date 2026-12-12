@@ -1,4 +1,4 @@
-﻿import { fail } from '../../../src/services/workflow.js';
+import { fail } from '../../../src/services/workflow.js';
 
 const PAISE_PATTERN = /^(\d+)(?:\.(\d{1,2}))?$/;
 

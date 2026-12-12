@@ -1,4 +1,4 @@
-﻿// Payment provider boundary.
+// Payment provider boundary.
 //
 // The application never calls a gateway directly. It asks a provider to record
 // a money event. The only implementation today is "manual": an administrator
