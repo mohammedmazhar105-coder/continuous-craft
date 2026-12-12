@@ -281,7 +281,7 @@ describe('Stage 5 - concurrency and races', () => {
     assert.equal((await ctx.provider.getOrder(second.id)).status, 'created');
   });
 
-  test('S43 approval racing an issue never leaves a disputed milestone approved', async () => {
+  test('S43 approval racing an issue never leaves a disputed milestone approved (F1 race)', async () => {
     const milestone = fixture.milestones[0];
     await prisma.milestone.update({
       where: { id: milestone.id },
@@ -332,6 +332,23 @@ describe('Stage 5 - concurrency and races', () => {
       }),
       1
     );
+    const approvalHistory = await prisma.statusHistory.count({
+      where: {
+        entityType: 'milestone',
+        entityId: milestone.id,
+        fromStatus: 'completed_pending_approval',
+        toStatus: 'approved',
+      },
+    });
+    if (approval.status === 200) {
+      // Approval won first; the issue must still have moved the milestone to disputed.
+      // This is the dangerous ordering the F1 compare-and-set was meant to prevent from
+      // leaving an approved terminal state behind.
+      assert.equal(approvalHistory, 1);
+    } else {
+      assert.equal(approval.status, 409);
+      assert.equal(approvalHistory, 0);
+    }
     assert.equal(await prisma.paymentLedgerEntry.count({ where: { milestoneId: milestone.id } }), 0);
   });
 
@@ -405,6 +422,34 @@ describe('Stage 5 - concurrency and races', () => {
     const rows = await ledgerRows(milestone.id);
     assert.equal(byType(rows, 'homeowner_funding').length, 1);
     assert.equal((await prisma.milestone.findUnique({ where: { id: milestone.id } })).status, 'funded');
+  });
+
+  test('S45b concurrent full refund attempts write one refund row (refund path remains blocked/limited)', async () => {
+    const milestone = fixture.milestones[0];
+    await seedFunding(milestone, `seed-refund-${crypto.randomUUID()}`);
+    await prisma.milestone.update({
+      where: { id: milestone.id },
+      data: { status: 'funded', fundedAt: new Date() },
+    });
+
+    const refund = (reference) =>
+      requestAs('post', `/api/admin/milestones/${milestone.id}/refund`, fixture.admin.cookies, {
+        amount: Number(milestone.amount),
+        reference,
+      });
+
+    const responses = await Promise.all([refund('race-refund-a'), refund('race-refund-b')]);
+    assert.deepEqual(
+      responses.map((response) => response.status).sort(),
+      [201, 409],
+      responses.map((response) => response.body?.error).join(' | ')
+    );
+
+    const rows = await ledgerRows(milestone.id);
+    const refunds = byType(rows, 'homeowner_refund');
+    assert.equal(refunds.length, 1);
+    assert.equal(Number(refunds[0].amount), Number(milestone.amount));
+    assert.equal((await prisma.milestone.findUnique({ where: { id: milestone.id } })).status, 'refunded');
   });
 
   test('F2 remains PARTIALLY VERIFIED: historical snapshots are immutable, release resolves the latest accepted agreement', async () => {
