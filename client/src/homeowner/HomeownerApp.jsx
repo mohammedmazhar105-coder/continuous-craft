@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api, apiJson, PASSWORD_CHANGE_EVENT } from '../api.js';
 import { HomeownerProjects } from '../phase5/Phase5Panels.jsx';
 import { countOf, useResource } from '../shared/DashboardUI.jsx';
+import AuthForm from '../shared/AuthForm.jsx';
 import { ChangePasswordPanel, ChangePasswordScreen } from '../shared/ChangePasswordPanel.jsx';
 import { AgreementWhatsApp } from '../shared/WhatsAppButton.jsx';
-import { validateEmail, validateIndianMobile } from '../shared/validation.js';
+import { validateIndianMobile } from '../shared/validation.js';
 import HomeownerDashboard from './HomeownerDashboard.jsx';
 import ProjectWorkspace from './ProjectWorkspace.jsx';
 import { SavedContractorsPanel } from './SavedContractors.jsx';
@@ -162,33 +163,6 @@ function Tabs({ tabs, tab, setTab }) {
 }
 
 function Auth({ onLogin }) {
-  const [mode, setMode] = useState('login');
-  const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const emailError = form.email ? validateEmail(form.email) : '';
-  const phoneError = mode === 'register' && form.phone ? validateIndianMobile(form.phone) : '';
-
-  async function submit(event) {
-    event.preventDefault();
-    const message = mode === 'register' ? phoneError || emailError : emailError;
-    if (message) {
-      setError(message);
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      const payload = mode === 'register' ? form : { email: form.email, password: form.password };
-      await apiJson(mode === 'register' ? '/auth/register' : '/auth/login', 'POST', payload);
-      await onLogin();
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
   return (
     <main className="mx-auto flex min-h-screen max-w-md items-center px-6 py-16">
       <div className="w-full">
@@ -198,41 +172,7 @@ function Auth({ onLogin }) {
           Submit a project brief, review the documented scope and compare quotes from invited contractors.
         </p>
         <div className="cc-card mt-8 space-y-5 p-6">
-          <div className="flex gap-2">
-            <button className={`cc-btn flex-1 ${mode === 'login' ? 'bg-forest text-white' : 'border border-line bg-white'}`} onClick={() => setMode('login')} type="button">Sign in</button>
-            <button className={`cc-btn flex-1 ${mode === 'register' ? 'bg-forest text-white' : 'border border-line bg-white'}`} onClick={() => setMode('register')} type="button">Register</button>
-          </div>
-          <form className="space-y-5" onSubmit={submit}>
-            {mode === 'register' ? (
-              <>
-                <Field label="Name"><input className="cc-input" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></Field>
-                <Field label="Phone" hint={phoneError ? undefined : '10 digits, optionally prefixed with 0, 91 or +91.'}>
-                  <input
-                    aria-invalid={Boolean(phoneError)}
-                    autoComplete="tel"
-                    className="cc-input"
-                    inputMode="numeric"
-                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                    placeholder="9000000000"
-                    required
-                    type="tel"
-                    value={form.phone}
-                  />
-                  <FieldError message={phoneError} />
-                </Field>
-              </>
-            ) : null}
-            <Field label="Email">
-              <input aria-invalid={Boolean(emailError)} className="cc-input" onChange={(e) => setForm({ ...form, email: e.target.value })} required type="email" value={form.email} />
-              <FieldError message={emailError} />
-            </Field>
-            <Field label="Password" hint={mode === 'register' ? 'At least 8 characters.' : undefined}>
-              <input className="cc-input" type="password" minLength={mode === 'register' ? 8 : 1} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
-            </Field>
-            {error ? <p className="text-sm text-red-700">{error}</p> : null}
-            <button className="cc-btn-primary w-full" disabled={busy} type="submit">{busy ? 'Please wait…' : mode === 'register' ? 'Create account' : 'Sign in'}</button>
-          </form>
-          <p className="text-xs text-ink/70">Password-based accounts use the existing local session. No OTP is used.</p>
+          <AuthForm onAuthenticated={onLogin} />
         </div>
       </div>
     </main>

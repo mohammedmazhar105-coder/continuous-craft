@@ -2,41 +2,51 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { SaveContractorButton, useSavedContractors } from '../homeowner/SavedContractors.jsx';
 import { Pagination } from '../shared/DashboardUI.jsx';
+import { navigateTo } from '../shared/navigation.js';
 import { PAYMENT_WORDING } from '../shared/paymentWording.js';
+import { SignInProvider, useSignIn } from '../shared/SignInPopup.jsx';
+import { useI18n } from '../shared/i18n/I18nContext.jsx';
 import PublicReviews from './PublicReviews.jsx';
 
 const LOGO_URL = '/logo.svg';
 
 const NAV_ITEMS = [
-  { label: 'Home', to: '/' },
-  { label: 'Projects & Milestones', to: '/#how-it-works' },
-  { label: 'Site Photo Proof', to: '/#proof' },
-  { label: 'Verified Contractors', to: '/contractors' },
-  { label: 'Homeowner Workspace', to: '/homeowner' },
-  { label: 'Contractor workspace', to: '/contractor' },
+  { key: 'nav.home', to: '/' },
+  { key: 'nav.projectsMilestones', to: '/#how-it-works' },
+  { key: 'nav.sitePhotoProof', to: '/#proof' },
+  { key: 'nav.verifiedContractors', to: '/contractors' },
+  { key: 'nav.homeownerWorkspace', to: '/homeowner', requiresAuth: true },
+  { key: 'nav.contractorWorkspace', to: '/contractor', requiresAuth: true },
 ];
 
 function Icon({ name, className = 'text-[20px]' }) {
   return <span aria-hidden="true" data-icon={name} className={`cc-material ${className}`} />;
 }
 
-function Link({ to, children, className, onClick, ...rest }) {
+function Link({ to, children, className, onClick, requiresAuth = false, ...rest }) {
+  const { requireAuth } = useSignIn();
+
   function handle(event) {
     if (onClick) onClick(event);
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     if (to.startsWith('/')) {
       event.preventDefault();
-      window.history.pushState({}, '', to);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      if (to.includes('#')) {
-        const id = to.split('#')[1];
-        window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 0);
+      if (requiresAuth) {
+        requireAuth({ to });
+        return;
       }
+      navigateTo(to);
     }
   }
 
   return (
-    <a href={to} className={className} onClick={handle} {...rest}>
+    <a
+      data-cc-auth-target={requiresAuth ? to : undefined}
+      href={to}
+      className={className}
+      onClick={handle}
+      {...rest}
+    >
       {children}
     </a>
   );
@@ -56,9 +66,9 @@ function money(value) {
   }).format(amount);
 }
 
-function packageAmount(pkg) {
+function packageAmount(pkg, fallback = 'Amount not listed') {
   const amount = money(pkg?.amount);
-  if (!amount) return 'Amount not listed';
+  if (!amount) return fallback;
   return pkg?.priceBasis ? `${amount} ${pkg.priceBasis}` : amount;
 }
 
@@ -95,6 +105,8 @@ function ErrorNotice({ error }) {
 }
 
 function PublicHeader({ path }) {
+  const { requireAuth } = useSignIn();
+  const { t, lang, setLang, languages } = useI18n();
   const active = path === '/'
     ? 'home'
     : path.startsWith('/contractors')
@@ -105,19 +117,19 @@ function PublicHeader({ path }) {
 
   return (
     <header className="fixed top-0 z-50 w-full bg-secondary text-on-secondary shadow-[0_2px_12px_rgba(30,107,79,0.18)]">
-      <div className="flex h-20 w-full items-center justify-between px-space-md lg:px-space-xl">
-        <div className="flex items-center gap-space-lg">
-          <div className="flex items-center gap-space-sm">
-            <img alt="Continuous Craft Logo" className="h-8 w-auto object-contain" src={LOGO_URL} />
-            <div className="flex flex-col">
-              <span className="font-headline-sm text-headline-sm tracking-tight text-on-secondary">Continuous Craft</span>
-              <span className="flex items-center gap-space-xs text-label-subscript text-secondary-fixed">
-                <Icon name="verified_user" className="text-[14px]" />
-                Approved interior contractors
+      <div className="flex min-h-20 w-full items-center justify-between gap-space-sm px-space-md py-space-xs lg:px-space-xl">
+        <div className="flex min-w-0 items-center gap-space-md lg:gap-space-lg">
+          <div className="flex min-w-0 items-center gap-space-sm">
+            <img alt="Continuous Craft Logo" className="h-8 w-auto shrink-0 object-contain" src={LOGO_URL} />
+            <div className="flex min-w-0 flex-col">
+              <span className="truncate font-headline-sm text-headline-sm tracking-tight text-on-secondary">{t('header.brand')}</span>
+              <span className="hidden items-center gap-space-xs text-label-subscript text-secondary-fixed sm:flex">
+                <Icon name="verified_user" className="shrink-0 text-[14px]" />
+                <span className="truncate">{t('header.tagline')}</span>
               </span>
             </div>
           </div>
-          <nav className="ml-space-sm hidden items-center gap-space-md xl:flex" aria-label="Primary">
+          <nav className="ml-space-xs hidden min-w-0 items-center gap-space-xs xl:flex" aria-label="Primary">
             {NAV_ITEMS.map((item) => {
               const key = item.to === '/'
                 ? 'home'
@@ -129,36 +141,59 @@ function PublicHeader({ path }) {
               const isActive = key && active === key;
               return (
                 <Link
-                  key={item.label}
+                  key={item.key}
                   to={item.to}
                   aria-current={isActive ? 'page' : undefined}
                   className={
                     isActive
-                      ? 'rounded-lg bg-secondary-container px-space-sm py-space-xs font-body-md-medium text-on-secondary-container shadow-sm'
-                      : 'px-space-sm py-space-xs text-body-md text-secondary-fixed transition-colors hover:text-on-secondary'
+                      ? 'whitespace-nowrap rounded-lg bg-secondary-container px-space-sm py-space-xs font-body-md-medium text-on-secondary-container shadow-sm'
+                      : 'whitespace-nowrap px-space-sm py-space-xs text-body-md text-secondary-fixed transition-colors hover:text-on-secondary'
                   }
+                  requiresAuth={item.requiresAuth}
                 >
-                  {item.label}
+                  {t(item.key)}
                 </Link>
               );
             })}
           </nav>
         </div>
-        <div className="flex items-center gap-space-md">
-          <div className="hidden items-center gap-space-xs rounded-lg bg-on-secondary-fixed-variant px-space-sm py-space-xs font-label-md text-label-md text-secondary-fixed md:flex">
-            <span>EN</span>
-            <span className="opacity-40">|</span>
-            <span>ಕನ್ನ</span>
-            <span className="opacity-40">|</span>
-            <span>हि</span>
+        <div className="flex shrink-0 items-center gap-space-sm lg:gap-space-md">
+          <div
+            className="flex items-center gap-1 rounded-lg bg-on-secondary-fixed-variant px-space-xs py-1 font-label-md text-label-md text-secondary-fixed sm:px-space-sm"
+            data-cc-language-switch=""
+            role="group"
+            aria-label={t('header.langSwitcher')}
+          >
+            {languages.map((option, index) => {
+              const activeLang = option.code === lang;
+              return (
+                <span key={option.code} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    aria-pressed={activeLang}
+                    aria-label={option.name}
+                    onClick={() => setLang(option.code)}
+                    className={
+                      activeLang
+                        ? 'min-h-8 rounded px-1.5 py-0.5 font-semibold text-on-secondary underline underline-offset-2'
+                        : 'min-h-8 rounded px-1.5 py-0.5 text-secondary-fixed/80 transition-colors hover:text-on-secondary focus-visible:text-on-secondary'
+                    }
+                  >
+                    {option.label}
+                  </button>
+                  {index < languages.length - 1 ? <span aria-hidden="true" className="opacity-40">|</span> : null}
+                </span>
+              );
+            })}
           </div>
-          <div className="hidden items-center gap-space-xs rounded-full bg-primary-container px-space-sm py-space-xs font-label-md text-label-md text-on-primary-container lg:flex">
-            <Icon name="verified_user" className="text-[16px]" />
-            <span>Milestone payments, stage by stage</span>
+          <div className="hidden items-center gap-space-xs rounded-full bg-primary-container px-space-sm py-space-xs font-label-md text-label-md text-on-primary-container 2xl:flex">
+            <Icon name="verified_user" className="shrink-0 text-[16px]" />
+            <span className="whitespace-nowrap">{t('header.badge')}</span>
           </div>
           <button
-            aria-label="Account"
+            aria-label={t('header.account')}
             className="flex min-h-11 min-w-11 items-center justify-center rounded-full p-space-xs text-secondary-fixed transition-colors hover:text-on-secondary"
+            onClick={() => requireAuth()}
             type="button"
           >
             <Icon name="account_circle" className="text-[24px]" />
@@ -170,29 +205,29 @@ function PublicHeader({ path }) {
 }
 
 function PublicFooter() {
+  const { t } = useI18n();
   return (
     <footer className="mt-space-xl w-full bg-surface-container-high py-space-xl">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-space-md px-space-md text-center md:flex-row md:items-center md:justify-between md:px-space-xl md:text-left">
         <div className="flex items-center justify-center gap-space-sm md:justify-start">
           <Icon name="shield_with_house" className="text-[24px] text-secondary" />
           <p className="text-body-md text-on-surface-variant">
-            <strong className="font-body-md-medium text-on-surface">Continuous Craft</strong> • Milestone payments, stage by
-            stage • Profiles, packages and photos appear after approval
+            <strong className="font-body-md-medium text-on-surface">{t('header.brand')}</strong> • {t('footer.brandLine')}
           </p>
         </div>
         <div className="flex flex-wrap items-center justify-center gap-space-md font-label-md text-label-md text-on-surface-variant">
           <span className="flex items-center gap-space-xs">
             <span className="h-2 w-2 rounded-full bg-secondary" />
-            Approved contractors only
+            {t('footer.approvedOnly')}
           </span>
-          <Link className="hover:text-secondary" to="/homeowner">
-            Homeowner workspace
+          <Link className="hover:text-secondary" requiresAuth to="/homeowner">
+            {t('footer.homeownerWorkspace')}
           </Link>
-          <Link className="hover:text-secondary" to="/admin">
-            Admin
+          <Link className="hover:text-secondary" requiresAuth to="/admin">
+            {t('footer.admin')}
           </Link>
-          <Link className="hover:text-secondary" to="/contractor">
-            Contractor
+          <Link className="hover:text-secondary" requiresAuth to="/contractor">
+            {t('footer.contractor')}
           </Link>
         </div>
       </div>
@@ -306,6 +341,7 @@ function useContractorsWithDetails(filters = {}) {
 }
 
 function ContractorPreviewCard({ contractor }) {
+  const { t } = useI18n();
   const cover = contractor.photos.find((photo) => photo.kind === 'portfolio') || contractor.photos[0];
   const featuredPackage =
     contractor.packages.find((pkg) => pkg.level === 'standard') || contractor.packages[0] || null;
@@ -321,23 +357,23 @@ function ContractorPreviewCard({ contractor }) {
           ) : (
             <div className="flex h-full w-full items-center justify-center gap-space-xs bg-surface-container text-body-md text-on-surface-variant">
               <Icon name="photo_camera" className="text-[22px] text-secondary" />
-              No photos uploaded
+              {t('contractor.noPhotos')}
             </div>
           )}
           <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-secondary px-space-xs py-0.5 font-label-subscript text-on-secondary">
             <Icon name="shield" className="text-[14px]" />
-            Approved contractor
+            {t('contractor.approved')}
           </div>
           {Number(contractor.yearsWorking) > 0 ? (
             <div className="absolute right-3 top-3 rounded-md bg-surface/90 px-space-xs py-0.5 font-label-subscript font-bold text-on-surface backdrop-blur-sm">
-              {contractor.yearsWorking} yrs
+              {contractor.yearsWorking} {t('contractor.yearsShort')}
             </div>
           ) : null}
         </div>
         <div className="p-space-md">
           <h3 className="font-headline-sm text-headline-sm text-on-surface">{contractor.businessName}</h3>
           <p className="mt-0.5 font-body-md-medium text-secondary">
-            {areas.length > 0 ? areas.join(' • ') : 'Areas not listed'}
+            {areas.length > 0 ? areas.join(' • ') : t('contractor.noAreas')}
           </p>
           <div className="mt-space-sm flex flex-wrap gap-1.5">
             {specialities.length > 0 ? (
@@ -351,14 +387,14 @@ function ContractorPreviewCard({ contractor }) {
               ))
             ) : (
               <span className="rounded-md bg-surface-container px-space-xs py-0.5 font-label-subscript text-on-surface-variant">
-                No specialities listed
+                {t('contractor.noSpecialities')}
               </span>
             )}
           </div>
           <div className="mt-space-md flex items-baseline justify-between border-t border-outline-variant pt-space-xs">
-            <span className="font-label-subscript text-on-surface-variant">Published packages</span>
+            <span className="font-label-subscript text-on-surface-variant">{t('contractor.packages')}</span>
             <span className="text-right font-body-lg-medium font-bold text-on-surface">
-              {featuredPackage ? packageAmount(featuredPackage) : 'No packages yet'}
+              {featuredPackage ? packageAmount(featuredPackage, t('contractor.amountNotListed')) : t('contractor.noPackages')}
             </span>
           </div>
         </div>
@@ -368,7 +404,7 @@ function ContractorPreviewCard({ contractor }) {
           className="flex h-11 w-full items-center justify-center gap-1 rounded-lg bg-surface-container font-label-md text-secondary transition-colors hover:bg-secondary hover:text-on-secondary"
           to={`/contractors/${contractor.id}`}
         >
-          <span>View profile &amp; past sites</span>
+          <span>{t('contractor.viewProfile')}</span>
           <Icon name="visibility" className="text-[16px]" />
         </Link>
       </div>
@@ -377,6 +413,7 @@ function ContractorPreviewCard({ contractor }) {
 }
 
 function HomePage() {
+  const { t } = useI18n();
   const { items, loading, error } = useContractorsWithDetails();
   const preview = items.slice(0, 3);
 
@@ -390,33 +427,32 @@ function HomePage() {
             <div className="flex flex-col items-start lg:col-span-7">
               <div className="mb-space-lg inline-flex items-center gap-space-xs rounded-full bg-secondary-container/50 px-space-sm py-1 text-on-secondary-container shadow-sm">
                 <span className="h-2 w-2 animate-pulse rounded-full bg-secondary" />
-                <span className="font-label-md font-semibold uppercase tracking-wide">Approved profiles, milestone payments</span>
+                <span className="font-label-md font-semibold uppercase tracking-wide">{t('home.badge')}</span>
               </div>
               <h1 className="max-w-2xl font-display-lg text-display-lg tracking-tight text-on-surface">
-                Pay for interiors in stages. Milestone payments are recorded by Continuous Craft.
+                {t('home.title')}
               </h1>
               <p className="mt-space-md max-w-xl font-body-lg leading-relaxed text-on-surface-variant">
-                Continuous Craft publishes approved contractor profiles, packages and photos. Agree each stage in writing,
-                pay Continuous Craft for milestones, and track release or refund in your workspace. Milestone payments are
-                recorded by Continuous Craft.
+                {t('home.subtitle')}
               </p>
               <div className="mt-space-xl flex w-full flex-col items-stretch gap-space-md sm:w-auto sm:flex-row sm:items-center">
                 <Link
                   className="inline-flex h-12 items-center justify-center rounded-xl bg-primary-container px-space-lg text-center font-label-lg text-on-primary-container shadow-md transition-all duration-200 hover:bg-primary-container/90 active:scale-[0.98]"
                   to="/contractors"
                 >
-                  Find a verified contractor
+                  {t('home.cta.findContractor')}
                 </Link>
                 <Link
                   className="inline-flex h-12 items-center justify-center rounded-xl bg-surface-container px-space-lg text-center font-label-lg text-secondary shadow-sm transition-all duration-200 hover:bg-surface-container-high active:scale-[0.98]"
+                  requiresAuth
                   to="/homeowner"
                 >
-                  Free quote check
+                  {t('home.cta.freeQuoteCheck')}
                 </Link>
               </div>
               <div className="mt-space-lg flex items-center gap-space-xs text-on-surface-variant">
                 <Icon name="verified_user" className="text-[18px] text-secondary" />
-                <p className="font-label-md">Approved profiles • On-site photo proof • Milestone payments, stage by stage</p>
+                <p className="font-label-md">{t('home.trustLine')}</p>
               </div>
             </div>
 
@@ -425,44 +461,48 @@ function HomePage() {
                 <div className="-mx-space-lg -mt-space-lg flex items-center justify-between bg-surface-container-low p-space-md">
                   <div className="flex items-center gap-space-xs">
                     <Icon name="account_balance_wallet" className="text-[20px] text-secondary" />
-                    <span className="font-label-lg text-on-surface">Milestone payment plan</span>
+                    <span className="font-label-lg text-on-surface">{t('home.plan.title')}</span>
                   </div>
                   <span className="rounded-full bg-secondary/10 px-space-xs py-0.5 font-label-subscript font-semibold text-secondary">
-                    STAGE BY STAGE
+                    {t('home.plan.stageByStage')}
                   </span>
                 </div>
                 <div id="proof" className="mt-space-md space-y-space-sm">
                   <div className="flex items-start gap-space-sm rounded-xl bg-surface-container-low p-space-sm">
                     <Icon name="person_search" className="mt-0.5 text-[20px] text-secondary" />
                     <div>
-                      <p className="font-body-md-medium text-on-surface">Choose an approved contractor</p>
-                      <p className="font-label-subscript text-on-surface-variant">Only approved profiles are published.</p>
+                      <p className="font-body-md-medium text-on-surface">{t('home.plan.step1.title')}</p>
+                      <p className="font-label-subscript text-on-surface-variant">{t('home.plan.step1.text')}</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-space-sm rounded-xl bg-surface-container-low p-space-sm">
                     <Icon name="fact_check" className="mt-0.5 text-[20px] text-secondary" />
                     <div>
-                      <p className="font-body-md-medium text-on-surface">Agree the stages</p>
-                      <p className="font-label-subscript text-on-surface-variant">Package details come from the contractor.</p>
+                      <p className="font-body-md-medium text-on-surface">{t('home.plan.step2.title')}</p>
+                      <p className="font-label-subscript text-on-surface-variant">{t('home.plan.step2.text')}</p>
                     </div>
                   </div>
                   <div className="flex items-start gap-space-sm rounded-xl bg-primary-container/20 p-space-sm">
                     <Icon name="payments" className="mt-0.5 text-[20px] text-on-primary-container" />
                     <div>
-                      <p className="font-body-md-medium text-on-surface">{PAYMENT_WORDING.publicPayStepTitle}</p>
-                      <p className="font-label-subscript text-on-surface-variant">{PAYMENT_WORDING.publicPayHelpShort}</p>
+                      <p className="font-body-md-medium text-on-surface">{t('home.plan.step3.title')}</p>
+                      <p className="font-label-subscript text-on-surface-variant">{t('home.plan.step3.text')}</p>
                     </div>
                   </div>
                 </div>
                 <div className="mt-space-md flex items-center justify-between border-t border-outline-variant pt-space-sm">
                   <div className="flex flex-col">
-                    <span className="font-label-subscript text-on-surface-variant">Payment route</span>
-                    <span className="font-body-md-medium text-on-surface">{PAYMENT_WORDING.publicPaymentRouteValue}</span>
+                    <span className="font-label-subscript text-on-surface-variant">{t('home.why.noteLabel')}</span>
+                    <span className="font-body-md-medium text-on-surface">{t('home.plan.step4.title')}</span>
+                    <span className="font-label-subscript text-on-surface-variant">{t('home.plan.step4.text')}</span>
                   </div>
                   <span className="rounded-lg bg-secondary px-space-md py-space-xs font-label-md text-on-secondary">
-                    {PAYMENT_WORDING.publicPaymentRouteBadge}
+                    {t('home.plan.stageByStage')}
                   </span>
                 </div>
+                <p className="mt-space-sm border-t border-outline-variant pt-space-xs text-center font-label-subscript text-on-surface-variant">
+                  {t('home.plan.footer')}
+                </p>
               </div>
             </div>
           </div>
@@ -472,12 +512,12 @@ function HomePage() {
       <section className="w-full bg-secondary py-space-lg text-on-secondary shadow-md">
         <div className="mx-auto grid w-full max-w-7xl grid-cols-2 gap-space-md px-space-md lg:grid-cols-4 lg:gap-gutter-desktop lg:px-space-xl">
           {[
-            { icon: 'verified_user', title: 'Approved profiles', text: 'Published after review' },
-            { icon: 'payments', title: 'Milestone payments', text: 'Paid to Continuous Craft' },
-            { icon: 'photo_camera', title: 'Photo proof', text: 'Shown with each profile' },
-            { icon: 'fact_check', title: 'Stage by stage', text: PAYMENT_WORDING.publicPayBeforeStage },
+            { icon: 'verified_user', title: t('home.why.item1.title'), text: t('home.why.item1.text') },
+            { icon: 'payments', title: t('home.why.item4.title'), text: t('home.why.item4.text') },
+            { icon: 'photo_camera', title: t('home.why.item2.title'), text: t('home.why.item2.text') },
+            { icon: 'fact_check', title: t('home.plan.stageByStage'), text: t('home.plan.step4.title') },
           ].map((item) => (
-            <div className="flex flex-col items-center p-space-sm text-center" key={item.title}>
+            <div className="flex flex-col items-center p-space-sm text-center" key={item.icon}>
               <Icon className="text-[24px] text-primary-container" name={item.icon} />
               <span className="mt-1 font-label-md text-on-secondary">{item.title}</span>
               <span className="mt-1 font-label-subscript text-on-secondary">{item.text}</span>
@@ -486,40 +526,40 @@ function HomePage() {
         </div>
       </section>
 
-      <section className="w-full bg-surface-container-low py-space-xl lg:py-24" id="how-it-works">
+      <section className="w-full bg-surface-container-low py-space-xl lg:py-24" id="how-it-works-detail">
         <div className="mx-auto w-full max-w-7xl px-space-md lg:px-space-xl">
           <div className="max-w-2xl">
-            <span className="font-label-md uppercase tracking-wider text-secondary">{PAYMENT_WORDING.publicFlowEyebrow}</span>
-            <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">How it works</h2>
+            <span className="font-label-md uppercase tracking-wider text-secondary">{t('home.how.eyebrow')}</span>
+            <h2 className="mt-1 font-headline-lg text-headline-lg text-on-surface">{t('home.how.title')}</h2>
             <p className="mt-2 text-body-md text-on-surface-variant">
-              {PAYMENT_WORDING.publicFlowIntro}
+              {t('home.how.subtitle')}
             </p>
           </div>
           <div className="mt-space-xl grid grid-cols-1 gap-space-lg md:grid-cols-3 lg:gap-gutter-desktop">
             {[
               {
                 icon: 'person_search',
-                stage: 'Stage 01',
-                title: '1. Review approved work',
-                text: 'Browse contractor profiles, packages and photos that have been approved for publication.',
-                label: 'Recorded',
-                value: 'Approved public records',
+                stage: t('home.how.stage1'),
+                title: `1. ${t('home.how.step1.title')}`,
+                text: t('home.how.step1.text'),
+                label: t('directory.filters'),
+                value: t('home.why.item1.text'),
               },
               {
                 icon: 'assignment',
-                stage: 'Stage 02',
-                title: '2. Agree the stages',
-                text: 'Both sides accept a written agreement with fixed milestone amounts before work begins.',
-                label: 'Clarity',
-                value: 'Fixed milestone amounts',
+                stage: t('home.how.stage2'),
+                title: `2. ${t('home.how.step2.title')}`,
+                text: t('home.how.step2.text'),
+                label: t('home.why.item3.title'),
+                value: t('home.plan.step2.text'),
               },
               {
                 icon: 'payments',
-                stage: 'Stage 03',
-                title: `3. ${PAYMENT_WORDING.publicPayStepTitle}`,
-                text: PAYMENT_WORDING.publicPayStepText,
-                label: 'Payment route',
-                value: PAYMENT_WORDING.publicPayStepValue,
+                stage: t('home.how.stage3'),
+                title: `3. ${t('home.how.step3.title')}`,
+                text: t('home.how.step3.text'),
+                label: t('home.why.item4.title'),
+                value: t('home.why.item4.text'),
               },
             ].map((step, index) => (
               <div
@@ -551,24 +591,24 @@ function HomePage() {
       <section className="w-full bg-surface py-space-xl lg:py-24" id="contractors">
         <div className="mx-auto w-full max-w-7xl px-space-md lg:px-space-xl">
           <SectionHeading
-            eyebrow="Approved contractor directory"
-            title="Preview approved contractors"
-            description="Profiles, packages and photos appear here only after approval. All details come from contractor submissions."
+            eyebrow={t('home.profiles.eyebrow')}
+            title={t('home.profiles.title')}
+            description={t('home.profiles.subtitle')}
             action={
               <Link
                 className="hidden items-center gap-space-xs font-label-lg text-secondary hover:underline md:inline-flex"
                 to="/contractors"
               >
-                <span>Explore all approved contractors</span>
+                <span>{t('home.profiles.viewAll')}</span>
                 <Icon className="text-[18px]" name="arrow_forward" />
               </Link>
             }
           />
           <ErrorNotice error={error} />
           {loading ? (
-            <p className="text-body-md text-on-surface-variant">Loading contractors…</p>
+            <p className="text-body-md text-on-surface-variant">{t('common.loading')}</p>
           ) : preview.length === 0 ? (
-            <EmptyState>No contractors yet</EmptyState>
+            <EmptyState>{t('directory.noMatch')}</EmptyState>
           ) : (
             <div className="grid grid-cols-1 gap-space-lg md:grid-cols-2 lg:grid-cols-3">
               {preview.map((contractor) => (
@@ -578,7 +618,7 @@ function HomePage() {
           )}
           <div className="mt-space-lg text-center md:hidden">
             <Link className="inline-flex items-center gap-space-xs font-label-lg text-secondary" to="/contractors">
-              <span>Explore all approved contractors</span>
+              <span>{t('home.profiles.viewAllMobile')}</span>
               <Icon className="text-[18px]" name="arrow_forward" />
             </Link>
           </div>
@@ -589,22 +629,21 @@ function HomePage() {
         <div className="mx-auto w-full max-w-5xl px-space-md lg:px-space-xl">
           <div className="flex flex-col items-center justify-between gap-space-lg rounded-xl bg-surface p-space-lg shadow-lg md:flex-row md:p-space-xl">
             <div className="max-w-md">
-              <span className="font-label-subscript uppercase tracking-wider text-secondary">Approved information</span>
-              <h3 className="mt-1 font-headline-md text-on-surface">Review packages before you decide</h3>
+              <span className="font-label-subscript uppercase tracking-wider text-secondary">{t('home.profiles.eyebrow')}</span>
+              <h3 className="mt-1 font-headline-md text-on-surface">{t('home.midCta.title')}</h3>
               <p className="mt-2 text-body-md text-on-surface-variant">
-                Browse published packages and approved site photos, then contact the contractor directly to agree your
-                stages.
+                {t('home.midCta.subtitle')}
               </p>
             </div>
             <div className="flex w-full flex-col gap-space-sm sm:flex-row md:w-auto">
               {[
-                { icon: 'person_search', label: 'Browse profiles' },
-                { icon: 'inventory_2', label: 'Compare packages' },
-                { icon: 'photo_camera', label: 'See photo proof' },
+                { icon: 'person_search', label: t('home.cta.findContractor') },
+                { icon: 'inventory_2', label: t('contractor.packages') },
+                { icon: 'photo_camera', label: t('nav.sitePhotoProof') },
               ].map((item) => (
                 <Link
                   className="flex h-11 items-center justify-center gap-space-xs rounded-xl bg-surface-container px-space-md font-label-md text-secondary transition-colors hover:bg-secondary-container"
-                  key={item.label}
+                  key={item.icon}
                   to="/contractors"
                 >
                   <Icon className="text-[18px]" name={item.icon} />
@@ -620,6 +659,7 @@ function HomePage() {
 }
 
 function ContractorListCard({ contractor, savedIds = [], onToggleSave, saving = false }) {
+  const { t } = useI18n();
   const cover = contractor.photos.find((photo) => photo.kind === 'portfolio') || contractor.photos[0];
   const areas = asList(contractor.areasServed);
   const specialities = asList(contractor.specialities);
@@ -647,12 +687,12 @@ function ContractorListCard({ contractor, savedIds = [], onToggleSave, saving = 
               <h3 className="font-headline-md tracking-tight text-on-surface">{contractor.businessName}</h3>
               <span className="flex items-center gap-1 rounded-full bg-secondary-fixed px-2 py-0.5 font-label-md text-on-secondary-fixed">
                 <Icon name="shield" className="text-[14px]" />
-                Approved contractor
+                {t('contractor.verifiedProfile')}
               </span>
             </div>
             <p className="font-body-md-medium text-secondary">
-              {areas.length > 0 ? areas.join(' • ') : 'Areas not listed'}
-              {Number(contractor.yearsWorking) > 0 ? ` • ${contractor.yearsWorking} yrs working` : ''}
+              {areas.length > 0 ? areas.join(' • ') : t('contractor.noAreas')}
+              {Number(contractor.yearsWorking) > 0 ? ` • ${contractor.yearsWorking} ${t('contractor.yearsExperience')}` : ''}
             </p>
             <div className="mt-1 flex flex-wrap items-center gap-space-xs font-label-subscript text-on-surface-variant">
               {specialities.length > 0 ? (
@@ -662,7 +702,7 @@ function ContractorListCard({ contractor, savedIds = [], onToggleSave, saving = 
                   </span>
                 ))
               ) : (
-                <span>No specialities listed</span>
+                <span>{t('contractor.noSpecialities')}</span>
               )}
             </div>
           </div>
@@ -673,39 +713,40 @@ function ContractorListCard({ contractor, savedIds = [], onToggleSave, saving = 
         <div className="grid grid-cols-3 gap-space-sm">
           {contractor.photos.slice(0, 3).map((photo) => (
             <div className="relative h-24 overflow-hidden rounded-lg bg-surface-container sm:h-28" key={photo.id}>
-              <img alt={photo.caption || 'Approved work'} className="h-full w-full object-cover" src={photo.url} />
+              <img alt={photo.caption || t('home.why.item2.title')} className="h-full w-full object-cover" src={photo.url} />
               <span className="absolute bottom-1 left-1 rounded bg-inverse-surface/80 px-1.5 py-0.5 font-label-subscript text-inverse-on-surface">
-                {titleCase(photo.kind || 'Photo')}
+                {titleCase(photo.kind || t('contractor.photos'))}
               </span>
             </div>
           ))}
         </div>
       ) : (
-        <EmptyState>No photos uploaded</EmptyState>
+        <EmptyState>{t('contractor.noPhotos')}</EmptyState>
       )}
 
       <div className="flex flex-col justify-between gap-space-xs rounded-lg bg-surface-container-lowest p-space-sm sm:flex-row sm:items-center">
         <div className="flex flex-col">
-          <span className="font-label-subscript text-on-surface-variant">Published packages</span>
-          <span className="font-headline-sm text-secondary">{range || 'No packages yet'}</span>
+          <span className="font-label-subscript text-on-surface-variant">{t('contractor.packages')}</span>
+          <span className="font-headline-sm text-secondary">{range || t('contractor.noPackages')}</span>
         </div>
         <Link
           className="flex min-h-11 items-center justify-center gap-space-xs rounded-lg bg-secondary px-space-md font-label-md text-on-secondary hover:opacity-95"
           to={`/contractors/${contractor.id}`}
         >
           <Icon name="visibility" className="text-[18px]" />
-          View profile &amp; past sites
+          {t('contractor.viewProfile')}
         </Link>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-space-xs">
         <SaveContractorButton contractorId={contractor.id} savedIds={savedIds} onToggle={onToggleSave} busy={saving} />
-        <span className="font-label-subscript text-on-surface-variant">Saved lists are private to the homeowner</span>
+        <span className="font-label-subscript text-on-surface-variant">{t('home.why.item1.text')}</span>
       </div>
     </article>
   );
 }
 
 function ContractorsPage() {
+  const { t } = useI18n();
   const [filters, setFilters] = useState({
     area: 'all',
     speciality: 'all',
@@ -716,6 +757,7 @@ function ContractorsPage() {
   });
   const { items, meta, loading, error } = useContractorsWithDetails(filters);
   const saved = useSavedContractors();
+  const { requireAuth } = useSignIn();
   const { area, speciality, packageLevel, verificationLevel, query } = filters;
   const areas = meta.facets.areas;
   const specialities = meta.facets.specialities;
@@ -730,28 +772,27 @@ function ContractorsPage() {
         <div className="mx-auto flex max-w-7xl flex-col gap-space-lg">
           <div className="flex flex-wrap items-center justify-between gap-space-sm font-label-md text-on-surface-variant">
             <div className="flex items-center gap-space-xs">
-              <span>Approved contractor directory</span>
+              <span>{t('directory.title')}</span>
               <span>•</span>
-              <span className="font-body-md-medium text-on-surface">{meta.total} approved contractors</span>
+              <span className="font-body-md-medium text-on-surface">{meta.total} {t('directory.approvedContractors')}</span>
             </div>
             <div className="flex items-center gap-space-sm rounded-full bg-surface-container-highest px-space-sm py-1">
               <Icon name="verified_user" className="text-[16px] text-secondary" />
-              <span className="text-on-surface-variant">Profiles published after approval</span>
+              <span className="text-on-surface-variant">{t('home.why.item1.text')}</span>
             </div>
           </div>
 
           <div className="grid grid-cols-1 items-end gap-space-lg lg:grid-cols-12">
             <div className="flex flex-col gap-space-xs lg:col-span-8">
-              <span className="font-label-lg uppercase tracking-wider text-secondary">Approved information only</span>
-              <h1 className="font-display-lg tracking-tight text-on-surface">Verified interior contractors</h1>
+              <span className="font-label-lg uppercase tracking-wider text-secondary">{t('directory.approvedInfo')}</span>
+              <h1 className="font-display-lg tracking-tight text-on-surface">{t('directory.pageTitle')}</h1>
               <p className="max-w-3xl font-body-lg text-on-surface-variant">
-                Every profile, package and photo here is published from an approved submission. Compare the details, then
-                agree stages in writing and pay Continuous Craft for each milestone.
+                {t('directory.pageSubtitle')}
               </p>
             </div>
             <div className="flex flex-col gap-space-sm rounded-xl bg-surface-container-lowest p-space-md shadow-sm sm:flex-row lg:col-span-4 lg:flex-col">
               <div className="flex items-center justify-between">
-                <span className="font-label-md text-on-surface-variant">Published profiles</span>
+                <span className="font-label-md text-on-surface-variant">{t('directory.publishedProfiles')}</span>
                 <span className="font-label-lg font-semibold text-secondary">{meta.total}</span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-surface-container">
@@ -761,8 +802,8 @@ function ContractorsPage() {
                 />
               </div>
               <div className="flex items-center justify-between font-label-subscript text-on-surface-variant">
-                <span>From contractor submissions</span>
-                <span className="font-medium text-secondary">Approved versions only</span>
+                <span>{t('directory.fromSubmissions')}</span>
+                <span className="font-medium text-secondary">{t('directory.approvedVersions')}</span>
               </div>
             </div>
           </div>
@@ -772,7 +813,7 @@ function ContractorsPage() {
               <div className="flex flex-col gap-space-xs">
                 <label className="flex items-center gap-space-xs font-label-md text-on-surface-variant" htmlFor="area-filter">
                   <Icon name="pin_drop" className="text-[16px] text-secondary" />
-                  Area served
+                  {t('directory.area')}
                 </label>
                 <select
                   className="h-12 w-full appearance-none rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
@@ -780,7 +821,7 @@ function ContractorsPage() {
                   onChange={(event) => updateFilter({ area: event.target.value })}
                   value={area}
                 >
-                  <option value="all">All areas</option>
+                  <option value="all">{t('directory.allAreas')}</option>
                   {areas.map((value) => (
                     <option key={value} value={value}>
                       {value}
@@ -794,7 +835,7 @@ function ContractorsPage() {
                   htmlFor="speciality-filter"
                 >
                   <Icon name="apartment" className="text-[16px] text-secondary" />
-                  Speciality
+                  {t('directory.speciality')}
                 </label>
                 <select
                   className="h-12 w-full appearance-none rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
@@ -802,7 +843,7 @@ function ContractorsPage() {
                   onChange={(event) => updateFilter({ speciality: event.target.value })}
                   value={speciality}
                 >
-                  <option value="all">All specialities</option>
+                  <option value="all">{t('directory.allSpecialities')}</option>
                   {specialities.map((value) => (
                     <option key={value} value={value}>
                       {value}
@@ -813,7 +854,7 @@ function ContractorsPage() {
               <div className="flex flex-col gap-space-xs">
                 <label className="flex items-center gap-space-xs font-label-md text-on-surface-variant" htmlFor="package-level-filter">
                   <Icon name="inventory_2" className="text-[16px] text-secondary" />
-                  Package level
+                  {t('directory.packageLevel')}
                 </label>
                 <select
                   className="h-12 w-full appearance-none rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
@@ -821,16 +862,16 @@ function ContractorsPage() {
                   onChange={(event) => updateFilter({ packageLevel: event.target.value })}
                   value={packageLevel}
                 >
-                  <option value="all">All package levels</option>
-                  <option value="basic">Basic</option>
-                  <option value="standard">Standard</option>
-                  <option value="premium">Premium</option>
+                  <option value="all">{t('directory.allLevels')}</option>
+                  <option value="basic">{t('directory.basic')}</option>
+                  <option value="standard">{t('directory.standard')}</option>
+                  <option value="premium">{t('directory.premium')}</option>
                 </select>
               </div>
               <div className="flex flex-col gap-space-xs">
                 <label className="flex items-center gap-space-xs font-label-md text-on-surface-variant" htmlFor="verification-level-filter">
                   <Icon name="verified_user" className="text-[16px] text-secondary" />
-                  Verification level
+                  {t('directory.verification')}
                 </label>
                 <select
                   className="h-12 w-full appearance-none rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface focus:outline-none focus:ring-2 focus:ring-secondary"
@@ -838,44 +879,44 @@ function ContractorsPage() {
                   onChange={(event) => updateFilter({ verificationLevel: event.target.value })}
                   value={verificationLevel}
                 >
-                  <option value="all">Any verified level</option>
-                  <option value="1">Level 1 and above</option>
-                  <option value="2">Level 2 and above</option>
-                  <option value="3">Level 3 only</option>
+                  <option value="all">{t('directory.anyVerification')}</option>
+                  <option value="1">{t('directory.level1Plus')}</option>
+                  <option value="2">{t('directory.level2Plus')}</option>
+                  <option value="3">{t('directory.level3Only')}</option>
                 </select>
               </div>
               <div className="flex flex-col gap-space-xs">
                 <label className="flex items-center gap-space-xs font-label-md text-on-surface-variant" htmlFor="contractor-search">
                   <Icon name="search" className="text-[16px] text-secondary" />
-                  Contractor name
+                  {t('directory.contractorName')}
                 </label>
                 <input
                   className="h-12 w-full rounded-lg bg-surface-container-low px-space-md font-body-md text-on-surface placeholder:text-outline focus:outline-none focus:ring-2 focus:ring-secondary"
                   id="contractor-search"
                   onChange={(event) => updateFilter({ query: event.target.value })}
-                  placeholder="Search approved profiles"
+                  placeholder={t('directory.searchPlaceholder')}
                   type="search"
                   value={query}
                 />
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-space-sm pt-space-xs">
-              <span className="font-label-md text-on-surface-variant">Published information:</span>
+              <span className="font-label-md text-on-surface-variant">{t('directory.filters')}:</span>
               <span className="flex items-center gap-space-xs rounded-full bg-secondary-fixed px-space-sm py-1.5 font-label-md text-on-secondary-fixed">
                 <Icon name="verified_user" className="text-[16px]" />
-                Approved profile
+                {t('contractor.verifiedProfile')}
               </span>
               <span className="flex items-center gap-space-xs rounded-full bg-secondary px-space-sm py-1.5 font-label-md text-on-secondary shadow-sm">
                 <Icon name="inventory_2" className="text-[16px]" />
-                Approved packages
+                {t('contractor.packages')}
               </span>
               <span className="flex items-center gap-space-xs rounded-full bg-surface-container-high px-space-sm py-1.5 font-label-md text-on-surface">
                 <Icon name="photo_camera" className="text-[16px]" />
-                Approved photos
+                {t('nav.sitePhotoProof')}
               </span>
               <span aria-live="polite" className="ml-auto font-label-subscript text-on-surface-variant">
-                Showing <strong className="text-on-surface">{items.length}</strong> of{' '}
-                <strong className="text-on-surface">{meta.total}</strong> approved contractors
+                {t('directory.showing')} <strong className="text-on-surface">{items.length}</strong> {t('directory.of')}{' '}
+                <strong className="text-on-surface">{meta.total}</strong> {t('directory.approvedContractors')}
               </span>
             </div>
           </div>
@@ -887,14 +928,14 @@ function ContractorsPage() {
           <div className="flex flex-col gap-space-lg lg:col-span-8">
             <div className="flex items-center gap-space-xs">
               <span className="h-2.5 w-2.5 rounded-full bg-secondary" />
-              <h2 className="font-headline-md text-on-surface">Approved contractor profiles</h2>
+              <h2 className="font-headline-md text-on-surface">{t('directory.title')}</h2>
             </div>
             <ErrorNotice error={error} />
             <ErrorNotice error={saved.error} />
             {loading ? (
-              <p className="text-body-md text-on-surface-variant">Loading contractors…</p>
+              <p className="text-body-md text-on-surface-variant">{t('common.loading')}</p>
             ) : items.length === 0 ? (
-              <EmptyState>No approved contractors match these filters yet.</EmptyState>
+              <EmptyState>{t('directory.noMatch')}</EmptyState>
             ) : (
               items.map((contractor) => (
                 <ContractorListCard
@@ -902,7 +943,7 @@ function ContractorsPage() {
                   key={contractor.id}
                   savedIds={saved.ids}
                   saving={saved.busyId === String(contractor.id)}
-                  onToggleSave={saved.toggle}
+                  onToggleSave={(contractorId) => requireAuth({ run: () => saved.toggle(contractorId) })}
                 />
               ))
             )}
@@ -922,16 +963,16 @@ function ContractorsPage() {
                   <Icon name="verified_user" className="text-[24px]" />
                 </span>
                 <div className="flex flex-col">
-                  <span className="font-headline-sm text-on-surface">What approval means</span>
-                  <span className="font-label-subscript font-semibold text-secondary">Continuous Craft review</span>
+                  <span className="font-headline-sm text-on-surface">{t('directory.approvalTitle')}</span>
+                  <span className="font-label-subscript font-semibold text-secondary">{t('directory.approvalSubtitle')}</span>
                 </div>
               </div>
               <div className="flex flex-col gap-space-sm text-body-md text-on-surface-variant">
                 {[
-                  { icon: 'person_search', title: 'Profile', text: 'Business details are reviewed before publication.' },
-                  { icon: 'inventory_2', title: 'Packages', text: 'Packages appear only after approval.' },
-                  { icon: 'photo_camera', title: 'Photos', text: 'Uploaded work is shown only after approval.' },
-                  { icon: 'payments', title: 'Payments', text: 'You pay Continuous Craft for each milestone, stage by stage.' },
+                  { icon: 'person_search', title: t('directory.approvalProfileTitle'), text: t('directory.approvalProfileText') },
+                  { icon: 'inventory_2', title: t('directory.approvalPackagesTitle'), text: t('directory.approvalPackagesText') },
+                  { icon: 'photo_camera', title: t('directory.approvalPhotosTitle'), text: t('directory.approvalPhotosText') },
+                  { icon: 'payments', title: t('directory.approvalPaymentsTitle'), text: t('directory.approvalPaymentsText') },
                 ].map((item) => (
                   <div className="flex items-start gap-space-xs" key={item.title}>
                     <Icon className="mt-0.5 shrink-0 text-[20px] text-secondary" name={item.icon} />
@@ -946,16 +987,16 @@ function ContractorsPage() {
             <div className="flex flex-col gap-space-sm rounded-xl bg-secondary p-space-md text-on-secondary shadow-sm">
               <div className="flex items-center gap-space-xs">
                 <Icon name="support_agent" className="text-[20px] text-primary-fixed" />
-                <span className="font-headline-sm">Need to compare packages?</span>
+                <span className="font-headline-sm">{t('directory.compareTitle')}</span>
               </div>
               <p className="text-body-md text-secondary-fixed">
-                Open a profile to see the packages and approved photos that the contractor has published.
+                {t('directory.compareText')}
               </p>
               <Link
                 className="mt-space-xs flex h-11 items-center justify-center gap-space-xs rounded-xl bg-primary-container font-label-md text-on-primary-container"
                 to="/contractors"
               >
-                Review profiles
+                {t('directory.reviewProfiles')}
                 <Icon name="arrow_forward" className="text-[18px]" />
               </Link>
             </div>
@@ -967,6 +1008,7 @@ function ContractorsPage() {
 }
 
 function PackageCard({ pkg, featured }) {
+  const { t } = useI18n();
   const materials = asList(pkg.materials);
   const exclusions = asList(pkg.exclusions);
 
@@ -981,31 +1023,31 @@ function PackageCard({ pkg, featured }) {
       {featured ? (
         <div className="absolute -top-3.5 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full bg-secondary px-space-md py-1 font-label-md uppercase tracking-wider text-on-secondary shadow-sm">
           <Icon name="thumb_up" className="text-[14px]" />
-          Published package
+          {t('contractor.publishedPackage')}
         </div>
       ) : null}
       <div className="space-y-space-md">
         <div className="flex items-center justify-between gap-space-sm">
-          <span className="font-label-md uppercase tracking-wider text-on-surface-variant">{pkg.category || 'Package'}</span>
+          <span className="font-label-md uppercase tracking-wider text-on-surface-variant">{pkg.category || t('contractor.packageFallback')}</span>
           <span className="rounded bg-surface-container px-space-xs py-0.5 font-label-subscript text-on-surface-variant">
-            {pkg.level || 'Not specified'}
+            {pkg.level || t('contractor.notSpecified')}
           </span>
         </div>
         <div>
           <h3 className="font-headline-md text-on-surface">{pkg.name}</h3>
           <div className="mt-space-xs flex flex-wrap items-baseline gap-1">
             <span className={`font-display-lg ${featured ? 'text-secondary' : 'text-on-surface'}`}>
-              {money(pkg.amount) || 'Amount not listed'}
+              {money(pkg.amount) || t('contractor.amountNotListed')}
             </span>
             {pkg.priceBasis ? <span className="text-body-md text-on-surface-variant">{pkg.priceBasis}</span> : null}
           </div>
           {pkg.warranty ? (
-            <p className="mt-1 font-label-subscript text-on-surface-variant">Warranty: {pkg.warranty}</p>
+            <p className="mt-1 font-label-subscript text-on-surface-variant">{t('contractor.warranty')} {pkg.warranty}</p>
           ) : null}
         </div>
         <div className="space-y-space-sm pt-space-sm">
           <div className="flex flex-col gap-1">
-            <span className="font-label-md text-on-surface-variant">Materials</span>
+            <span className="font-label-md text-on-surface-variant">{t('contractor.materials')}</span>
             {materials.length > 0 ? (
               materials.map((item) => (
                 <span className="flex items-start gap-1.5 font-body-md-medium text-on-surface" key={item}>
@@ -1014,11 +1056,11 @@ function PackageCard({ pkg, featured }) {
                 </span>
               ))
             ) : (
-              <span className="font-body-md text-on-surface-variant">No materials listed</span>
+              <span className="font-body-md text-on-surface-variant">{t('contractor.noMaterials')}</span>
             )}
           </div>
           <div className="flex flex-col gap-1">
-            <span className="font-label-md text-on-surface-variant">Exclusions</span>
+            <span className="font-label-md text-on-surface-variant">{t('contractor.exclusions')}</span>
             {exclusions.length > 0 ? (
               exclusions.map((item) => (
                 <span className="flex items-start gap-1.5 font-body-md-medium text-on-surface" key={item}>
@@ -1027,7 +1069,7 @@ function PackageCard({ pkg, featured }) {
                 </span>
               ))
             ) : (
-              <span className="font-body-md text-on-surface-variant">No exclusions listed</span>
+              <span className="font-body-md text-on-surface-variant">{t('contractor.noExclusions')}</span>
             )}
           </div>
         </div>
@@ -1035,7 +1077,7 @@ function PackageCard({ pkg, featured }) {
       <div className="mt-space-lg rounded-lg bg-secondary-container/40 p-space-sm text-center">
         <span className="flex items-center justify-center gap-1 font-label-subscript text-on-secondary-container">
           <Icon name="payments" className="text-[16px] text-secondary" />
-          {PAYMENT_WORDING.publicPaymentRouteValue}, stage by stage
+          {PAYMENT_WORDING.publicPaymentRouteValue} · {t('contractor.stageByStage')}
         </span>
       </div>
     </article>
@@ -1043,12 +1085,14 @@ function PackageCard({ pkg, featured }) {
 }
 
 function ContractorPage({ id }) {
+  const { t } = useI18n();
   const [contractor, setContractor] = useState(null);
   const [packages, setPackages] = useState([]);
   const [photos, setPhotos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const saved = useSavedContractors();
+  const { requireAuth } = useSignIn();
 
   useEffect(() => {
     let active = true;
@@ -1079,7 +1123,7 @@ function ContractorPage({ id }) {
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-7xl px-space-md py-space-xl lg:px-space-xl">
-        <p className="text-body-md text-on-surface-variant">Loading contractor…</p>
+        <p className="text-body-md text-on-surface-variant">{t('contractor.loading')}</p>
       </div>
     );
   }
@@ -1088,7 +1132,7 @@ function ContractorPage({ id }) {
     return (
       <div className="mx-auto w-full max-w-7xl px-space-md py-space-xl lg:px-space-xl">
         <ErrorNotice error={error} />
-        <EmptyState>No contractors yet</EmptyState>
+        <EmptyState>{t('contractor.notFound')}</EmptyState>
       </div>
     );
   }
@@ -1106,16 +1150,16 @@ function ContractorPage({ id }) {
       <div className="flex flex-col justify-between gap-space-sm border-b border-surface-container-high pb-space-xs sm:flex-row sm:items-center">
         <div className="flex flex-wrap items-center gap-space-xs font-label-md text-on-surface-variant">
           <Link className="hover:text-secondary" to="/contractors">
-            Verified Contractors
+            {t('nav.verifiedContractors')}
           </Link>
           <Icon className="text-[14px]" name="chevron_right" />
-          <span className="font-label-lg text-secondary">{areas[0] || 'Approved contractor'}</span>
+          <span className="font-label-lg text-secondary">{areas[0] || t('contractor.approved')}</span>
           <Icon className="text-[14px]" name="chevron_right" />
           <span className="text-on-surface">{contractor.businessName}</span>
         </div>
         <div className="inline-flex items-center gap-space-xs rounded-full bg-secondary-container px-space-sm py-1 font-label-md text-on-secondary-container">
           <Icon name="security" className="text-[16px]" />
-          Approved contractor profile
+          {t('contractor.approvedProfile')}
         </div>
       </div>
 
@@ -1142,61 +1186,61 @@ function ContractorPage({ id }) {
             <div className="flex min-w-0 flex-1 flex-col gap-space-xs">
               <div className="flex flex-wrap items-center gap-space-xs">
                 <span className="rounded bg-secondary-container px-space-xs py-0.5 font-label-md uppercase tracking-wider text-on-secondary-container">
-                  Approved contractor
+                  {t('contractor.approved')}
                 </span>
                 {Number(contractor.yearsWorking) > 0 ? (
                   <span className="font-label-md text-on-surface-variant">
-                    • {contractor.yearsWorking} years working
+                    • {contractor.yearsWorking} {t('contractor.yearsWorking')}
                   </span>
                 ) : null}
               </div>
               <h1 className="truncate font-headline-lg text-on-surface">{contractor.businessName}</h1>
               <p className="font-body-md-medium text-secondary">
-                {areas.length > 0 ? areas.join(', ') : 'Areas not listed'}
+                {areas.length > 0 ? areas.join(', ') : t('contractor.areasNotListed')}
               </p>
               <div className="grid grid-cols-1 gap-space-xs pt-space-xs sm:grid-cols-2">
                 <div className="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-sm py-1.5 text-on-secondary-container">
                   <Icon name="pin_drop" className="text-[18px] text-secondary" />
-                  <span className="font-label-md">{areas.length > 0 ? areas.join(', ') : 'No areas listed'}</span>
+                  <span className="font-label-md">{areas.length > 0 ? areas.join(', ') : t('contractor.noAreas')}</span>
                 </div>
                 <div className="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-sm py-1.5 text-on-secondary-container">
                   <Icon name="groups" className="text-[18px] text-secondary" />
                   <span className="font-label-md">
-                    {Number(contractor.teamSize) > 0 ? `${contractor.teamSize} team members` : 'Team size not listed'}
+                    {Number(contractor.teamSize) > 0 ? `${contractor.teamSize} ${t('contractor.teamMembers')}` : t('contractor.teamSizeNotListed')}
                   </span>
                 </div>
                 <div className="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-sm py-1.5 text-on-secondary-container">
                   <Icon name="work_history" className="text-[18px] text-secondary" />
                   <span className="font-label-md">
-                    {Number(contractor.yearsWorking) > 0 ? `${contractor.yearsWorking} years working` : 'Experience not listed'}
+                    {Number(contractor.yearsWorking) > 0 ? `${contractor.yearsWorking} ${t('contractor.yearsWorking')}` : t('contractor.experienceNotListed')}
                   </span>
                 </div>
                 <div className="flex items-center gap-space-xs rounded-lg bg-surface-container-low px-space-sm py-1.5 text-on-secondary-container">
                   <Icon name="inventory_2" className="text-[18px] text-secondary" />
-                  <span className="font-label-md">{packages.length} published packages</span>
+                  <span className="font-label-md">{packages.length} {t('contractor.publishedPackages')}</span>
                 </div>
               </div>
             </div>
           </div>
 
           <div className="w-full shrink-0 rounded-xl bg-surface-container-low p-space-md lg:w-72">
-            <span className="font-label-subscript uppercase tracking-wider text-on-surface-variant">Profile details</span>
+            <span className="font-label-subscript uppercase tracking-wider text-on-surface-variant">{t('contractor.profileDetails')}</span>
             <div className="mt-space-sm flex flex-col gap-space-sm">
               <div className="flex items-baseline justify-between">
-                <span className="font-label-md text-on-surface-variant">Areas served</span>
+                <span className="font-label-md text-on-surface-variant">{t('contractor.areasServed')}</span>
                 <span className="font-headline-sm text-secondary">{areas.length}</span>
               </div>
               <div className="flex items-baseline justify-between">
-                <span className="font-label-md text-on-surface-variant">Years working</span>
+                <span className="font-label-md text-on-surface-variant">{t('contractor.yearsWorkingLabel')}</span>
                 <span className="font-display-lg text-on-surface">{contractor.yearsWorking || '—'}</span>
               </div>
               <div className="flex items-baseline justify-between">
-                <span className="font-label-md text-on-surface-variant">Team size</span>
+                <span className="font-label-md text-on-surface-variant">{t('contractor.teamSize')}</span>
                 <span className="font-display-lg text-on-surface">{contractor.teamSize || '—'}</span>
               </div>
             </div>
             <div className="mt-space-md border-t border-outline-variant pt-space-xs">
-              <p className="font-label-subscript text-on-surface-variant">Specialities</p>
+              <p className="font-label-subscript text-on-surface-variant">{t('contractor.specialities')}</p>
               <div className="mt-1 flex flex-wrap gap-1">
                 {specialities.length > 0 ? (
                   specialities.map((item) => (
@@ -1205,7 +1249,7 @@ function ContractorPage({ id }) {
                     </span>
                   ))
                 ) : (
-                  <span className="font-label-subscript text-on-surface-variant">No specialities listed</span>
+                  <span className="font-label-subscript text-on-surface-variant">{t('contractor.noSpecialities')}</span>
                 )}
               </div>
             </div>
@@ -1214,50 +1258,55 @@ function ContractorPage({ id }) {
 
         <div className="mt-space-lg grid grid-cols-2 gap-space-md rounded-xl bg-surface-container-low/60 p-space-md md:grid-cols-4">
           <div className="flex flex-col">
-            <span className="font-label-md uppercase tracking-wide text-on-surface-variant">Areas served</span>
+            <span className="font-label-md uppercase tracking-wide text-on-surface-variant">{t('contractor.areasServed')}</span>
             <span className="mt-0.5 font-headline-sm text-on-surface">{areas.length || '—'}</span>
-            <span className="font-label-subscript text-on-surface-variant">From the approved profile</span>
+            <span className="font-label-subscript text-on-surface-variant">{t('contractor.fromApprovedProfile')}</span>
           </div>
           <div className="flex flex-col">
-            <span className="font-label-md uppercase tracking-wide text-on-surface-variant">Experience</span>
-            <span className="mt-0.5 font-headline-sm text-on-surface">{contractor.yearsWorking || '—'} years</span>
-            <span className="font-label-subscript text-on-surface-variant">As submitted by the contractor</span>
+            <span className="font-label-md uppercase tracking-wide text-on-surface-variant">{t('contractor.experience')}</span>
+            <span className="mt-0.5 font-headline-sm text-on-surface">{contractor.yearsWorking || '—'} {t('contractor.yearsExperience')}</span>
+            <span className="font-label-subscript text-on-surface-variant">{t('contractor.asSubmitted')}</span>
           </div>
           <div className="flex flex-col">
-            <span className="font-label-md uppercase tracking-wide text-on-surface-variant">Team</span>
-            <span className="mt-0.5 font-headline-sm text-on-surface">{contractor.teamSize || '—'} members</span>
-            <span className="font-label-subscript text-on-surface-variant">As submitted by the contractor</span>
+            <span className="font-label-md uppercase tracking-wide text-on-surface-variant">{t('contractor.team')}</span>
+            <span className="mt-0.5 font-headline-sm text-on-surface">{contractor.teamSize || '—'} {t('contractor.members')}</span>
+            <span className="font-label-subscript text-on-surface-variant">{t('contractor.asSubmitted')}</span>
           </div>
           <div className="flex flex-col">
-            <span className="font-label-md uppercase tracking-wide text-on-surface-variant">Packages</span>
+            <span className="font-label-md uppercase tracking-wide text-on-surface-variant">{t('contractor.packages')}</span>
             <span className="mt-0.5 font-headline-sm text-on-surface">{packages.length}</span>
-            <span className="font-label-subscript text-on-surface-variant">Approved for publication</span>
+            <span className="font-label-subscript text-on-surface-variant">{t('contractor.approvedForPublication')}</span>
           </div>
         </div>
 
         <div className="mt-space-md flex flex-wrap items-center gap-space-sm">
-          <SaveContractorButton contractorId={id} savedIds={saved.ids} onToggle={saved.toggle} busy={saved.busyId === String(id)} />
+          <SaveContractorButton
+            contractorId={id}
+            savedIds={saved.ids}
+            onToggle={(contractorId) => requireAuth({ run: () => saved.toggle(contractorId) })}
+            busy={saved.busyId === String(id)}
+          />
           <ErrorNotice error={saved.error} />
           <Link
             className="inline-flex min-h-11 items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
             to="#packages"
           >
             <Icon name="inventory_2" className="text-[16px]" />
-            Packages
+            {t('contractor.packages')}
           </Link>
           <Link
             className="inline-flex min-h-11 items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
             to="#photos"
           >
             <Icon name="photo_camera" className="text-[16px]" />
-            Photos
+            {t('contractor.photos')}
           </Link>
           <Link
             className="inline-flex min-h-11 items-center gap-space-xs rounded-lg bg-surface-container-high px-space-sm py-2 font-label-md text-on-surface transition-colors hover:bg-secondary hover:text-on-secondary"
             to="/contractors"
           >
             <Icon name="arrow_back" className="text-[16px]" />
-            All contractors
+            {t('contractor.allContractors')}
           </Link>
         </div>
       </section>
@@ -1265,17 +1314,17 @@ function ContractorPage({ id }) {
       <section className="rounded-xl bg-surface-container-lowest p-space-md shadow-sm lg:p-space-xl" id="packages">
         <div className="flex flex-col gap-space-md md:flex-row md:items-end md:justify-between">
           <div>
-            <span className="font-label-md uppercase tracking-wider text-secondary">Approved submissions</span>
-            <h2 className="mt-1 font-headline-lg text-on-surface">Packages &amp; material standards</h2>
+            <span className="font-label-md uppercase tracking-wider text-secondary">{t('contractor.approvedSubmissions')}</span>
+            <h2 className="mt-1 font-headline-lg text-on-surface">{t('contractor.packagesTitle')}</h2>
             <p className="mt-1 text-body-md text-on-surface-variant">
-              Every package shown here has been approved. Details and amounts come from the contractor.
+              {t('contractor.packagesIntro')}
             </p>
           </div>
         </div>
         <div className="mt-space-lg grid grid-cols-1 gap-space-lg lg:grid-cols-3">
           {packages.length === 0 ? (
             <div className="lg:col-span-3">
-              <EmptyState>No packages yet</EmptyState>
+              <EmptyState>{t('contractor.noPackagesYet')}</EmptyState>
             </div>
           ) : (
             packages.map((pkg, index) => (
@@ -1287,28 +1336,28 @@ function ContractorPage({ id }) {
           <div className="flex items-center gap-space-sm">
             <Icon name="payments" className="text-[24px] text-secondary" />
             <span className="text-body-md text-on-surface">
-              <strong>Milestone payments:</strong> Pay Continuous Craft before each stage; we release it after you approve the work.
+              <strong>{t('contractor.milestonePayments')}</strong> {t('contractor.milestonePaymentsText')}
             </span>
           </div>
-          <span className="whitespace-nowrap font-label-md text-secondary">Stage by stage</span>
+          <span className="whitespace-nowrap font-label-md text-secondary">{t('contractor.stageByStage')}</span>
         </div>
       </section>
 
       <section className="flex flex-col gap-space-md" id="photos">
         <div className="flex flex-col justify-between gap-space-sm sm:flex-row sm:items-end">
           <div>
-            <span className="font-label-md uppercase tracking-wider text-secondary">Approved work</span>
-            <h2 className="mt-1 font-headline-lg text-on-surface">Site photos</h2>
+            <span className="font-label-md uppercase tracking-wider text-secondary">{t('contractor.approvedWork')}</span>
+            <h2 className="mt-1 font-headline-lg text-on-surface">{t('contractor.sitePhotos')}</h2>
             <p className="mt-1 text-body-md text-on-surface-variant">
-              Photos are shown only after approval. Captions come from the contractor.
+              {t('contractor.photosIntro')}
             </p>
           </div>
           <span className="self-start rounded-full bg-surface-container-high px-space-sm py-1 font-label-md text-on-surface-variant">
-            {photos.length} approved photos
+            {photos.length} {t('contractor.approvedPhotosCount')}
           </span>
         </div>
         {photos.length === 0 ? (
-          <EmptyState>No photos uploaded</EmptyState>
+          <EmptyState>{t('contractor.noPhotosUploaded')}</EmptyState>
         ) : (
           <div className="grid grid-cols-1 gap-space-lg md:grid-cols-2 lg:grid-cols-3">
             {photos.map((photo) => (
@@ -1324,7 +1373,7 @@ function ContractorPage({ id }) {
                   </span>
                 </div>
                 <div className="p-space-sm">
-                  <p className="font-body-md text-on-surface">{photo.caption || 'No caption provided'}</p>
+                  <p className="font-body-md text-on-surface">{photo.caption || t('contractor.noCaption')}</p>
                 </div>
               </article>
             ))}
@@ -1344,11 +1393,11 @@ function ContractorPage({ id }) {
               <div className="flex items-center gap-space-xs">
                 <span className="font-headline-sm text-on-surface">{contractor.businessName}</span>
                 <span className="hidden rounded-full bg-secondary-container px-2 py-0.5 font-label-subscript text-on-secondary-container sm:inline-flex">
-                  Approved contractor
+                  {t('contractor.approved')}
                 </span>
               </div>
               <p className="text-body-md text-on-surface-variant">
-                Milestone payments, stage by stage • {PAYMENT_WORDING.publicPaymentsRecorded}
+                {t('contractor.milestoneStageByStage')} • {PAYMENT_WORDING.publicPaymentsRecorded}
               </p>
             </div>
           </div>
@@ -1358,14 +1407,14 @@ function ContractorPage({ id }) {
               to="#photos"
             >
               <Icon name="photo_camera" className="text-[20px]" />
-              View approved photos
+              {t('contractor.viewApprovedPhotos')}
             </Link>
             <Link
               className="flex items-center justify-center gap-space-xs rounded-xl bg-primary-container px-space-lg py-3 font-label-lg font-bold text-on-primary-container shadow-md transition-all hover:brightness-105 active:scale-[0.99]"
               to="#packages"
             >
               <Icon name="assignment" className="text-[22px]" />
-              Review packages
+              {t('contractor.reviewPackages')}
             </Link>
           </div>
         </div>
@@ -1386,5 +1435,9 @@ export default function PublicApp({ path }) {
     page = <HomePage />;
   }
 
-  return <PublicShell path={path}>{page}</PublicShell>;
+  return (
+    <SignInProvider>
+      <PublicShell path={path}>{page}</PublicShell>
+    </SignInProvider>
+  );
 }

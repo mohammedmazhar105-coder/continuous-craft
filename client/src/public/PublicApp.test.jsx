@@ -1,9 +1,18 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { api } from '../api.js';
+import { I18nProvider } from '../shared/i18n/I18nContext.jsx';
 import PublicApp from './PublicApp.jsx';
 
 vi.mock('../api.js', () => ({ api: vi.fn(), apiJson: vi.fn() }));
+
+function renderPublic(path) {
+  return render(
+    <I18nProvider>
+      <PublicApp path={path} />
+    </I18nProvider>
+  );
+}
 
 beforeEach(() => {
   window.scrollTo = vi.fn();
@@ -12,7 +21,7 @@ beforeEach(() => {
 
 describe('public payment wording', () => {
   it('describes company-collected milestone payments without overclaiming protection or payouts', () => {
-    render(<PublicApp path="/" />);
+    renderPublic('/');
 
     expect(screen.getByRole('link', { name: 'Contractor workspace' })).toHaveAttribute('href', '/contractor');
     expect(screen.queryByText(/Stay protected/)).not.toBeInTheDocument();
@@ -96,7 +105,7 @@ function mockDirectory({ pageSize = 12, rows = directory } = {}) {
 describe('contractor directory on a phone', () => {
   it('labels every filter and narrows the approved list as the homeowner types', async () => {
     mockDirectory();
-    render(<PublicApp path="/contractors" />);
+    renderPublic('/contractors');
 
     expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
     expect(screen.getByLabelText('Area served')).toBeInTheDocument();
@@ -120,7 +129,7 @@ describe('contractor directory on a phone', () => {
 
   it('sends area, package level and page to the server instead of filtering only the loaded page', async () => {
     mockDirectory({ pageSize: 1 });
-    render(<PublicApp path="/contractors" />);
+    renderPublic('/contractors');
 
     expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
 
@@ -167,7 +176,7 @@ describe('contractor directory on a phone', () => {
       ],
     });
 
-    render(<PublicApp path="/contractors" />);
+    renderPublic('/contractors');
 
     expect(await screen.findByText('Alpha Interiors')).toBeInTheDocument();
     expect(screen.getByText('₹1,50,000')).toBeInTheDocument();
@@ -204,7 +213,7 @@ describe('contractor directory on a phone', () => {
       return {};
     });
 
-    render(<PublicApp path="/contractors/c1" />);
+    renderPublic('/contractors/c1');
 
     expect((await screen.findAllByText('Alpha Interiors')).length).toBeGreaterThan(0);
     expect(document.body.innerHTML).not.toContain('9876543210');

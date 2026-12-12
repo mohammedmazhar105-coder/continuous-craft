@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { Badge, DataState, Panel, asList, dateOf, money, pick, shortId, text, useResource } from '../shared/DashboardUI.jsx';
+import { useI18n } from '../shared/i18n/I18nContext.jsx';
 
 function idsFrom(payload) {
   const rows = asList(payload);
@@ -54,6 +55,7 @@ export function useSavedContractors() {
 }
 
 export function SaveContractorButton({ contractorId, savedIds = [], onToggle, busy = false, variant = 'public' }) {
+  const { t } = useI18n();
   const saved = savedIds.map(String).includes(String(contractorId));
   const className = variant === 'public'
     ? 'inline-flex min-h-11 items-center gap-1 rounded-lg border border-secondary px-space-sm py-2 font-label-md text-secondary transition-colors hover:bg-secondary hover:text-on-secondary'
@@ -66,7 +68,7 @@ export function SaveContractorButton({ contractorId, savedIds = [], onToggle, bu
       onClick={() => onToggle?.(contractorId)}
       type="button"
     >
-      {saved ? 'Saved · remove' : 'Save contractor'}
+      {saved ? t('saved.savedRemove') : t('saved.save')}
     </button>
   );
 }

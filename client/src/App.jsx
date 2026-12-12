@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import ConsoleApp from './console/ConsoleApp.jsx';
 import HomeownerApp from './homeowner/HomeownerApp.jsx';
 import PublicApp from './public/PublicApp.jsx';
+import { I18nProvider } from './shared/i18n/I18nContext.jsx';
 
 function currentPath() {
   return window.location.pathname || '/';
@@ -21,13 +22,14 @@ export default function App() {
   }, []);
 
   // /contractors stays public; only the singular /contractor console is private.
+  let page;
   if (isPath(path, '/homeowner')) {
-    return <HomeownerApp />;
+    page = <HomeownerApp />;
+  } else if (isPath(path, '/admin') || isPath(path, '/contractor')) {
+    page = <ConsoleApp />;
+  } else {
+    page = <PublicApp path={path} />;
   }
 
-  if (isPath(path, '/admin') || isPath(path, '/contractor')) {
-    return <ConsoleApp />;
-  }
-
-  return <PublicApp path={path} />;
+  return <I18nProvider>{page}</I18nProvider>;
 }

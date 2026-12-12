@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useI18n } from './i18n/I18nContext.jsx';
 
 export function asList(value) {
   if (Array.isArray(value)) return value.filter(Boolean);
@@ -187,6 +188,7 @@ export function RecordList({ items, render, emptyMessage = 'No records yet.' }) 
 }
 
 export function Pagination({ pagination, onPageChange, loading = false }) {
+  const { t } = useI18n();
   if (!pagination || !Number.isFinite(Number(pagination.total))) return null;
   const page = Number(pagination.page) || 1;
   const totalPages = Number(pagination.totalPages) || 0;
@@ -195,7 +197,7 @@ export function Pagination({ pagination, onPageChange, loading = false }) {
   return (
     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-sm">
       <p className="text-xs text-ink/70">
-        Page {page} of {Math.max(totalPages, 1)} · {total} record{total === 1 ? '' : 's'}
+        {t('common.page')} {page} {t('common.of')} {Math.max(totalPages, 1)} · {total} {total === 1 ? t('common.record') : t('common.records')}
       </p>
       <div className="flex gap-2">
         <button
@@ -204,7 +206,7 @@ export function Pagination({ pagination, onPageChange, loading = false }) {
           onClick={() => onPageChange?.(page - 1)}
           type="button"
         >
-          Previous
+          {t('common.previous')}
         </button>
         <button
           className="cc-btn-ghost text-xs"
@@ -212,7 +214,7 @@ export function Pagination({ pagination, onPageChange, loading = false }) {
           onClick={() => onPageChange?.(page + 1)}
           type="button"
         >
-          Next
+          {t('common.next')}
         </button>
       </div>
     </div>
